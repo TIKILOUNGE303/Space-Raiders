@@ -456,8 +456,15 @@ local function buildDefense(model: Model, cf: CFrame, module: any, accent: Color
 		end
 		-- imported turret models, if there are any
 		local tier = math.clamp(module.tier, 1, 5)
-		pcall(WorldArt.skin, model, "Turret_Base_T" .. tier, tcf * CFrame.new(0, 1.25, 0), Vector3.new(3.95, 2.45, 3.95), { post })
-		pcall(WorldArt.skin, model, "Turret_Head_T" .. tier, head.CFrame * CFrame.new(0, 0, -1.2), Vector3.new(3.65, 2.8, 6.9), { head, barrel, lamp }, light, head)
+		local line = StationConfig.lineOf(module).code
+		local baseArt = WorldArt.pick({ "Turret_Base_" .. line .. "_T" .. tier, "Turret_Base_T" .. tier })
+		local headArt = WorldArt.pick({ "Turret_Head_" .. line .. "_T" .. tier, "Turret_Head_T" .. tier })
+		if baseArt then
+			pcall(WorldArt.skin, model, baseArt, tcf * CFrame.new(0, 1.25, 0), Vector3.new(3.95, 2.45, 3.95), { post })
+		end
+		if headArt then
+			pcall(WorldArt.skin, model, headArt, head.CFrame * CFrame.new(0, 0, -1.2), Vector3.new(3.65, 2.8, 6.9), { head, barrel, lamp }, light, head)
+		end
 		table.insert(heads, head)
 	end
 	return heads
@@ -503,13 +510,16 @@ local function build(player: Player, data: any, slot: number): StationInfo
 
 	-- core deck (top surface at local y = 0)
 	local deck = cylinder(model, cf * CFrame.new(0, -1, 0), 2, DECK_RADIUS * 2, main, Enum.Material.Metal)
-	cylinder(model, cf * CFrame.new(0, 0.02, 0), 0.1, DECK_RADIUS * 2 - 12, main:Lerp(Color3.new(1, 1, 1), 0.35), Enum.Material.DiamondPlate, { CanCollide = false })
-	cylinder(model, cf * CFrame.new(0, 0.05, 0), 0.1, 14, accent, Enum.Material.SmoothPlastic, { CanCollide = false })
-	cylinder(model, cf * CFrame.new(0, -0.8, 0), 0.6, DECK_RADIUS * 2 + 1, light, Enum.Material.Neon, { CanCollide = false })
-	-- underside
-	cylinder(model, cf * CFrame.new(0, -5, 0), 6, 52, main, Enum.Material.Metal)
-	cylinder(model, cf * CFrame.new(0, -10, 0), 5, 30, TRIM, Enum.Material.Metal)
-	cylinder(model, cf * CFrame.new(0, -14, 0), 3, 12, light, Enum.Material.Neon)
+	local hubParts: { BasePart } = {
+		deck,
+		cylinder(model, cf * CFrame.new(0, 0.02, 0), 0.1, DECK_RADIUS * 2 - 12, main:Lerp(Color3.new(1, 1, 1), 0.35), Enum.Material.DiamondPlate, { CanCollide = false }),
+		cylinder(model, cf * CFrame.new(0, 0.05, 0), 0.1, 14, accent, Enum.Material.SmoothPlastic, { CanCollide = false }),
+		cylinder(model, cf * CFrame.new(0, -0.8, 0), 0.6, DECK_RADIUS * 2 + 1, light, Enum.Material.Neon, { CanCollide = false }),
+		-- underside
+		cylinder(model, cf * CFrame.new(0, -5, 0), 6, 52, main, Enum.Material.Metal),
+		cylinder(model, cf * CFrame.new(0, -10, 0), 5, 30, TRIM, Enum.Material.Metal),
+		cylinder(model, cf * CFrame.new(0, -14, 0), 3, 12, light, Enum.Material.Neon),
+	}
 
 	-- central command spire: taller with more control rings each tier, styled by its line
 	do
@@ -714,8 +724,17 @@ local function build(player: Player, data: any, slot: number): StationInfo
 		if not open then
 			local rcf = cf * CFrame.Angles(0, -math.rad(a), 0) * CFrame.new(0, 0, -(DECK_RADIUS - 0.6))
 			local len = 2 * math.pi * DECK_RADIUS / segments + 0.3
-			part(model, rcf * CFrame.new(0, 1.5, 0), Vector3.new(len, 3, 0.4), Color3.fromRGB(120, 210, 255), Enum.Material.Glass, { Transparency = 0.6 })
-			part(model, rcf * CFrame.new(0, 3.1, 0), Vector3.new(len, 0.3, 0.6), accent, Enum.Material.SmoothPlastic)
+			table.insert(hubParts, part(model, rcf * CFrame.new(0, 1.5, 0), Vector3.new(len, 3, 0.4), Color3.fromRGB(120, 210, 255), Enum.Material.Glass, { Transparency = 0.6 }))
+			table.insert(hubParts, part(model, rcf * CFrame.new(0, 3.1, 0), Vector3.new(len, 0.3, 0.6), accent, Enum.Material.SmoothPlastic))
+		end
+	end
+	-- imported hub deck (Station_Hub_<LINE> follows the command module's line); the built-in
+	-- deck stays as the invisible floor
+	do
+		local cm = StationConfig.module(st, "command") or { tier = 1, design = 1 }
+		local hubArt = WorldArt.pick({ "Station_Hub_" .. StationConfig.lineOf(cm).code, "Station_Hub" })
+		if hubArt then
+			pcall(WorldArt.skin, model, hubArt, cf * CFrame.new(0, -6.125, 0), Vector3.new(77, 18.75, 77), hubParts, light, nil, main)
 		end
 	end
 
@@ -745,15 +764,21 @@ local function build(player: Player, data: any, slot: number): StationInfo
 		local rot = padRot(cf, i)
 		local m = StationConfig.onPad(st, i)
 		local len = PAD_DIST - DECK_RADIUS + 4
-		part(model, rot * CFrame.new(0, -0.6, -(DECK_RADIUS + len / 2 - 2)), Vector3.new(WALK_W, 1.2, len), main, Enum.Material.Metal)
-		part(model, rot * CFrame.new(0, 0.02, -(DECK_RADIUS + len / 2 - 2)), Vector3.new(WALK_W - 3, 0.1, len), main:Lerp(Color3.new(1, 1, 1), 0.25), Enum.Material.DiamondPlate, { CanCollide = false })
+		local walk: { BasePart } = {
+			part(model, rot * CFrame.new(0, -0.6, -(DECK_RADIUS + len / 2 - 2)), Vector3.new(WALK_W, 1.2, len), main, Enum.Material.Metal),
+			part(model, rot * CFrame.new(0, 0.02, -(DECK_RADIUS + len / 2 - 2)), Vector3.new(WALK_W - 3, 0.1, len), main:Lerp(Color3.new(1, 1, 1), 0.25), Enum.Material.DiamondPlate, { CanCollide = false }),
+		}
 		for _, sx in { -1, 1 } do
-			part(model, rot * CFrame.new(sx * (WALK_W / 2 - 0.9), 0.1, -(DECK_RADIUS + len / 2 - 2)), Vector3.new(0.3, 0.15, len), light, Enum.Material.Neon, { CanCollide = false })
+			table.insert(walk, part(model, rot * CFrame.new(sx * (WALK_W / 2 - 0.9), 0.1, -(DECK_RADIUS + len / 2 - 2)), Vector3.new(0.3, 0.15, len), light, Enum.Material.Neon, { CanCollide = false }))
 			-- guard rails so nobody walks off the edge (low enough to jetpack over)
 			local railLen = len - 2
 			local rz = -(DECK_RADIUS + len / 2 - 1)
-			part(model, rot * CFrame.new(sx * (WALK_W / 2 - 0.25), 1.5, rz), Vector3.new(0.4, 3, railLen), Color3.fromRGB(120, 210, 255), Enum.Material.Glass, { Transparency = 0.6 })
-			part(model, rot * CFrame.new(sx * (WALK_W / 2 - 0.25), 3.1, rz), Vector3.new(0.6, 0.3, railLen), accent, Enum.Material.SmoothPlastic)
+			table.insert(walk, part(model, rot * CFrame.new(sx * (WALK_W / 2 - 0.25), 1.5, rz), Vector3.new(0.4, 3, railLen), Color3.fromRGB(120, 210, 255), Enum.Material.Glass, { Transparency = 0.6 }))
+			table.insert(walk, part(model, rot * CFrame.new(sx * (WALK_W / 2 - 0.25), 3.1, rz), Vector3.new(0.6, 0.3, railLen), accent, Enum.Material.SmoothPlastic))
+		end
+		-- imported walkway (one piece with its rails), runs from the hub (back) out to the pad (front)
+		if WorldArt.pick({ "Station_Walkway" }) then
+			pcall(WorldArt.skin, model, "Station_Walkway", rot * CFrame.new(0, 1.025, -(DECK_RADIUS + len / 2 - 2)), Vector3.new(WALK_W, 4.45, len), walk, light, nil, main)
 		end
 		if m then
 			-- upgrade pad: upgrade, style, move or paint this module
@@ -767,17 +792,23 @@ local function build(player: Player, data: any, slot: number): StationInfo
 		else
 			-- empty build pad at the end of the walkway
 			local pcf = rot * CFrame.new(0, 0, -(PAD_DIST + 6))
-			cylinder(model, pcf * CFrame.new(0, -0.6, 0), 1.2, 18, main, Enum.Material.Metal)
-			cylinder(model, pcf * CFrame.new(0, 0.05, 0), 0.1, 18.6, light, Enum.Material.Neon, { CanCollide = false, Transparency = 0.4 })
+			local padParts: { BasePart } = {
+				cylinder(model, pcf * CFrame.new(0, -0.6, 0), 1.2, 18, main, Enum.Material.Metal),
+				cylinder(model, pcf * CFrame.new(0, 0.05, 0), 0.1, 18.6, light, Enum.Material.Neon, { CanCollide = false, Transparency = 0.4 }),
+			}
 			-- rail around the pad, open toward the walkway
 			for k = 0, 15 do
 				local a = (k + 0.5) / 16 * math.pi * 2
 				if math.abs(math.cos(a) - 1) > 0.35 then -- a = 0 points back along the walkway
 					local seg = 2 * math.pi * 9 / 16 + 0.2
 					local rcf = pcf * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, 8.8)
-					part(model, rcf * CFrame.new(0, 1.5, 0), Vector3.new(seg, 3, 0.4), Color3.fromRGB(120, 210, 255), Enum.Material.Glass, { Transparency = 0.6 })
-					part(model, rcf * CFrame.new(0, 3.1, 0), Vector3.new(seg, 0.3, 0.6), accent, Enum.Material.SmoothPlastic)
+					table.insert(padParts, part(model, rcf * CFrame.new(0, 1.5, 0), Vector3.new(seg, 3, 0.4), Color3.fromRGB(120, 210, 255), Enum.Material.Glass, { Transparency = 0.6 }))
+					table.insert(padParts, part(model, rcf * CFrame.new(0, 3.1, 0), Vector3.new(seg, 0.3, 0.6), accent, Enum.Material.SmoothPlastic))
 				end
+			end
+			-- imported pad platform + rail ring (the green button in the middle stays as built)
+			if WorldArt.pick({ "Station_BuildPad" }) then
+				pcall(WorldArt.skin, model, "Station_BuildPad", pcf * CFrame.new(0, 1.025, 0), Vector3.new(19, 4.45, 19), padParts, light, nil, main)
 			end
 			local pad = cylinder(model, pcf * CFrame.new(0, 0.2, 0), 0.4, 11, GREEN, Enum.Material.Neon)
 			pad.Name = "BuildPad"

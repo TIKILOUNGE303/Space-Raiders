@@ -492,6 +492,32 @@ do
 	art:Destroy()
 end
 
+-- imported place art: POI_Hut_1 skins a hut (walls stay solid), Rock_Boulder_1 becomes the solid rock
+do
+	local folderPM = RS:FindFirstChild("PartModels") :: Folder
+	local function fake(name: string, size: Vector3)
+		local art = Instance.new("Model"); art.Name = name
+		local main = Instance.new("Part"); main.Name = name .. "_Main"; main.Size = size; main.Parent = art
+		local bnd = Instance.new("Part"); bnd.Name = name .. "_Bounds"; bnd.Size = size; bnd.Parent = art
+		art.Parent = folderPM
+		return art
+	end
+	local a1 = fake("POI_Hut_1", Vector3.new(16, 10.5, 14))
+	local a2 = fake("Rock_Boulder_1", Vector3.new(6, 4, 6))
+	local POI = req(Services.POIService)
+	local host = Instance.new("Model"); host.Parent = game.Workspace
+	local wall = Instance.new("Part"); wall.Parent = host
+	local hutArt = POI._skin(host, { "POI_Hut_2", "POI_Hut_1" }, roblox.CFrame.new(0, 5, 0), Vector3.new(16, 10.5, 14), { wall }, roblox.Color3.new(1, 0, 0))
+	assert(hutArt and hutArt.Name == "POI_Hut_1" and wall.Transparency == 1 and wall.CanCollide, "hut art falls back to POI_Hut_1 and the wall stays solid")
+	local WorldArt = req(Shared.WorldArt)
+	local rock = Instance.new("Part"); rock.Parent = host
+	local rockArt = WorldArt.replace(host, "Rock_Boulder_1", roblox.CFrame.new(0, 2, 0), Vector3.new(6, 4, 6), { rock }, roblox.Color3.new(1, 0, 0))
+	local m = rockArt and rockArt:FindFirstChild("Rock_Boulder_1_Main") :: BasePart?
+	assert(m and m.CanCollide and not rock.CanCollide and m.Color == roblox.Color3.new(1, 0, 0), "rock art is solid and takes the planet colour")
+	print("world art: hut skinned, rock replaced")
+	a1:Destroy(); a2:Destroy(); host:Destroy()
+end
+
 
 -- loot boxes open as a grid: take one item, then take all; the emptied box disappears
 do

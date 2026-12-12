@@ -20,6 +20,7 @@ end
 export type Options = {
 	size: Vector3?, -- scale to fit this box
 	light: Color3?, -- recolor the _Light pieces
+	main: Color3?, -- recolor the _Main pieces (rocks take the planet's colour)
 	anchored: boolean?, -- default true
 	collide: boolean?, -- default false
 }
@@ -86,6 +87,8 @@ function WorldArt.clone(name: string, opts: Options?): Model?
 				if slot == "bounds" then
 					d.Transparency = 1
 					d.CanQuery = false
+				elseif slot == "main" and o.main then
+					d.Color = o.main :: Color3
 				elseif slot == "light" then
 					d.Material = Enum.Material.Neon
 					if o.light then
@@ -121,12 +124,39 @@ function WorldArt.clone(name: string, opts: Options?): Model?
 	return result
 end
 
+-- The first of `names` that Ryan has imported, or nil.
+function WorldArt.pick(names: { string }): string?
+	for _, n in names do
+		if PartVisuals.findModel(n) then
+			return n
+		end
+	end
+	return nil
+end
+
+-- Like skin, but the art becomes the solid thing (rocks): the built-in `hide` parts lose
+-- their collisions too. Use only where the exact shape doesn't matter for gameplay.
+function WorldArt.replace(parent: Instance, name: string, cf: CFrame, size: Vector3?, hide: { BasePart }, main: Color3?): Model?
+	local art = WorldArt.clone(name, { size = size, main = main, collide = true })
+	if not art then
+		return nil
+	end
+	art:PivotTo(cf)
+	art.Parent = parent
+	for _, p in hide do
+		p.Transparency = 1
+		p.CanCollide = false
+		p.CanQuery = false
+	end
+	return art
+end
+
 -- Swap a built-in look for the imported model `name` if Ryan has imported it.
 -- Places the art at `cf` (box centre), hides the `hide` parts (they keep collisions and
 -- prompts), and welds the art to `weldTo` when that part moves (turret heads, characters).
 -- Returns the art, or nil when there's no imported model (built-in look stays).
-function WorldArt.skin(parent: Instance, name: string, cf: CFrame, size: Vector3?, hide: { BasePart }, light: Color3?, weldTo: BasePart?): Model?
-	local art = WorldArt.clone(name, { size = size, light = light, anchored = weldTo == nil })
+function WorldArt.skin(parent: Instance, name: string, cf: CFrame, size: Vector3?, hide: { BasePart }, light: Color3?, weldTo: BasePart?, main: Color3?): Model?
+	local art = WorldArt.clone(name, { size = size, light = light, anchored = weldTo == nil, main = main })
 	if not art then
 		return nil
 	end

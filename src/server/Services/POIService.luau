@@ -24,6 +24,7 @@ local Config = Shared:WaitForChild("Config")
 local Game = require(Config:WaitForChild("Game"))
 local CargoGrid = require(Shared:WaitForChild("CargoGrid"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local WorldArt = require(Shared:WaitForChild("WorldArt"))
 
 local POIService = {}
 
@@ -36,6 +37,27 @@ local ROCK = Color3.fromRGB(96, 88, 84)
 local DARK = Color3.fromRGB(40, 42, 48)
 local METAL = Color3.fromRGB(110, 118, 128)
 local RUST = Color3.fromRGB(140, 86, 52)
+
+-- Imported art (see docs/WORLD_ART.md for names and sizes): the first imported name in
+-- `names` replaces the built-in look of `hide` (they stay as invisible collisions).
+local function skin(parent: Instance, names: { string }, cf: CFrame, size: Vector3, hide: { BasePart }, main: Color3?): Model?
+	local name = WorldArt.pick(names)
+	if not name then
+		return nil
+	end
+	local ok, art = pcall(WorldArt.skin, parent, name, cf, size, hide, nil, nil, main)
+	return if ok then art else nil
+end
+-- Same, but the art is solid and the built-in pieces stop colliding (rocks).
+local function rockArt(parent: Instance, names: { string }, cf: CFrame, size: Vector3, hide: { BasePart }, main: Color3?): Model?
+	local name = WorldArt.pick(names)
+	if not name then
+		return nil
+	end
+	local ok, art = pcall(WorldArt.replace, parent, name, cf, size, hide, main)
+	return if ok then art else nil
+end
+POIService._skin = skin
 
 -- Guardian drone groups the drone service spawns: { pos, tier, count }.
 POIService.guards = {} :: { { pos: Vector3, tier: number, count: number } }
@@ -129,6 +151,7 @@ local function deposit(parent: Instance, cf: CFrame)
 	local colors = { Color3.fromRGB(212, 107, 255), Color3.fromRGB(80, 230, 255) }
 	local crystals: { BasePart } = {}
 	local base = part(m, { Name = "Base", Size = Vector3.new(4, 1.2, 4), CFrame = cf, Color = DARK, Material = Enum.Material.Basalt })
+	local artGlow: { BasePart } = {}
 	for i = 1, 4 do
 		local c = part(m, {
 			ClassName = "WedgePart",
@@ -140,6 +163,17 @@ local function deposit(parent: Instance, cf: CFrame)
 			CanCollide = false,
 		})
 		table.insert(crystals, c)
+	end
+	local hideAll = table.clone(crystals)
+	table.insert(hideAll, base)
+	local art = skin(m, { "POI_CrystalCluster" }, cf * CFrame.new(0, 1.9, 0), Vector3.new(4, 5, 4), hideAll)
+	if art then
+		crystals = {}
+		for _, d in art:GetDescendants() do
+			if d:IsA("BasePart") and d.Name:lower():find("_light") then
+				table.insert(artGlow, d)
+			end
+		end
 	end
 	local light = Instance.new("PointLight")
 	light.Color = colors[1]
@@ -172,10 +206,16 @@ local function deposit(parent: Instance, cf: CFrame)
 		for _, c in crystals do
 			c.Transparency = 1
 		end
+		for _, c in artGlow do
+			c.Transparency = 1
+		end
 		task.delay(Game.Areas.depositRespawn, function()
 			pp.Enabled = true
 			light.Enabled = true
 			for _, c in crystals do
+				c.Transparency = 0
+			end
+			for _, c in artGlow do
 				c.Transparency = 0
 			end
 		end)
@@ -188,18 +228,23 @@ end
 ----------------------------------------------------------------------------------------
 
 -- A broken ship hull lying at `cf` (ground level). Returns spots for crates around it.
-local function wreck(parent: Instance, cf: CFrame, scale: number, burning: boolean): { Vector3 }
+local function wreck(parent: Instance, cf: CFrame, scale: number, burning: boolean, art: string?): { Vector3 }
 	local m = Instance.new("Model")
 	m.Name = "Wreck"
 	local tilt = cf * CFrame.Angles(math.rad(8), 0, math.rad(-12))
-	part(m, { Name = "Hull", Size = Vector3.new(10, 6, 30) * scale, CFrame = tilt * CFrame.new(0, 3 * scale, 0), Color = METAL, Material = Enum.Material.Metal })
-	part(m, { ClassName = "WedgePart", Name = "Nose", Size = Vector3.new(10, 6, 10) * scale, CFrame = tilt * CFrame.new(0, 3 * scale, -20 * scale), Color = METAL, Material = Enum.Material.Metal })
-	part(m, { Name = "Stripe", Size = Vector3.new(10.2, 1, 22) * scale, CFrame = tilt * CFrame.new(0, 4.5 * scale, 2 * scale), Color = RUST, Material = Enum.Material.CorrodedMetal })
-	part(m, { Name = "Canopy", Size = Vector3.new(7, 3, 6) * scale, CFrame = tilt * CFrame.new(0, 7 * scale, -10 * scale), Color = Color3.fromRGB(60, 120, 150), Material = Enum.Material.Glass, Transparency = 0.4 })
-	part(m, { Name = "Wing", Size = Vector3.new(16, 1, 9) * scale, CFrame = tilt * CFrame.new(-12 * scale, 2 * scale, 4 * scale) * CFrame.Angles(0, 0, math.rad(-18)), Color = DARK, Material = Enum.Material.Metal })
-	part(m, { Name = "BrokenWing", Size = Vector3.new(9, 1, 8) * scale, CFrame = cf * CFrame.new(18 * scale, 0.6 * scale, 10 * scale) * CFrame.Angles(math.rad(10), math.rad(30), math.rad(70)), Color = DARK, Material = Enum.Material.Metal })
+	local hullParts: { BasePart } = {}
+	local function keep(p: BasePart): BasePart
+		table.insert(hullParts, p)
+		return p
+	end
+	keep(part(m, { Name = "Hull", Size = Vector3.new(10, 6, 30) * scale, CFrame = tilt * CFrame.new(0, 3 * scale, 0), Color = METAL, Material = Enum.Material.Metal }))
+	keep(part(m, { ClassName = "WedgePart", Name = "Nose", Size = Vector3.new(10, 6, 10) * scale, CFrame = tilt * CFrame.new(0, 3 * scale, -20 * scale), Color = METAL, Material = Enum.Material.Metal }))
+	keep(part(m, { Name = "Stripe", Size = Vector3.new(10.2, 1, 22) * scale, CFrame = tilt * CFrame.new(0, 4.5 * scale, 2 * scale), Color = RUST, Material = Enum.Material.CorrodedMetal }))
+	keep(part(m, { Name = "Canopy", Size = Vector3.new(7, 3, 6) * scale, CFrame = tilt * CFrame.new(0, 7 * scale, -10 * scale), Color = Color3.fromRGB(60, 120, 150), Material = Enum.Material.Glass, Transparency = 0.4 }))
+	keep(part(m, { Name = "Wing", Size = Vector3.new(16, 1, 9) * scale, CFrame = tilt * CFrame.new(-12 * scale, 2 * scale, 4 * scale) * CFrame.Angles(0, 0, math.rad(-18)), Color = DARK, Material = Enum.Material.Metal }))
+	keep(part(m, { Name = "BrokenWing", Size = Vector3.new(9, 1, 8) * scale, CFrame = cf * CFrame.new(18 * scale, 0.6 * scale, 10 * scale) * CFrame.Angles(math.rad(10), math.rad(30), math.rad(70)), Color = DARK, Material = Enum.Material.Metal }))
 	for _, sx in { -2.5, 2.5 } do
-		local e = part(m, { Name = "Engine", Size = Vector3.new(8, 4.2, 4.2) * scale, CFrame = tilt * CFrame.new(sx * scale, 3 * scale, 17 * scale) * CFrame.Angles(0, math.rad(90), 0), Color = DARK, Material = Enum.Material.Metal })
+		local e = keep(part(m, { Name = "Engine", Size = Vector3.new(8, 4.2, 4.2) * scale, CFrame = tilt * CFrame.new(sx * scale, 3 * scale, 17 * scale) * CFrame.Angles(0, math.rad(90), 0), Color = DARK, Material = Enum.Material.Metal }))
 		;(e :: Part).Shape = Enum.PartType.Cylinder
 	end
 	-- debris
@@ -213,6 +258,7 @@ local function wreck(parent: Instance, cf: CFrame, scale: number, burning: boole
 			CanCollide = false,
 		})
 	end
+	skin(m, { art or "POI_Wreck_Fighter", "POI_Wreck_Fighter" }, cf * CFrame.new(1 * scale, 6 * scale, -1.5 * scale), Vector3.new(44, 12, 48) * scale, hullParts)
 	if burning then
 		local hull = m:FindFirstChild("Hull") :: BasePart
 		local fire = Instance.new("Fire")
@@ -238,33 +284,43 @@ end
 local function slab(parent: Instance, center: Vector3, size: number): Vector3
 	local m = Instance.new("Model")
 	m.Name = "Slab"
-	part(m, { Name = "Top", Size = Vector3.new(size, 4, size * 1.2), CFrame = CFrame.new(center) * CFrame.Angles(0, rng:NextNumber(0, 6), 0), Color = ROCK, Material = Enum.Material.Basalt })
+	local topPart = part(m, { Name = "Top", Size = Vector3.new(size, 4, size * 1.2), CFrame = CFrame.new(center) * CFrame.Angles(0, rng:NextNumber(0, 6), 0), Color = ROCK, Material = Enum.Material.Basalt })
+	local pieces = { topPart }
 	for _ = 1, 3 do
-		part(m, {
+		table.insert(pieces, part(m, {
 			Name = "Rock",
 			Size = Vector3.new(size * rng:NextNumber(0.4, 0.7), size * rng:NextNumber(0.25, 0.45), size * rng:NextNumber(0.4, 0.7)),
 			CFrame = CFrame.new(center + Vector3.new(rng:NextNumber(-size * 0.2, size * 0.2), -size * 0.18, rng:NextNumber(-size * 0.2, size * 0.2))) * CFrame.Angles(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, 6), rng:NextNumber(-0.4, 0.4)),
 			Color = ROCK,
 			Material = Enum.Material.Slate,
-		})
+		}))
 	end
+	-- imported floating rock: flat top at the same height as the built-in one
+	local h = 2 + size * 0.4
+	skin(m, { "Rock_Slab" }, topPart.CFrame * CFrame.new(0, 2 - h / 2, 0), Vector3.new(size * 1.1, h, size * 1.3), pieces, ROCK)
 	m.Parent = parent
 	return center + Vector3.new(0, 2, 0)
 end
 
+local hutCount = 0
 local function hut(parent: Instance, cf: CFrame, w: number, d: number, color: Color3)
 	local h = 9
 	-- back + sides, open front facing -Z
-	part(parent, { Name = "Wall", Size = Vector3.new(w, h, 1), CFrame = cf * CFrame.new(0, h / 2, d / 2), Color = color, Material = Enum.Material.CorrodedMetal })
-	part(parent, { Name = "Wall", Size = Vector3.new(1, h, d), CFrame = cf * CFrame.new(-w / 2, h / 2, 0), Color = color, Material = Enum.Material.CorrodedMetal })
-	part(parent, { Name = "Wall", Size = Vector3.new(1, h, d), CFrame = cf * CFrame.new(w / 2, h / 2, 0), Color = color, Material = Enum.Material.CorrodedMetal })
-	part(parent, { Name = "Roof", Size = Vector3.new(w + 2, 1, d + 2), CFrame = cf * CFrame.new(0, h + 0.5, 0) * CFrame.Angles(math.rad(-6), 0, 0), Color = RUST, Material = Enum.Material.CorrodedMetal })
-	part(parent, { Name = "Lamp", Size = Vector3.new(w * 0.6, 0.3, 0.3), CFrame = cf * CFrame.new(0, h - 0.6, -d / 2 + 0.6), Color = Color3.fromRGB(255, 190, 90), Material = Enum.Material.Neon, CanCollide = false })
+	local parts = {
+		part(parent, { Name = "Wall", Size = Vector3.new(w, h, 1), CFrame = cf * CFrame.new(0, h / 2, d / 2), Color = color, Material = Enum.Material.CorrodedMetal }),
+		part(parent, { Name = "Wall", Size = Vector3.new(1, h, d), CFrame = cf * CFrame.new(-w / 2, h / 2, 0), Color = color, Material = Enum.Material.CorrodedMetal }),
+		part(parent, { Name = "Wall", Size = Vector3.new(1, h, d), CFrame = cf * CFrame.new(w / 2, h / 2, 0), Color = color, Material = Enum.Material.CorrodedMetal }),
+		part(parent, { Name = "Roof", Size = Vector3.new(w + 2, 1, d + 2), CFrame = cf * CFrame.new(0, h + 0.5, 0) * CFrame.Angles(math.rad(-6), 0, 0), Color = RUST, Material = Enum.Material.CorrodedMetal }),
+		part(parent, { Name = "Lamp", Size = Vector3.new(w * 0.6, 0.3, 0.3), CFrame = cf * CFrame.new(0, h - 0.6, -d / 2 + 0.6), Color = Color3.fromRGB(255, 190, 90), Material = Enum.Material.Neon, CanCollide = false }),
+	}
+	hutCount += 1
+	local v = (hutCount - 1) % 3 + 1
+	skin(parent, { "POI_Hut_" .. v, "POI_Hut_1" }, cf * CFrame.new(0, 5.25, 0), Vector3.new(w + 2, 10.5, d + 2), parts, color)
 end
 
 -- Cave: a rocky hill with a narrow tunnel (people fit, ships don't) into a dark chamber.
 -- `cf` = entrance at ground level, tunnel runs toward +Z. Returns inside spots + deposit spots.
-local function cave(parent: Instance, cf: CFrame): ({ Vector3 }, { CFrame })
+local function cave(parent: Instance, cf: CFrame, mars: boolean?): ({ Vector3 }, { CFrame })
 	local m = Instance.new("Model")
 	m.Name = "Cave"
 	local W, H, L = 7, 9, 26 -- tunnel
@@ -287,24 +343,27 @@ local function cave(parent: Instance, cf: CFrame): ({ Vector3 }, { CFrame })
 	wall(Vector3.new((CW - W) / 2, CH, 6), CFrame.new(W / 2 + (CW - W) / 4, CH / 2, L + 3))
 	wall(Vector3.new(CW + 12, 6, CL + 6), CFrame.new(0, CH + 3, L + CL / 2))
 	-- outside: lumpy hill so it reads as a cave
+	local hills: { BasePart } = {}
 	for i = 1, 7 do
-		part(m, {
+		table.insert(hills, part(m, {
 			Name = "Hill",
 			Size = Vector3.new(rng:NextNumber(18, 30), rng:NextNumber(12, 22), rng:NextNumber(18, 30)),
 			CFrame = cf * CFrame.new(rng:NextNumber(-24, 24), CH + rng:NextNumber(-2, 6), L + rng:NextNumber(-6, CL)) * CFrame.Angles(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0, 6), rng:NextNumber(-0.3, 0.3)),
 			Color = rock,
 			Material = Enum.Material.Rock,
-		})
+		}))
 		if i <= 2 then
-			part(m, {
+			table.insert(hills, part(m, {
 				Name = "Hill",
 				Size = Vector3.new(14, 14, 10),
 				CFrame = cf * CFrame.new((i == 1 and -1 or 1) * (W / 2 + 8), 6, 2) * CFrame.Angles(0, rng:NextNumber(-0.4, 0.4), 0),
 				Color = rock,
 				Material = Enum.Material.Rock,
-			})
+			}))
 		end
 	end
+	-- imported hill shell over the tunnel (the tunnel and chamber walls stay as built)
+	skin(m, if mars then { "POI_CaveHill_Mars", "POI_CaveHill" } else { "POI_CaveHill" }, cf * CFrame.new(0, 17, 34), Vector3.new(80, 34, 74), hills, if mars then nil else rock)
 	-- glowing mushrooms along the tunnel so it isn't pitch black
 	for z = 6, L - 2, 8 do
 		local g = part(m, { Name = "Glow", Size = Vector3.new(0.8, 0.8, 0.8), CFrame = cf * CFrame.new((z % 16 == 6) and -2.8 or 2.8, 0.4, z), Color = Color3.fromRGB(90, 255, 180), Material = Enum.Material.Neon, CanCollide = false })
@@ -410,16 +469,21 @@ local function buildOutpost()
 	end
 	table.insert(spots, (base * CFrame.new(6, 0, -24)).Position)
 	-- antenna tower with a blinking light
-	part(m, { Name = "Tower", Size = Vector3.new(1.5, 34, 1.5), CFrame = base * CFrame.new(-6, 17, 4), Color = DARK, Material = Enum.Material.Metal })
+	local tower = part(m, { Name = "Tower", Size = Vector3.new(1.5, 34, 1.5), CFrame = base * CFrame.new(-6, 17, 4), Color = DARK, Material = Enum.Material.Metal })
 	local blink = part(m, { Name = "Blink", Size = Vector3.new(2, 2, 2), CFrame = base * CFrame.new(-6, 35, 4), Color = Color3.fromRGB(255, 60, 60), Material = Enum.Material.Neon, CanCollide = false })
-	pcall(function()
-		TweenService:Create(blink, TweenInfo.new(0.8, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.8 }):Play()
-	end)
+	if not skin(m, { "POI_Antenna" }, base * CFrame.new(-6, 18, 4), Vector3.new(4, 36, 4), { tower, blink }) then
+		pcall(function()
+			TweenService:Create(blink, TweenInfo.new(0.8, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.8 }):Play()
+		end)
+	end
 	-- fuel tanks
+	local tanks = {}
 	for i = -1, 1 do
 		local t = part(m, { Name = "Tank", Size = Vector3.new(8, 5, 5), CFrame = base * CFrame.new(18 + i * 6, 4, 26) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(200, 180, 60), Material = Enum.Material.Metal })
 		;(t :: Part).Shape = Enum.PartType.Cylinder
+		table.insert(tanks, t)
 	end
+	skin(m, { "POI_FuelTanks" }, base * CFrame.new(18, 4, 26), Vector3.new(20, 5, 5), tanks)
 	areaLoot(spots, m, "outpost", Game.Areas.outpostRespawn, "Supply Crate")
 	marker(top, "Outpost", Color3.fromRGB(255, 190, 90), "poi")
 	guards(top, 1, 2)
@@ -455,17 +519,23 @@ local function buildRuins()
 		local a = i / 10 * math.pi * 2
 		local cf = base * CFrame.new(math.cos(a) * 34, 0, math.sin(a) * 34)
 		local h = if i % 3 == 0 then 6 else 16
-		part(m, { Name = "Pillar", Size = Vector3.new(4, h, 4), CFrame = cf * CFrame.new(0, h / 2, 0) * CFrame.Angles(0, a, if i % 3 == 0 then 0.2 else 0), Color = stone, Material = Enum.Material.Marble })
+		local pcf = cf * CFrame.new(0, h / 2, 0) * CFrame.Angles(0, a, if i % 3 == 0 then 0.2 else 0)
+		local pieces = { part(m, { Name = "Pillar", Size = Vector3.new(4, h, 4), CFrame = pcf, Color = stone, Material = Enum.Material.Marble }) }
 		if h > 10 then
-			part(m, { Name = "Glyph", Size = Vector3.new(4.2, 1.2, 4.2), CFrame = cf * CFrame.new(0, h - 3, 0) * CFrame.Angles(0, a, 0), Color = glyph, Material = Enum.Material.Neon, CanCollide = false })
+			table.insert(pieces, part(m, { Name = "Glyph", Size = Vector3.new(4.2, 1.2, 4.2), CFrame = cf * CFrame.new(0, h - 3, 0) * CFrame.Angles(0, a, 0), Color = glyph, Material = Enum.Material.Neon, CanCollide = false }))
 		end
+		skin(m, { if h > 10 then "POI_Ruins_Pillar" else "POI_Ruins_PillarBroken" }, pcf, Vector3.new(4.2, h, 4.2), pieces)
 	end
 	-- arch and altar
-	part(m, { Name = "Arch", Size = Vector3.new(4, 20, 4), CFrame = base * CFrame.new(-8, 10, -12), Color = stone, Material = Enum.Material.Marble })
-	part(m, { Name = "Arch", Size = Vector3.new(4, 20, 4), CFrame = base * CFrame.new(8, 10, -12), Color = stone, Material = Enum.Material.Marble })
-	part(m, { Name = "Arch", Size = Vector3.new(22, 4, 5), CFrame = base * CFrame.new(0, 21, -12), Color = stone, Material = Enum.Material.Marble })
-	part(m, { Name = "ArchGlyph", Size = Vector3.new(12, 1, 5.2), CFrame = base * CFrame.new(0, 21, -12), Color = glyph, Material = Enum.Material.Neon, CanCollide = false })
-	part(m, { Name = "Altar", Size = Vector3.new(12, 3, 12), CFrame = base * CFrame.new(0, 1.5, 8), Color = stone, Material = Enum.Material.Marble })
+	local arch = {
+		part(m, { Name = "Arch", Size = Vector3.new(4, 20, 4), CFrame = base * CFrame.new(-8, 10, -12), Color = stone, Material = Enum.Material.Marble }),
+		part(m, { Name = "Arch", Size = Vector3.new(4, 20, 4), CFrame = base * CFrame.new(8, 10, -12), Color = stone, Material = Enum.Material.Marble }),
+		part(m, { Name = "Arch", Size = Vector3.new(22, 4, 5), CFrame = base * CFrame.new(0, 21, -12), Color = stone, Material = Enum.Material.Marble }),
+		part(m, { Name = "ArchGlyph", Size = Vector3.new(12, 1, 5.2), CFrame = base * CFrame.new(0, 21, -12), Color = glyph, Material = Enum.Material.Neon, CanCollide = false }),
+	}
+	skin(m, { "POI_Ruins_Arch" }, base * CFrame.new(0, 11.5, -12), Vector3.new(22, 23, 5.2), arch)
+	local altar = part(m, { Name = "Altar", Size = Vector3.new(12, 3, 12), CFrame = base * CFrame.new(0, 1.5, 8), Color = stone, Material = Enum.Material.Marble })
+	skin(m, { "POI_Ruins_Altar" }, altar.CFrame, Vector3.new(12, 3, 12), { altar })
 	areaLoot({ (base * CFrame.new(0, 3, 8)).Position, (base * CFrame.new(-22, 0, 10)).Position, (base * CFrame.new(20, 0, -14)).Position }, m, "ruins", Game.Areas.ruinsRespawn, "Ancient Cache")
 	deposit(m, base * CFrame.new(-18, 0.6, -20))
 	deposit(m, base * CFrame.new(24, 0.6, 16))
@@ -506,9 +576,11 @@ local function buildIceMoon()
 	m.Parent = folder
 	body(m, b)
 	local top = pad(m, b, 110, Color3.fromRGB(210, 235, 250))
-	local spots = wreck(m, CFrame.new(top) * CFrame.Angles(0, 1.2, 0), 1.2, false)
-	for _ = 1, 8 do
-		part(m, { ClassName = "WedgePart", Name = "Ice", Size = Vector3.new(3, rng:NextNumber(5, 12), 4), CFrame = CFrame.new(top + Vector3.new(rng:NextNumber(-45, 45), 3, rng:NextNumber(-45, 45))) * CFrame.Angles(0, rng:NextNumber(0, 6), 0), Color = Color3.fromRGB(170, 230, 255), Material = Enum.Material.Ice, Transparency = 0.2 })
+	local spots = wreck(m, CFrame.new(top) * CFrame.Angles(0, 1.2, 0), 1.2, false, "POI_Wreck_Frozen")
+	for k = 1, 8 do
+		local ih = rng:NextNumber(5, 12)
+		local ice = part(m, { ClassName = "WedgePart", Name = "Ice", Size = Vector3.new(3, ih, 4), CFrame = CFrame.new(top + Vector3.new(rng:NextNumber(-45, 45), 3, rng:NextNumber(-45, 45))) * CFrame.Angles(0, rng:NextNumber(0, 6), 0), Color = Color3.fromRGB(170, 230, 255), Material = Enum.Material.Ice, Transparency = 0.2 })
+		rockArt(m, { "Rock_IceShard_" .. ((k - 1) % 2 + 1) }, ice.CFrame, Vector3.new(3, ih, 4), { ice })
 	end
 	areaLoot(spots, m, "wreck", Game.Areas.wreckRespawn, "Frozen Crate")
 	marker(top, "Frozen Wreck", Color3.fromRGB(170, 230, 255), "poi")
@@ -534,17 +606,20 @@ local function buildMars()
 		table.insert(spots, (cf * CFrame.new(0, 0, 2)).Position)
 	end
 	table.insert(spots, (base * CFrame.new(4, 0, -26)).Position)
-	part(m, { Name = "Dish", Size = Vector3.new(1, 14, 14), CFrame = base * CFrame.new(-8, 14, 6) * CFrame.Angles(0, 0, math.rad(60)), Color = Color3.fromRGB(220, 220, 225), Material = Enum.Material.Metal })
-	part(m, { Name = "Mast", Size = Vector3.new(1.5, 14, 1.5), CFrame = base * CFrame.new(-8, 7, 6), Color = DARK, Material = Enum.Material.Metal })
+	local dish = part(m, { Name = "Dish", Size = Vector3.new(1, 14, 14), CFrame = base * CFrame.new(-8, 14, 6) * CFrame.Angles(0, 0, math.rad(60)), Color = Color3.fromRGB(220, 220, 225), Material = Enum.Material.Metal })
+	local mast = part(m, { Name = "Mast", Size = Vector3.new(1.5, 14, 1.5), CFrame = base * CFrame.new(-8, 7, 6), Color = DARK, Material = Enum.Material.Metal })
+	skin(m, { "POI_RadarDish" }, base * CFrame.new(-8, 10.5, 6), Vector3.new(14, 21, 14), { dish, mast })
 	areaLoot(spots, m, "outpost", Game.Areas.outpostRespawn, "Mars Supply Crate")
 	marker(top, "Mars Outpost", Color3.fromRGB(255, 150, 90), "poi")
 	guards(top, 1, 2)
 
 	-- Crashed freighter
 	local wtop = mesa(m, sites[2][1], sites[2][2], sites[2][3], MARS_RED)
-	local wspots = wreck(m, CFrame.new(wtop) * CFrame.Angles(0, 2.2, 0), 1.3, false)
-	for _ = 1, 6 do
-		part(m, { Name = "Boulder", Size = Vector3.new(rng:NextNumber(3, 8), rng:NextNumber(2, 5), rng:NextNumber(3, 8)), CFrame = CFrame.new(wtop + Vector3.new(rng:NextNumber(-45, 45), 1, rng:NextNumber(-45, 45))) * CFrame.Angles(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, 6), rng:NextNumber(-0.4, 0.4)), Color = Color3.fromRGB(140, 70, 44), Material = Enum.Material.Rock })
+	local wspots = wreck(m, CFrame.new(wtop) * CFrame.Angles(0, 2.2, 0), 1.3, false, "POI_Wreck_Freighter")
+	for k = 1, 6 do
+		local bcol = Color3.fromRGB(140, 70, 44)
+		local boulder = part(m, { Name = "Boulder", Size = Vector3.new(rng:NextNumber(3, 8), rng:NextNumber(2, 5), rng:NextNumber(3, 8)), CFrame = CFrame.new(wtop + Vector3.new(rng:NextNumber(-45, 45), 1, rng:NextNumber(-45, 45))) * CFrame.Angles(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, 6), rng:NextNumber(-0.4, 0.4)), Color = bcol, Material = Enum.Material.Rock })
+		rockArt(m, { "Rock_Boulder_" .. ((k - 1) % 4 + 1) }, boulder.CFrame, boulder.Size, { boulder }, bcol)
 	end
 	areaLoot(wspots, m, "wreck", Game.Areas.wreckRespawn, "Freighter Crate")
 	marker(wtop, "Mars Wreck", Color3.fromRGB(230, 200, 180), "poi")
@@ -552,7 +627,7 @@ local function buildMars()
 
 	-- Canyon cave
 	local ctop = mesa(m, sites[3][1], sites[3][2], sites[3][3], Color3.fromRGB(160, 80, 50))
-	local crates, deposits = cave(m, CFrame.new(ctop + Vector3.new(0, 0, -40)))
+	local crates, deposits = cave(m, CFrame.new(ctop + Vector3.new(0, 0, -40)), true)
 	for _, cf in deposits do
 		deposit(m, cf)
 	end

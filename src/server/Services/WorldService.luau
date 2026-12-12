@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Game = require(Shared:WaitForChild("Config"):WaitForChild("Game"))
+local WorldArt = require(Shared:WaitForChild("WorldArt"))
 
 local WorldService = {}
 
@@ -160,15 +161,16 @@ local function buildAsteroids(folder: Folder)
 		local rock = Instance.new("Model")
 		rock.Name = "Asteroid" .. i
 		local color = rockColors[rng:NextInteger(1, #rockColors)]
+		local blocks: { BasePart } = {}
 		for b = 1, 3 do
-			part(rock, {
+			table.insert(blocks, part(rock, {
 				Name = "Rock",
 				Size = Vector3.new(size * rng:NextNumber(0.7, 1.1), size * rng:NextNumber(0.45, 0.7), size * rng:NextNumber(0.7, 1.1)),
 				CFrame = CFrame.new(center + Vector3.new(rng:NextNumber(-3, 3), (b - 2) * size * 0.12, rng:NextNumber(-3, 3)))
 					* CFrame.Angles(rng:NextNumber(-0.35, 0.35), rng:NextNumber(0, math.pi), rng:NextNumber(-0.35, 0.35)),
 				Color = color,
 				Material = if b == 2 then Enum.Material.Rock else Enum.Material.Slate,
-			})
+			}))
 		end
 		-- flat-ish landing top where crates sit
 		local top = part(rock, {
@@ -178,6 +180,14 @@ local function buildAsteroids(folder: Folder)
 			Color = color,
 			Material = Enum.Material.Basalt,
 		})
+		-- imported rock (Rock_Asteroid_1-4) becomes the solid asteroid; flat top at the same height
+		local artName = WorldArt.pick({ "Rock_Asteroid_" .. ((i - 1) % 4 + 1), "Rock_Asteroid_1" })
+		if artName then
+			local h = size * 0.95
+			local topY = size * 0.37
+			table.insert(blocks, top)
+			pcall(WorldArt.replace, rock, artName, CFrame.new(center + Vector3.new(0, topY - h / 2, 0)) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0), Vector3.new(size * 1.1, h, size * 1.1), blocks, color)
+		end
 		local crystals = rng:NextInteger(1, 3)
 		for c = 1, crystals do
 			local cc = crystalColors[rng:NextInteger(1, #crystalColors)]
