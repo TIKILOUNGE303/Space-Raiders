@@ -53,6 +53,11 @@ local function container(player: Player, data: any, name: any): (any?, number, s
 			return nil, 0, "Stand next to one of your storage crates."
 		end
 		return c.hold, S.Crates.rows(c), nil
+	elseif name == "loot" then
+		if not S.Loot then
+			return nil, 0, "No loot box open."
+		end
+		return S.Loot.openHold(player)
 	elseif name == "vault" then
 		if not atStorage(player) then
 			return nil, 0, "Go to the storage bay terminal at your base to use the vault."
@@ -125,6 +130,9 @@ actions.transfer = function(player, data, fromName, index, toName, pos)
 	if not e then
 		return false, "Nothing there"
 	end
+	if toName == "loot" then
+		return false, "Loot boxes are take-only."
+	end
 	if toName == "vault" then
 		local def = Items.byId[e.id]
 		if not def or not def.vaultable then
@@ -134,6 +142,11 @@ actions.transfer = function(player, data, fromName, index, toName, pos)
 	local p = if pos ~= nil then readPos(pos) else nil
 	local ok, err = CargoGrid.transfer(from, index, to, toRows, p)
 	return ok, if ok then "" else err :: string
+end
+
+-- Take everything from the open loot box.
+actions.takeAll = function(player, _data)
+	return S.Loot.takeAll(player)
 end
 
 actions.toSafe = function(player, data, index, slot)
@@ -435,6 +448,9 @@ function CargoService.init(services: any)
 		if ok then
 			S.Data.push(player)
 			S.Ship.updateStats(player)
+			if S.Loot and (a == "loot" or action == "takeAll") then
+				pcall(S.Loot.afterChange, player)
+			end
 		end
 		return ok, msg
 	end

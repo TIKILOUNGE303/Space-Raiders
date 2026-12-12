@@ -432,6 +432,34 @@ do
 end
 
 
+-- loot boxes open as a grid: take one item, then take all; the emptied box disappears
+do
+	local Loot = req(Services.LootService)
+	local CGl = req(Shared.CargoGrid)
+	local pdata = { backpack = CGl.new(0), cargo = CGl.new(1) }
+	local pushed = 0
+	local svc = { Data = { get = function() return pdata end, push = function() pushed += 1 end, backpackRows = function() return 4 end, cargoRows = function() return 6 end, addXP = function() end }, Ship = { get = function() return nil end }, World = { lootSpots = {} } }
+	pcall(Loot.init, svc)
+	local taken = false
+	local box = Loot.spawnCrate(roblox.CFrame.new(0, 905, 0), { { id = "cogs_1", n = 3 }, { id = "wires_1", n = 2 } }, nil, { onTaken = function() taken = true end })
+	local who = { Name = "Looter", UserId = 77 }
+	Loot.open(who, box)
+	local view = Loot.view(who)
+	print("loot box view:", view and #view.items, "rows", view and view.rows)
+	assert(view and #view.items == 2, "box shows its 2 stacks")
+	local Cargo = req(Services.CargoService)
+	svc.Loot = Loot
+	local hold = Loot.openHold(who)
+	assert(CGl.transfer(hold, 1, pdata.backpack, 4, nil), "take one stack")
+	Loot.afterChange(who)
+	assert(box.Parent and #Loot.view(who).items == 1, "one stack left in the box")
+	local okT, msgT = Loot.takeAll(who)
+	Loot.afterChange(who)
+	print("loot take all:", okT, msgT, "box gone", box.Parent == nil, "onTaken", taken)
+	assert(okT and box.Parent == nil and taken and #pdata.backpack.items == 2, "emptied box disappears")
+end
+
+
 -- parties: invite, accept, partners can't raid each other, leave
 do
 	local Party = req(Services.PartyService)

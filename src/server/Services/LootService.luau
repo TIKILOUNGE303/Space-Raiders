@@ -23,9 +23,10 @@ export type CrateOptions = {
 	legendary: boolean?, -- big gold crate with a beam
 	onTaken: ((Player) -> ())?, -- called when the crate is emptied
 }
-type Crate = { model: Model, contents: { Content }, spot: number?, opts: CrateOptions? }
+type Crate = { model: Model, contents: { Content }, spot: number?, opts: CrateOptions?, hold: any?, rows: number? }
 
 local crates: { [Model]: Crate } = {}
+local openFor: { [Player]: Crate } = {} -- the loot box each player has open
 local spotTaken: { [number]: boolean } = {}
 local activeSpawned = 0
 local rng = Random.new()
@@ -213,46 +214,136 @@ local function describe(given: { Content }): string
 	return table.concat(parts, ", ")
 end
 
+-- Turn a crate's contents into a small grid the player can drag from (built on first open).
+local function crateHold(crate: Crate): (any, number)
+	if crate.hold then
+		return crate.hold, crate.rows or 2
+	end
+	for rows = 2, 10 do
+		local hold = CargoGrid.new(0)
+		local ok = true
+		for _, c in crate.contents do
+			if CargoGrid.add(hold, rows, c.id, c.n, c.data) < c.n then
+				ok = false
+				break
+			end
+		end
+		if ok or rows == 10 then
+			crate.hold, crate.rows = hold, rows
+			return hold, rows
+		end
+	end
+	return CargoGrid.new(0), 2
+end
+
+local function pushViewers(crate: Crate)
+	for p, c in openFor do
+		if c == crate then
+			pcall(S.Data.push, p)
+		end
+	end
+end
+
+-- Opening a loot box shows its items in a grid next to your bag (drag or tap to take).
 local function onGrab(crate: Crate, player: Player)
-	local data = S.Data.get(player)
-	if not data or not crates[crate.model] then
+	if not crates[crate.model] or not S.Data.get(player) then
 		return
 	end
-	-- flying: straight into the ship hold. On foot: into your bag.
-	local hold, rows, where = data.backpack, S.Data.backpackRows(data), "bag"
-	local ship = S.Ship.get(player)
-	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-	if ship and ship.seat and humanoid and ship.seat.Occupant == humanoid then
-		hold, rows, where = data.cargo, S.Data.cargoRows(data), "ship hold"
+	crateHold(crate)
+	openFor[player] = crate
+	S.Data.push(player)
+	pcall(function()
+		Remotes.event("OpenUI"):FireClient(player, "loot")
+	end)
+end
+
+-- Open a loot box model for a player (what its prompt does).
+function LootService.open(player: Player, model: Model)
+	local crate = crates[model]
+	if crate then
+		onGrab(crate, player)
 	end
-	local given: { Content } = {}
-	local left: { Content } = {}
-	for _, c in crate.contents do
-		local added = CargoGrid.add(hold, rows, c.id, c.n, c.data)
-		if added > 0 then
-			table.insert(given, { id = c.id, n = added, data = c.data })
-		end
-		if added < c.n then
-			table.insert(left, { id = c.id, n = c.n - added, data = c.data })
-		end
+end
+
+-- The open loot box's grid for this player, if they're still close to it.
+function LootService.openHold(player: Player): (any?, number, string?)
+	local crate = openFor[player]
+	if not crate or not crates[crate.model] then
+		openFor[player] = nil
+		return nil, 0, "That loot box is gone."
 	end
-	if #given == 0 then
-		Remotes.event("Notify"):FireClient(player, "Your " .. where .. " is full! Move things to your ship or sell them at your station.", "bad")
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local box = crate.model.PrimaryPart
+	if hrp and box and (hrp.Position - box.Position).Magnitude > 30 then
+		return nil, 0, "Get closer to the loot box."
+	end
+	local hold, rows = crateHold(crate)
+	return hold, rows, nil
+end
+
+-- What the inventory window shows for the open loot box (sent with your profile).
+function LootService.view(player: Player): any?
+	local crate = openFor[player]
+	if not crate or not crates[crate.model] then
+		return nil
+	end
+	local hold, rows = crateHold(crate)
+	return { items = hold.items, rows = rows, label = (crate.opts and crate.opts.label) or "Loot Box" }
+end
+
+-- After items move: an emptied box disappears (and refills later if it's an area crate).
+function LootService.afterChange(player: Player)
+	local crate = openFor[player]
+	if not crate or not crates[crate.model] then
 		return
 	end
-	Remotes.event("Notify"):FireClient(player, describe(given), "good")
-	S.Data.addXP(player, 5 * #given)
-	if #left > 0 then
-		crate.contents = left
-		Remotes.event("Notify"):FireClient(player, "Some loot didn't fit and was left in the crate.", "info")
-	else
+	local hold = crateHold(crate)
+	if #hold.items == 0 then
+		pcall(S.Data.addXP, player, 10)
 		LootService.remove(crate.model)
 		if crate.opts and crate.opts.onTaken then
 			task.spawn(crate.opts.onTaken, player)
 		end
+	else
+		crate.contents = {}
+		for _, e in hold.items do
+			table.insert(crate.contents, { id = e.id, n = e.n, data = e.data })
+		end
 	end
-	S.Data.push(player)
-	S.Ship.updateStats(player)
+	pushViewers(crate)
+end
+
+-- Take everything that fits: into the ship hold when flying, otherwise the bag.
+function LootService.takeAll(player: Player): (boolean, string)
+	local data = S.Data.get(player)
+	local hold = LootService.openHold(player)
+	if not data or not hold then
+		return false, "Get closer to the loot box."
+	end
+	local to, rows, where = data.backpack, S.Data.backpackRows(data), "bag"
+	local ship = S.Ship.get(player)
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if ship and ship.seat and humanoid and ship.seat.Occupant == humanoid then
+		to, rows, where = data.cargo, S.Data.cargoRows(data), "ship hold"
+	end
+	local given: { Content } = {}
+	local keep = {}
+	for _, e in hold.items do
+		local added = CargoGrid.add(to, rows, e.id, e.n, e.data)
+		if added > 0 then
+			table.insert(given, { id = e.id, n = added, data = e.data })
+		end
+		if added < e.n then
+			e.n -= added
+			table.insert(keep, e)
+		end
+	end
+	hold.items = keep
+	if #given == 0 then
+		return false, "Your " .. where .. " is full!"
+	end
+	return true, describe(given) .. (if #keep > 0 then "  (some didn't fit)" else "")
 end
 
 function LootService.remove(model: Model)
@@ -261,6 +352,12 @@ function LootService.remove(model: Model)
 		return
 	end
 	crates[model] = nil
+	for p, c in openFor do
+		if c == crate then
+			openFor[p] = nil
+			pcall(S.Data.push, p)
+		end
+	end
 	if crate.spot then
 		spotTaken[crate.spot] = nil
 		activeSpawned -= 1
@@ -314,6 +411,12 @@ end
 
 function LootService.init(services: any)
 	S = services
+	S.Data.extra = function(player: Player): any
+		return { loot = LootService.view(player) }
+	end
+	game:GetService("Players").PlayerRemoving:Connect(function(p)
+		openFor[p] = nil
+	end)
 	task.spawn(function()
 		local spots = S.World.lootSpots
 		while true do

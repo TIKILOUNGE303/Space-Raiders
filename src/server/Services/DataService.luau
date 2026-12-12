@@ -222,6 +222,9 @@ function DataService.addXP(player: Player, amount: number)
 end
 
 -- Send the client a fresh copy of its data.
+-- Extra things to send with the profile (the open loot box). Set by LootService.
+DataService.extra = nil :: ((Player) -> any)?
+
 function DataService.push(player: Player)
 	local data = DataService.get(player)
 	if not data then
@@ -234,6 +237,7 @@ function DataService.push(player: Player)
 		vaultRows = DataService.vaultRows(data),
 		designSlots = DataService.designSlots(data),
 		canSave = profiles[player] and profiles[player].canSave,
+		loot = if DataService.extra then (DataService.extra(player) or {}).loot else nil,
 	})
 end
 

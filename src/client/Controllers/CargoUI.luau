@@ -30,7 +30,8 @@ local COLS = 5
 local GRID_W = COLS * CELL + 10
 local VISIBLE_ROWS = 6
 local ICONS = { material = "⚙", seed = "🌱", crystal = "💎", blueprint = "📘", plant = "🌿", part = "🔧", paint = "🎨" }
-local TITLES = { bag = "Bag (on you)", ship = "Ship Hold", vault = "Vault (safe)", crate = "Storage Crate" }
+local TITLES = { bag = "Bag (on you)", ship = "Ship Hold", vault = "Vault (safe)", crate = "Storage Crate", loot = "Loot Box" }
+local COLUMN_ORDER = { "loot", "bag", "ship", "vault", "crate" }
 local StationConfig = require(Config:WaitForChild("Station"))
 
 type Sel = { kind: string, index: number } -- kind: bag / ship / vault / safe
@@ -91,6 +92,14 @@ local function atStorage(): boolean
 	return false
 end
 
+-- Sitting in your own ship's seat?
+local function seatedInShip(): boolean
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local ship = ownModel("Ships")
+	return hum ~= nil and hum.SeatPart ~= nil and ship ~= nil and hum.SeatPart:IsDescendantOf(ship)
+end
+
 local function nearShip(): boolean
 	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if humanoid and humanoid.Sit then
@@ -124,6 +133,10 @@ end
 local crateIndex: number? = nil
 
 local function holdOf(d: any, name: string): any
+	if name == "loot" then
+		local l = State.profile and State.profile.loot
+		return if l then { items = l.items or {}, safe = {} } else { items = {}, safe = {} }
+	end
 	if name == "crate" then
 		local c = crateIndex and d.crates and d.crates[crateIndex]
 		return if c then c.hold else { items = {}, safe = {} }
@@ -137,6 +150,9 @@ local function holdOf(d: any, name: string): any
 end
 
 local function rowsOf(p: any, name: string): number
+	if name == "loot" then
+		return if p.loot then p.loot.rows or 2 else 2
+	end
 	if name == "crate" then
 		local c = crateIndex and p.data.crates and p.data.crates[crateIndex]
 		local def = c and (StationConfig.CRATES :: any)[c.size]
@@ -388,12 +404,22 @@ local function drawGrid(col: Column, hold: any, rows: number)
 			local w, h = CargoGrid.size(def, e.r)
 			local isSel = selected ~= nil and selected.kind == col.name and selected.index == i
 			itemTile(grid, e, UDim2.new(0, e.x * CELL, 0, e.y * CELL), UDim2.new(0, w * CELL - 4, 0, h * CELL - 4), isSel, col.name, i, function()
+				if col.name == "loot" then
+					-- tap to take: into the ship hold when flying, otherwise your bag
+					act("transfer", "loot", i, if seatedInShip() then "ship" else "bag")
+					return
+				end
 				selected = { kind = col.name, index = i }
 				CargoUI.refresh()
 			end)
 		end
 	end
-	col.title.Text = string.format("%s  %d/%d", TITLES[col.name], used(hold), rows * COLS)
+	if col.name == "loot" then
+		local l = State.profile and State.profile.loot
+		col.title.Text = (if l and l.label then string.upper(l.label) else "LOOT BOX") .. "  (tap to take)"
+	else
+		col.title.Text = string.format("%s  %d/%d", TITLES[col.name], used(hold), rows * COLS)
+	end
 end
 
 local function drawSafe(col: Column, d: any)
@@ -487,8 +513,10 @@ local function drawInfo(d: any, visible: { [string]: boolean })
 				act("lock", s.kind, s.index, owner, slot)
 			end, Color3.fromRGB(60, 50, 14))
 		end
-		for i, target in { "bag", "ship", "vault", "crate" } do
-			if target ~= s.kind and visible[target] and (target ~= "vault" or def.vaultable) then
+		local targets: { string } = { "bag", "ship", "vault", "crate" }
+		for i, target in targets do
+			local allowed = s.kind ~= "loot" or table.find({ "bag", "ship" }, target) ~= nil
+			if allowed and target ~= s.kind and visible[target] and (target ~= "vault" or def.vaultable) then
 				btn("To " .. (if target == "bag" then "Bag" elseif target == "ship" then "Ship" elseif target == "crate" then "Crate" else "Vault"), 10 + i, function()
 					act("transfer", s.kind, s.index, target)
 				end, Color3.fromRGB(20, 50, 80))
@@ -540,9 +568,9 @@ function CargoUI.refresh()
 	local here = atStorage()
 	storageMode = here
 	crateIndex = nearCrate()
-	local visible = { bag = true, ship = nearShip(), vault = here, crate = crateIndex ~= nil }
+	local visible = { bag = true, ship = nearShip(), vault = here, crate = crateIndex ~= nil, loot = p.loot ~= nil and #(p.loot.items or {}) > 0 }
 	local order = 0
-	for _, name in { "bag", "ship", "vault", "crate" } do
+	for _, name in COLUMN_ORDER do
 		local col = columns[name]
 		col.root.Visible = visible[name]
 		if visible[name] then
@@ -598,6 +626,11 @@ local function makeColumn(name: string): Column
 		Parent = root,
 	})
 	local col: Column = { name = name, root = root, title = title, grid = grid, safe = nil }
+	if name == "loot" then
+		Kit.button("Take All", { Position = UDim2.new(0, 0, 0, VISIBLE_ROWS * CELL + 34), Size = UDim2.new(1, -10, 0, 52), TextSize = 18, BackgroundColor3 = Color3.fromRGB(20, 90, 50), Parent = root }, function()
+			act("takeAll")
+		end)
+	end
 	if name == "ship" or name == "bag" then
 		Kit.label(if name == "bag" then "Personal safe slot (can't be stolen)" else "Ship safe slots (can't be stolen)", { Font = T.bold, TextColor3 = T.gold, TextSize = 13, Size = UDim2.new(1, 0, 0, 18), Position = UDim2.new(0, 0, 0, VISIBLE_ROWS * CELL + 34), Parent = root })
 		col.safe = Kit.new("Frame", {
@@ -629,7 +662,7 @@ function CargoUI.init()
 	body = Kit.new("Frame", { Position = UDim2.new(0, 0, 0, 0), Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Parent = content }, {
 		Kit.list(Enum.FillDirection.Horizontal, 12),
 	})
-	for _, name in { "bag", "ship", "vault", "crate" } do
+	for _, name in COLUMN_ORDER do
 		columns[name] = makeColumn(name)
 	end
 	infoFrame = Kit.new("Frame", { Size = UDim2.new(0, 224, 1, 0), BackgroundTransparency = 1, Parent = body }, {
