@@ -92,6 +92,17 @@ Game.Farm = {
 	},
 }
 
+-- Raiding other players' stations. Your station can only be raided while you're online.
+Game.Raid = {
+	windowSeconds = 90, -- after the first theft, raiders have this long to grab more
+	shieldMinutes = 10, -- then the station is protected for this long
+	newbieLevel = 3, -- players below this level can't raid or be raided
+	turretRange = 110, -- studs: turrets shoot raiders on foot this close to the station
+	turretShipRange = 180, -- and enemy ships this close
+	turretInterval = 0.8, -- seconds between turret shots
+	turretFootDamage = 8, -- per shot to raiders on foot (ship damage is the module's)
+}
+
 -- Player progression
 Game.Progress = {
 	startCoins = 250,

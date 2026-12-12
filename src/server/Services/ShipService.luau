@@ -240,6 +240,10 @@ local function onSeatChanged(player: Player, info: ShipInfo)
 	if boardPrompt then
 		boardPrompt.Enabled = occupant == nil
 	end
+	local lootPrompt = seat:FindFirstChild("LootPrompt") :: ProximityPrompt?
+	if lootPrompt then
+		lootPrompt.Enabled = occupant == nil
+	end
 	local lv = root:FindFirstChild("FlightVelocity") :: LinearVelocity
 	local ao = root:FindFirstChild("FlightGyro") :: AlignOrientation
 	if occupant then
@@ -404,6 +408,24 @@ function ShipService.launch(player: Player, slot: number): (boolean, string)
 			local ok, msg = board(player, 30)
 			if not ok then
 				notify(player, msg, "bad")
+			end
+		end)
+		-- raiders can loot a parked ship's hold, one stack at a time
+		local lp = Instance.new("ProximityPrompt")
+		lp.Name = "LootPrompt"
+		lp.ActionText = "Loot Hold"
+		lp.ObjectText = player.DisplayName .. "'s ship"
+		lp.HoldDuration = 2
+		lp.MaxActivationDistance = 16
+		lp.RequiresLineOfSight = false
+		lp.KeyboardKeyCode = Enum.KeyCode.R
+		lp.UIOffset = Vector2.new(0, 60)
+		lp.Enabled = false
+		lp:SetAttribute("RaidOwner", player.UserId)
+		lp.Parent = seat
+		lp.Triggered:Connect(function(who)
+			if who ~= player and S.Raid then
+				S.Raid.stealFromShip(player, who)
 			end
 		end)
 		seat:GetPropertyChangedSignal("Occupant"):Connect(function()

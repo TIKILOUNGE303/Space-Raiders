@@ -37,6 +37,8 @@ local S = {
 	POI = require(Services:WaitForChild("POIService")),
 	Workshop = require(Services:WaitForChild("WorkshopService")),
 	Farm = require(Services:WaitForChild("FarmService")),
+	Raid = require(Services:WaitForChild("RaidService")),
+	Defense = require(Services:WaitForChild("DefenseService")),
 }
 
 Players.CharacterAutoLoads = false
@@ -84,12 +86,16 @@ end)
 start("Farm", function()
 	S.Farm.init(S)
 end)
+start("Raid", function()
+	S.Raid.init(S)
+end)
+start("Defense", function()
+	S.Defense.init(S)
+end)
 -- after a station is built or rebuilt: farm plots, turrets
 S.Station.onRebuilt = function(player: Player)
 	pcall(S.Farm.setup, player)
-	if (S :: any).Defense then
-		pcall((S :: any).Defense.setup, player)
-	end
+	pcall(S.Defense.setup, player)
 end
 
 -- Spawns (or respawns) the player's character. Uses the newer API when available.
@@ -161,6 +167,10 @@ local function onCharacter(player: Player, character: Model)
 	local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
 	if humanoid then
 		humanoid.Died:Connect(function()
+			local hrp0 = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if hrp0 then
+				pcall(S.Raid.onDied, player, hrp0.Position)
+			end
 			task.wait(Players.RespawnTime)
 			spawnCharacter(player)
 		end)

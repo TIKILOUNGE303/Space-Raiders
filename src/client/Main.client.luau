@@ -25,6 +25,7 @@ local Jetpack = require(Controllers:WaitForChild("Jetpack"))
 local Compass = require(Controllers:WaitForChild("Compass"))
 local StationUI = require(Controllers:WaitForChild("StationUI"))
 local WorkshopUI = require(Controllers:WaitForChild("WorkshopUI"))
+local PromptFilter = require(Controllers:WaitForChild("PromptFilter"))
 
 State.init()
 Toast.init()
@@ -38,6 +39,7 @@ Compass.hidden = Builder.isOpen
 Compass.init()
 StationUI.init()
 WorkshopUI.init()
+pcall(PromptFilter.init)
 
 HUD.onCargo = function()
 	if not Builder.isOpen() then

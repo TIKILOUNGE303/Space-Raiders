@@ -255,5 +255,34 @@ do
 	assert(got and data.farm["1"] == nil, "harvest should put the plant in the bag")
 end
 
+
+-- raiding: steal from a parked ship, raid window, then shield; newbies protected
+do
+	local CG = req(Shared.CargoGrid)
+	local Raid = req(Services.RaidService)
+	local owner = { Name = "Own", DisplayName = "Own", UserId = 501 }
+	local thief = { Name = "Thf", DisplayName = "Thf", UserId = 502 }
+	local dataOf = {
+		[owner] = { level = 5, cargo = CG.new(1), backpack = CG.new(1), research = {} },
+		[thief] = { level = 5, cargo = CG.new(1), backpack = CG.new(1), research = {} },
+	}
+	CG.add(dataOf[owner].cargo, 6, "cogs_1", 5)
+	CG.add(dataOf[owner].cargo, 6, "metal_1", 3)
+	pcall(Raid.init, {
+		Data = { get = function(p) return dataOf[p] end, push = function() end, backpackRows = function() return 4 end, addXP = function() end },
+		Ship = { updateStats = function() end },
+	})
+	assert(Raid.canSteal(owner, thief), "should be raidable")
+	Raid.stealFromShip(owner, thief)
+	assert(#dataOf[thief].backpack.items == 1, "thief got a stack")
+	assert(Raid._state[owner] and Raid._state[owner].start, "raid window started")
+	Raid._state[owner].start -= 1000 -- window over, shield on
+	assert(not Raid.canSteal(owner, thief), "shield should protect after the window")
+	Raid._state[owner] = nil
+	dataOf[owner].level = 1
+	assert(not Raid.canSteal(owner, thief), "new players are protected")
+	print("raid: stole a stack, window then shield, newbie protection ok")
+end
+
 print("smoke OK")
 process.exit(0)
