@@ -49,12 +49,12 @@ function HUD.init()
 	Kit.padding(10).Parent = wallet
 	Kit.list(Enum.FillDirection.Vertical, 4).Parent = wallet
 	local coins = Kit.label("Coins 0", { Font = T.bold, TextSize = 20, TextColor3 = T.gold, LayoutOrder = 1, Parent = wallet })
-	local crystals = Kit.label("💎 0", { Font = T.bold, TextSize = 18, TextColor3 = T.crystal, LayoutOrder = 2, Parent = wallet })
+	local crystals = Kit.label("Crystals 0", { Font = T.bold, TextSize = 18, TextColor3 = T.crystal, LayoutOrder = 2, Parent = wallet })
 	local level = Kit.label("Loading your save...", { TextSize = 14, TextColor3 = T.dim, LayoutOrder = 3, Parent = wallet })
 
 	-- menu buttons (right side)
 	local menu = Kit.new("Frame", {
-		Size = UDim2.new(0, 170, 0, 330),
+		Size = UDim2.new(0, 170, 0, 286),
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -12, 0.5, 0),
 		BackgroundTransparency = 1,
@@ -68,11 +68,6 @@ function HUD.init()
 	Kit.button("Ship Builder  [B]", { Size = UDim2.new(0, 170, 0, 40), LayoutOrder = 2, Parent = menu }, function()
 		if HUD.onBuilder then
 			(HUD.onBuilder :: () -> ())()
-		end
-	end)
-	Kit.button("Upgrade Base", { Size = UDim2.new(0, 170, 0, 40), LayoutOrder = 4, Parent = menu }, function()
-		if HUD.onStation then
-			(HUD.onStation :: () -> ())()
 		end
 	end)
 	Kit.button("Gear", { Size = UDim2.new(0, 170, 0, 40), LayoutOrder = 3, Parent = menu }, function()
@@ -134,7 +129,7 @@ function HUD.init()
 		end
 		local d = p.data
 		coins.Text = "Coins  " .. Util.formatNumber(d.coins)
-		crystals.Text = "💎 Crystals  " .. Util.formatNumber(d.crystals)
+		crystals.Text = "Crystals  " .. Util.formatNumber(d.crystals)
 		level.Text = string.format("Level %d   (%d / %d xp)", d.level, d.xp, d.level * 100)
 		local used = 0
 		local bag = d.backpack or d.cargo

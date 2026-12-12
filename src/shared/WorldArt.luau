@@ -7,6 +7,12 @@ local PartVisuals = require(script.Parent:WaitForChild("PartVisuals"))
 
 local WorldArt = {}
 
+-- Per-model turn (degrees) for models that came in facing the other way.
+-- Station_BuildPad: rail wrapped the walkway side instead of the outer edge (Ryan, Dec 12).
+local YAW_BY_NAME: { [string]: number } = {
+	station_buildpad = 180,
+}
+
 local function slotOf(name: string): string?
 	local n = string.lower(name):gsub("%.%d+$", "")
 	for _, slot in { "main", "accent", "trim", "light", "glass", "bounds" } do
@@ -116,7 +122,8 @@ function WorldArt.clone(name: string, opts: Options?): Model?
 		-- World models import already facing the built-in way (front = -Z), unlike ship parts
 		-- (PartVisuals turns those 180 degrees). Ryan saw drones and pad rails backwards with
 		-- the old extra turn (Dec 12).
-		out.WorldPivot = root.CFrame
+		local yaw = YAW_BY_NAME[string.lower(template.Name)] or 0
+		out.WorldPivot = root.CFrame * CFrame.Angles(0, math.rad(yaw), 0)
 		return out
 	end)
 	if not ok then

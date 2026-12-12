@@ -11,6 +11,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Game = require(Config:WaitForChild("Game"))
 local Items = require(Config:WaitForChild("Items"))
+local StationConfig = require(Config:WaitForChild("Station"))
 local CargoGrid = require(Shared:WaitForChild("CargoGrid"))
 local Util = require(Shared:WaitForChild("Util"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
@@ -22,9 +23,10 @@ local S: any
 type PlotView = { prompt: ProximityPrompt, holder: BasePart, plant: Model? , stage: number }
 local views: { [Player]: { PlotView } } = {}
 
-local function growSeconds(seedId: string): number
+local function growSeconds(seedId: string, farmTier: number?): number
 	local seed = (Game.Farm.seeds :: any)[seedId]
-	local secs = (if seed then seed.minutes else 10) * 60
+	local speed = Game.Farm.speedByTier[math.clamp(farmTier or 1, 1, #Game.Farm.speedByTier)]
+	local secs = (if seed then seed.minutes else 30) * 60 / speed
 	if RunService:IsStudio() then
 		secs /= Game.Workshop.studioSpeed
 	end
@@ -36,7 +38,9 @@ function FarmService.growth(entry: any, now: number?): number
 	if type(entry) ~= "table" or not entry.seed then
 		return 0
 	end
-	return math.clamp(((now or os.time()) - entry.planted) / growSeconds(entry.seed), 0, 1)
+	-- the grow time is fixed when planted (by the Farm tier then)
+	local secs = if type(entry.secs) == "number" then entry.secs else growSeconds(entry.seed)
+	return math.clamp(((now or os.time()) - entry.planted) / secs, 0, 1)
 end
 
 local function notify(player: Player, text: string, kind: string?)
@@ -176,7 +180,7 @@ local function onPlot(owner: Player, i: number, who: Player)
 			notify(owner, "You need seeds (from loot crates) in your bag or vault.", "bad")
 			return
 		end
-		data.farm[key] = { seed = seed, planted = os.time() }
+		data.farm[key] = { seed = seed, planted = os.time(), secs = growSeconds(seed, StationConfig.tier(data.station, "farm")) }
 		notify(owner, "Planted! Come back when it glows.", "good")
 		S.Data.push(owner)
 		FarmService.refresh(owner)

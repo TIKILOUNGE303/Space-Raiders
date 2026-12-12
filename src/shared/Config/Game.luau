@@ -86,13 +86,15 @@ Game.Workshop = {
 	studioSpeed = 10, -- research and farm growth run this many times faster in Studio
 }
 
--- Farm: minutes for a seed to grow into a full plant.
+-- Farm: minutes for a seed to grow into a full plant at Farm tier 1 (Ryan: slow at first).
+-- Each Farm upgrade makes plants grow faster: minutes / speedByTier[tier].
 Game.Farm = {
 	seeds = {
-		seed_glowmoss = { plant = "plant_glowmoss", minutes = 10 },
-		seed_starbloom = { plant = "plant_starbloom", minutes = 25 },
-		seed_voidpepper = { plant = "plant_voidpepper", minutes = 60 },
+		seed_glowmoss = { plant = "plant_glowmoss", minutes = 30 },
+		seed_starbloom = { plant = "plant_starbloom", minutes = 75 },
+		seed_voidpepper = { plant = "plant_voidpepper", minutes = 180 },
 	},
+	speedByTier = { 1, 1.25, 1.6, 2.1, 3 },
 }
 
 -- Raiding other players' stations. Your station can only be raided while you're online.

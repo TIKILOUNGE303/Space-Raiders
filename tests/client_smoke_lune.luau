@@ -406,13 +406,21 @@ do
 	table.insert(d.backpack.items, { id = "part_t2", n = 1, x = 0, y = 0, r = 0, data = "single_t2" })
 	local StationUI = req(Controllers.StationUI)
 	StationUI.init()
-	StationUI.open()
-	local rows = 0
-	for _, f in playerGui:FindFirstChild("StationUI"):GetDescendants() do
-		if f:IsA("TextButton") and (string.find(f.Text, "Build") or string.find(f.Text, "Upgrade") or string.find(f.Text, "Command")) then rows += 1 end
+	-- each module's pad shows only that module; the UPGRADES console shows Command + Defense
+	local function names()
+		local seen = {}
+		for _, f in playerGui:FindFirstChild("StationUI"):GetDescendants() do
+			if f:IsA("TextLabel") then seen[f.Text] = true end
+		end
+		return seen
 	end
-	print("station upgrade buttons:", rows)
-	assert(rows >= 4, "station window should list modules")
+	StationUI.open("storage")
+	local a = names()
+	print("storage pad window:", a["Storage Bay"], a["Farm"], a["Command Center"])
+	assert(a["Storage Bay"] and not a["Farm"] and not a["Command Center"], "storage pad shows only the Storage Bay")
+	StationUI.open()
+	local b = names()
+	assert(b["Command Center"] and b["Defense Turrets"] and not b["Storage Bay"], "UPGRADES console shows Command Center and Defense")
 	local WorkshopUI = req(Controllers.WorkshopUI)
 	pcall(WorkshopUI.init)
 	WorkshopUI.open()

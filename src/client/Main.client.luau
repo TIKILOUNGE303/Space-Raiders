@@ -66,7 +66,7 @@ HUD.onCargo = function()
 end
 HUD.onPaint = PaintUI.toggle
 HUD.onHelp = Guide.show
-HUD.onStation = StationUI.toggle
+-- (no Upgrade Base button: each module is upgraded at its own pad)
 HUD.onParty = PartyUI.toggle
 HUD.onGear = GearUI.toggle
 HUD.toast = Toast.show
@@ -142,7 +142,7 @@ Remotes.event("OpenUI").OnClientEvent:Connect(function(name: string, arg: any)
 	elseif name == "market" then
 		MarketUI.open()
 	elseif name == "station" then
-		StationUI.open()
+		StationUI.open(if type(arg) == "string" then arg else "command")
 	end
 end)
 

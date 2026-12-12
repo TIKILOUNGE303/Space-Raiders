@@ -73,7 +73,7 @@ local function refresh()
 			local known = d.unlocked[id] == true
 			local got = table.find(bought, id) ~= nil
 			local price = Market.price(id)
-			local text = if got then "Bought" elseif known then "Known" else ("Buy  " .. price .. " 💎")
+			local text = if got then "Bought" elseif known then "Known" else ("Buy  " .. price .. " crystals")
 			local can = not known and not got and (d.crystals or 0) >= price
 			Kit.button(text, {
 				Position = UDim2.new(1, -150, 0, 18),
@@ -86,7 +86,7 @@ local function refresh()
 			end)
 		end
 	end
-	Kit.label("You have " .. (d.crystals or 0) .. " 💎 crystals. Learned blueprints are yours forever.", {
+	Kit.label("You have " .. (d.crystals or 0) .. " crystals. Learned blueprints are yours forever.", {
 		Size = UDim2.new(1, -8, 0, 40),
 		TextSize = 13,
 		TextWrapped = true,
@@ -104,7 +104,7 @@ local function refresh()
 			if part then
 				order += 1
 				local coins, crystals = Market.copyValue(part.id)
-				local each = if crystals > 0 then crystals .. " 💎" else coins .. " coins"
+				local each = if crystals > 0 then crystals .. " crystals" else coins .. " coins"
 				local row = Kit.new("Frame", { Size = UDim2.new(1, -8, 0, 50), BackgroundTransparency = 1, LayoutOrder = order, Parent = tradeList })
 				Kit.label(string.format("%dx T%d %s  (%s each)", e.n, part.tier, part.name, each), { Size = UDim2.new(1, -120, 1, 0), TextSize = 14, TextWrapped = true, Parent = row })
 				Kit.button("Sell all", { Position = UDim2.new(1, -112, 0, 4), Size = UDim2.new(0, 108, 0, 42), BackgroundColor3 = Color3.fromRGB(20, 80, 50), Parent = row }, function()

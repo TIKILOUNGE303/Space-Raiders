@@ -22,6 +22,19 @@ local function act(action: string, id: string)
 	Toast.show(msg, if ok then "good" else "bad")
 end
 
+-- Which module this window is for (Ryan: only that module's options, upgraded at its own
+-- pad). The UPGRADES console ("command") also covers modules without a pad: Defense and
+-- the storage crates.
+local focus = "command"
+local titleLabel: TextLabel? = nil
+local NO_PAD = { command = true, defense = true, crates = true }
+local function showsModule(id: string): boolean
+	if focus == "command" then
+		return NO_PAD[id] == true
+	end
+	return id == focus
+end
+
 local function refresh()
 	if not win or not win.Visible then
 		return
@@ -36,6 +49,9 @@ local function refresh()
 		end
 	end
 	for i, id in StationConfig.ORDER do
+		if not showsModule(id) then
+			continue
+		end
 		local def = StationConfig.MODULES[id]
 		local tier = StationConfig.tier(d.station, id)
 		local row = Kit.panel({ Size = UDim2.new(1, -8, 0, 96), LayoutOrder = i, BackgroundColor3 = T.panel2, Parent = list })
@@ -78,6 +94,9 @@ local function refresh()
 				act("style", id)
 			end)
 		end
+	end
+	if not showsModule("crates") then
+		return
 	end
 	-- storage crates
 	local crates = d.crates or {}
@@ -125,7 +144,12 @@ local function refresh()
 	end
 end
 
-function StationUI.open()
+function StationUI.open(moduleId: string?)
+	focus = moduleId or "command"
+	local def = StationConfig.MODULES[focus]
+	if titleLabel then
+		titleLabel.Text = if def then "Upgrade " .. def.name else "Upgrades"
+	end
 	win.Visible = true
 	refresh()
 end
@@ -142,6 +166,12 @@ function StationUI.init()
 	local gui = Kit.screen("StationUI", 10)
 	local content
 	win, content = Kit.window(gui, "Station Upgrades", UDim2.new(0, 560, 0, 520))
+	for _, c in win:GetChildren() do
+		if c:IsA("TextLabel") then
+			titleLabel = c
+			break
+		end
+	end
 	Kit.label("Command Center tier is the top tier for every module.", { Size = UDim2.new(1, -150, 0, 40), TextSize = 13, TextWrapped = true, TextColor3 = T.dim, Parent = content })
 	Kit.button("Paint Station", { Size = UDim2.new(0, 140, 0, 40), Position = UDim2.new(1, -140, 0, 0), Parent = content }, function()
 		win.Visible = false

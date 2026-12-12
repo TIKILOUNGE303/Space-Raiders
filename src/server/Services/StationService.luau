@@ -713,7 +713,7 @@ local function build(player: Player, data: any, slot: number): StationInfo
 
 	-- station upgrades console at the foot of the command spire
 	local coreTerminal = console(model, cf * CFrame.new(0, 0, 7) * CFrame.Angles(0, math.pi, 0), accent, light)
-	prompt(coreTerminal, "OpenStation", "Station Upgrades", "Command Center", player)
+	prompt(coreTerminal, "OpenStation", "Upgrade Command Center", "Command Center", player)
 	hologram(coreTerminal, "UPGRADES", Color3.fromRGB(255, 205, 80))
 	-- Interstellar Market + Trader console beside it
 	local marketTerminal = console(model, cf * CFrame.new(-8, 0, 9) * CFrame.Angles(0, math.rad(150), 0), accent, light)
@@ -1166,7 +1166,9 @@ function StationService.init(services: any)
 		elseif action == "OpenMarket" then
 			Remotes.event("OpenUI"):FireClient(player, "market")
 		elseif action == "OpenStation" then
-			Remotes.event("OpenUI"):FireClient(player, "station")
+			-- each module is upgraded at its own pad; the UPGRADES console covers the rest
+			local m = pp.Parent and pp.Parent:GetAttribute("Module")
+			Remotes.event("OpenUI"):FireClient(player, "station", if type(m) == "string" then m else "command")
 		elseif action == "OpenBuildPad" then
 			local i = pp:GetAttribute("Pad")
 			if type(i) == "number" then
