@@ -70,6 +70,26 @@ local function console(parent: Instance, cf: CFrame, accent: Color3, light: Colo
 	return base
 end
 
+-- Floating sign above a console so players can tell them apart.
+local function hologram(parent: BasePart, text: string, color: Color3)
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.new(0, 220, 0, 50)
+	bb.StudsOffset = Vector3.new(0, 4.5, 0)
+	bb.AlwaysOnTop = false
+	bb.MaxDistance = 120
+	bb.LightInfluence = 0
+	bb.Parent = parent
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = text
+	label.TextScaled = true
+	label.Font = Enum.Font.GothamBlack
+	label.TextColor3 = color
+	label.TextStrokeTransparency = 0.2
+	label.Parent = bb
+end
+
 local function orbitCFrame(slot: number): CFrame
 	local angle = (slot - 1) / W.orbitSlots * math.pi * 2
 	local dir = Vector3.new(math.cos(angle), 0, math.sin(angle))
@@ -111,6 +131,7 @@ local function buildStorage(model: Model, cf: CFrame, module: any, main: Color3,
 	local termCF = rot * CFrame.new(5, 0, -(DECK_RADIUS - 6)) * CFrame.Angles(0, math.pi, 0)
 	local terminal = console(model, termCF, accent, light)
 	prompt(terminal, "OpenStorage", "Open Storage", "Storage Bay", owner)
+	hologram(terminal, "STORAGE", Color3.fromRGB(255, 194, 51))
 	-- crates stacked outside (decor)
 	for i, off in { Vector3.new(-7, 1.5, 4), Vector3.new(-7, 1.5, 0.5), Vector3.new(-7, 4.5, 2.2) } do
 		part(model, out * CFrame.new(off) * CFrame.new(0, 0, 9), Vector3.new(3, 3, 3), if i == 3 then accent else main, Enum.Material.DiamondPlate)
@@ -228,8 +249,10 @@ local function build(player: Player, data: any, slot: number): StationInfo
 	-- hangar consoles where the pad meets the deck
 	local builderConsole = console(model, cf * CFrame.new(-plateW / 2 - 1, 0, -(DECK_RADIUS - 3)) * CFrame.Angles(0, math.rad(-30), 0), accent, light)
 	prompt(builderConsole, "OpenBuilder", "Ship Builder", "Hangar", player)
+	hologram(builderConsole, "SHIP BUILDER", Color3.fromRGB(61, 224, 255))
 	local launchConsole = console(model, cf * CFrame.new(plateW / 2 + 1, 0, -(DECK_RADIUS - 3)) * CFrame.Angles(0, math.rad(30), 0), accent, light)
 	prompt(launchConsole, "Launch", "Launch Ship", "Hangar", player)
+	hologram(launchConsole, "LAUNCH", Color3.fromRGB(76, 255, 122))
 
 	-- railings around the deck, open toward the pad and module doors
 	local openAngles = { 0 }

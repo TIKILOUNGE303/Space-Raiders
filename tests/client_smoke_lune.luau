@@ -1,0 +1,186 @@
+-- Client smoke test: opens the ship builder with stubbed services and places a part.
+--   rojo build default.project.json -o build/test.rbxlx
+--   lune run tests/client_smoke_lune.luau build/test.rbxlx
+-- Runs the client Builder in Lune with stubbed services to catch runtime errors.
+local roblox = require("@lune/roblox")
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local task = require("@lune/task")
+local process = require("@lune/process")
+local Instance = roblox.Instance
+
+local place = roblox.deserializePlace(fs.readFile(process.args[1]))
+
+local function signal()
+	local s = { handlers = {} }
+	function s:Connect(fn)
+		table.insert(self.handlers, fn)
+		return { Disconnect = function() end }
+	end
+	function s:Fire(...)
+		for _, h in self.handlers do h(...) end
+	end
+	function s:Wait() return nil end
+	return s
+end
+local sigCache = setmetatable({}, { __mode = "k" })
+local function instSignal(inst, name)
+	sigCache[inst] = sigCache[inst] or {}
+	sigCache[inst][name] = sigCache[inst][name] or signal()
+	return sigCache[inst][name]
+end
+for _, ev in { "MouseEnter", "MouseLeave", "Activated", "InputBegan", "InputEnded" } do
+	roblox.implementProperty("GuiObject", ev, function(self) return instSignal(self, ev) end)
+end
+for _, ev in { "AncestryChanged", "ChildAdded" } do
+	roblox.implementProperty("Instance", ev, function(self) return instSignal(self, ev) end)
+end
+roblox.implementProperty("BasePart", "Position", function(self) return self.CFrame.Position end, function(self, v) self.CFrame = roblox.CFrame.new(v) * self.CFrame.Rotation end)
+roblox.implementProperty("BindableEvent", "Event", function(self) return instSignal(self, "Event") end)
+roblox.implementMethod("BindableEvent", "Fire", function(self, ...) instSignal(self, "Event"):Fire(...) end)
+roblox.implementProperty("RemoteEvent", "OnClientEvent", function(self) return instSignal(self, "OnClientEvent") end)
+roblox.implementMethod("RemoteEvent", "FireServer", function() end)
+roblox.implementMethod("RemoteFunction", "InvokeServer", function(self, ...) print("  InvokeServer", self.Name, ...) return true, "ok" end)
+roblox.implementMethod("Instance", "WaitForChild", function(self, name)
+	local c = self:FindFirstChild(name)
+	assert(c, "WaitForChild: missing " .. name)
+	return c
+end)
+roblox.implementMethod("Instance", "GetFullName", function(self) return self.Name end)
+roblox.implementMethod("Model", "GetPivot", function(self)
+	if self.PrimaryPart then
+		local ok, off = pcall(function() return self.PrimaryPart.PivotOffset end)
+		return self.PrimaryPart.CFrame * (if ok then off else roblox.CFrame.new())
+	end
+	return roblox.CFrame.new()
+end)
+roblox.implementMethod("Model", "PivotTo", function(self, cf)
+	local delta = cf * self:GetPivot():Inverse()
+	for _, d in self:GetDescendants() do
+		if d:IsA("BasePart") then d.CFrame = delta * d.CFrame end
+	end
+end)
+
+-- remotes folder like the server makes
+local RS = place:GetService("ReplicatedStorage")
+local remotes = Instance.new("Folder"); remotes.Name = "Remotes"; remotes.Parent = RS
+for _, n in { "Profile", "Notify", "ExitShip", "OpenUI" } do local e = Instance.new("RemoteEvent"); e.Name = n; e.Parent = remotes end
+for _, n in { "SaveDesign", "LaunchShip", "BuyBlueprint", "CargoAction", "SetStationPaint", "GetProfile" } do local e = Instance.new("RemoteFunction"); e.Name = n; e.Parent = remotes end
+
+-- fake player
+local playerGui = Instance.new("Folder"); playerGui.Name = "PlayerGui"
+local playerScripts = Instance.new("Folder"); playerScripts.Name = "PlayerScripts"
+local character = Instance.new("Model"); character.Name = "Char"
+local hrp = Instance.new("Part"); hrp.Name = "HumanoidRootPart"; hrp.Parent = character
+local player = { UserId = 1, Name = "Tester", Character = character, CharacterAdded = signal(), CameraMinZoomDistance = 0.5 }
+function player:WaitForChild(n) if n == "PlayerGui" then return playerGui elseif n == "PlayerScripts" then return playerScripts end end
+
+local camera = { CFrame = roblox.CFrame.new(), CameraType = nil }
+function camera:ViewportPointToRay(x, y) return { Origin = roblox.Vector3.new(586, 420, 0), Direction = roblox.Vector3.new(0, -1, 0) } end
+
+local workspace = place:GetService("Workspace")
+local mouse = roblox.Vector2.new(400, 300)
+local UIS = { MouseBehavior = nil, TouchEnabled = false, InputBegan = signal(), InputEnded = signal(), InputChanged = signal() }
+function UIS:GetMouseLocation() return mouse end
+function UIS:IsKeyDown() return false end
+local RunService = { RenderStepped = signal(), Heartbeat = signal() }
+function RunService:IsServer() return false end
+local stubs = {
+	Players = { LocalPlayer = player },
+	UserInputService = UIS,
+	RunService = RunService,
+	TweenService = { Create = function() return { Play = function() end } end },
+	ContextActionService = { BindAction = function() end, BindActionAtPriority = function() end, UnbindAction = function() end },
+}
+local game = setmetatable({}, { __index = function(_, k)
+	if k == "GetService" then
+		return function(_, name) return stubs[name] or place:GetService(name) end
+	end
+	return place[k]
+end })
+
+-- raycast against the station plate: build a station with the server code first
+local hitResult = nil
+roblox.implementMethod("Camera", "ViewportPointToRay", function() return { Origin = roblox.Vector3.new(0, 0, 0), Direction = roblox.Vector3.new(0, -1, 0) } end)
+roblox.implementMethod("Workspace", "Raycast", function() return hitResult end)
+roblox.implementProperty("Workspace", "CurrentCamera", function() return camera end)
+local workspaceProxyUnused = setmetatable({ CurrentCamera = camera }, { __index = function(_, k)
+	if k == "Raycast" then return function() return hitResult end end
+	local v = workspace[k]
+	if type(v) == "function" then return function(_, ...) return v(workspace, ...) end end
+	return v
+end, __newindex = function(_, k, v) workspace[k] = v end })
+
+local RandomShim = {}; RandomShim.__index = RandomShim
+function RandomShim.new() return setmetatable({}, RandomShim) end
+function RandomShim:NextNumber(a, b) a = a or 0; b = b or 1; return a + math.random() * (b - a) end
+function RandomShim:NextInteger(a, b) return math.random(a, b) end
+
+local cache = {}
+local env = { TweenInfo = { new = function() return {} end }, Random = RandomShim, RaycastParams = { new = function() return {} end } }
+for _, k in { "Vector3", "Vector2", "CFrame", "Color3", "UDim", "UDim2", "Enum", "NumberRange", "BrickColor" } do env[k] = roblox[k] end
+for k, v in { print = print, warn = function(...) print("WARN", ...) end, pcall = pcall, xpcall = xpcall, error = error, assert = assert, type = type, typeof = typeof, tostring = tostring, tonumber = tonumber, pairs = pairs, ipairs = ipairs, table = table, string = string, math = math, setmetatable = setmetatable, select = select, next = next, os = os, debug = { traceback = function(m) return tostring(m) end } } do env[k] = v end
+local function key(mod)
+	local k = mod.Name
+	local p = mod.Parent
+	while p do k = p.Name .. "/" .. k; p = p.Parent end
+	return k
+end
+local function req(mod)
+	local ck = key(mod)
+	if cache[ck] then return cache[ck] end
+	local e = { script = mod, require = req, game = game, workspace = workspace, Instance = Instance, task = task }
+	for k, v in env do e[k] = v end
+	local r = luau.load(mod.Source, { debugName = mod.Name, environment = e })()
+	cache[ck] = r
+	return r
+end
+
+-- server: build station so the BuildPlate exists
+local Services = place:GetService("ServerScriptService").Server.Services
+local Shared = RS.Shared
+local stations = Instance.new("Folder"); stations.Name = "Stations"; stations.Parent = workspace
+local Station = req(Services.StationService)
+local StationCfg = req(Shared.Config.Station)
+local Parts = req(Shared.Config.Parts)
+local sp = { Name = "Tester", DisplayName = "Tester", UserId = 1 }
+Station.spawn(sp, { station = StationCfg.defaultData() })
+local info = Station.get(sp)
+hrp.CFrame = info.plate.CFrame * roblox.CFrame.new(0, 5, 30)
+print("station ok; plate", info.plate.Name, info.plate.Parent and info.plate.Parent.Name)
+
+-- client modules
+local Controllers = place:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers
+local State = req(Controllers.State)
+local profile = {
+	data = {
+		coins = 250, crystals = 0, level = 1, xp = 0, activeDesign = 1,
+		unlocked = { cockpit_t1 = true, hull_t1 = true, reactor_t1 = true, small_t1 = true, single_t1 = true, cargo_t1 = true, wing = true, nose = true },
+		designs = { Parts.starterDesign(), false, false, false },
+		cargo = { items = {}, safe = { false } }, vault = {}, station = StationCfg.defaultData(),
+	},
+	cargoRows = 6, vaultCapacity = 20, vaultUsed = 0, designSlots = 4,
+}
+State.profile = profile
+local Toast = req(Controllers.Toast); Toast.init()
+local realShow = Toast.show
+Toast.show = function(t, k) print("  TOAST [" .. tostring(k) .. "] " .. tostring(t)); realShow(t, k) end
+local Builder = req(Controllers.Builder)
+Builder.init()
+
+Builder.open()
+print("open:", Builder.isOpen())
+-- a frame with no hit
+RunService.RenderStepped:Fire(1 / 60)
+-- hit on the plate next to the ship (cell x = 10, z = 12 -> right beside the hull/wing area)
+local origin = req(Shared.ShipAssembler).gridOrigin(info.plate)
+local function hitAt(cx, cz)
+	local pos = origin * roblox.CFrame.new(cx * 2 + 1, 0, cz * 2 + 1)
+	hitResult = { Position = pos.Position, Normal = origin.UpVector, Instance = info.plate }
+end
+hitAt(8, 2) -- in front of the nose
+RunService.RenderStepped:Fire(1 / 60)
+UIS.InputBegan:Fire({ UserInputType = Enum and nil or roblox.Enum.UserInputType.MouseButton1, KeyCode = roblox.Enum.KeyCode.Unknown }, false)
+
+local d = State.profile.data
+print("parts in design after click:", #(Builder._design and Builder._design().parts or {}))

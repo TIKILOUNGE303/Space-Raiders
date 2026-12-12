@@ -16,6 +16,7 @@ local hintLabel: TextLabel
 local speedLabel: TextLabel
 HUD.onCargo = nil :: (() -> ())?
 HUD.onPaint = nil :: (() -> ())?
+HUD.onBuilder = nil :: (() -> ())?
 
 function HUD.setHint(text: string?)
 	if hintLabel then
@@ -59,7 +60,12 @@ function HUD.init()
 			(HUD.onCargo :: () -> ())()
 		end
 	end)
-	Kit.button("Paint Station", { Size = UDim2.new(0, 170, 0, 40), LayoutOrder = 2, Parent = menu }, function()
+	Kit.button("Ship Builder  [B]", { Size = UDim2.new(0, 170, 0, 40), LayoutOrder = 2, Parent = menu }, function()
+		if HUD.onBuilder then
+			(HUD.onBuilder :: () -> ())()
+		end
+	end)
+	Kit.button("Paint Station", { Size = UDim2.new(0, 170, 0, 40), LayoutOrder = 3, Parent = menu }, function()
 		if HUD.onPaint then
 			(HUD.onPaint :: () -> ())()
 		end
@@ -123,6 +129,8 @@ function HUD.init()
 		end
 		if input.KeyCode == Enum.KeyCode.C and HUD.onCargo then
 			(HUD.onCargo :: () -> ())()
+		elseif input.KeyCode == Enum.KeyCode.B and HUD.onBuilder then
+			(HUD.onBuilder :: () -> ())()
 		end
 	end)
 end

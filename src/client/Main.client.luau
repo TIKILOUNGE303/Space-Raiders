@@ -26,6 +26,15 @@ HUD.onCargo = function()
 	end
 end
 HUD.onPaint = PaintUI.toggle
+HUD.onBuilder = function()
+	if Builder.isOpen() then
+		Builder.close()
+	elseif Builder.nearHangar() then
+		Builder.open()
+	else
+		Toast.show("Go back to your station's hangar to use the builder.", "bad")
+	end
+end
 
 Remotes.event("OpenUI").OnClientEvent:Connect(function(name: string)
 	if name == "builder" then

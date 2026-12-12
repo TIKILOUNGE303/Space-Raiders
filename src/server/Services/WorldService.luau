@@ -189,6 +189,20 @@ function WorldService.init()
 			warn("[World] " .. name .. " failed: " .. tostring(err))
 		end
 	end
+	try("cleanup", function()
+		-- remove leftovers from Studio's Baseplate template
+		for _, name in { "Baseplate", "SpawnLocation" } do
+			local leftover = workspace:FindFirstChild(name)
+			if leftover then
+				leftover:Destroy()
+			end
+		end
+		for _, d in workspace:GetChildren() do
+			if d:IsA("SpawnLocation") then
+				d:Destroy()
+			end
+		end
+	end)
 	try("lighting", setupLighting)
 	try("gravity", function()
 		workspace.Gravity = 90 -- floaty low-gravity jumps

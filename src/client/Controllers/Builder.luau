@@ -98,6 +98,17 @@ local ROLE_TEXT = {
 	structure = "Shape piece. Light and cheap.",
 }
 
+-- Shows a builder error on screen (and in Output / F9) instead of failing silently.
+local lastErrorAt = 0
+local function report(where: string, err: any)
+	warn("[Builder] " .. where .. ": " .. tostring(err))
+	if os.clock() - lastErrorAt > 3 then
+		lastErrorAt = os.clock()
+		Toast.show("Builder error (" .. where .. "): " .. string.sub(tostring(err), 1, 140), "bad")
+	end
+end
+Builder.report = report
+
 local function controls(): any
 	local ok, pm = pcall(function()
 		return require(player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule") :: any)
@@ -590,7 +601,7 @@ function Builder.close()
 	end
 end
 
-function Builder.open()
+local function openInner()
 	if isOpen then
 		return
 	end
@@ -647,8 +658,13 @@ function Builder.open()
 	Builder.loadSlot(p.data.activeDesign or 1)
 
 	renderConn = RunService.RenderStepped:Connect(function()
-		updateCamera()
-		updateGhost()
+		local ok, err = pcall(function()
+			updateCamera()
+			updateGhost()
+		end)
+		if not ok then
+			report("preview", err)
+		end
 	end)
 	table.insert(inputConns, UserInputService.InputBegan:Connect(function(input, processed)
 		if input.UserInputType == Enum.UserInputType.MouseButton2 then
@@ -659,7 +675,10 @@ function Builder.open()
 			return
 		end
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			placeAtMouse()
+			local ok, err = pcall(placeAtMouse)
+			if not ok then
+				report("place", err)
+			end
 		elseif input.KeyCode == Enum.KeyCode.R then
 			rotation = (rotation + 1) % 4
 		elseif input.KeyCode == Enum.KeyCode.X or input.KeyCode == Enum.KeyCode.Delete then
@@ -686,6 +705,23 @@ function Builder.open()
 			camDist = math.clamp(camDist - input.Position.Z * 6, 20, 160)
 		end
 	end))
+end
+
+
+function Builder.open()
+	local ok, err = xpcall(openInner, debug.traceback)
+	if not ok then
+		report("open", err)
+		pcall(Builder.close)
+	end
+end
+
+-- True when you're close enough to your own hangar to use the builder.
+function Builder.nearHangar(): boolean
+	local p = findPlate()
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	return p ~= nil and hrp ~= nil and ((hrp :: BasePart).Position - (p :: BasePart).Position).Magnitude < 160
 end
 
 local function save(): boolean
@@ -843,6 +879,11 @@ local function buildUI()
 			refreshSlots()
 		end
 	end)
+end
+
+-- current design being edited (used by tests)
+function Builder._design(): any
+	return design
 end
 
 function Builder.isOpen(): boolean
