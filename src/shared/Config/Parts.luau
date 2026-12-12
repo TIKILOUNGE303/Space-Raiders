@@ -11,8 +11,8 @@ export type PartDef = {
 	type: string, -- cockpit, hull, reactor, engine, cargo, armor, utility, weapon, structure
 	kind: string, -- visual / sub type (e.g. engine size "dual")
 	tier: number, -- 0 = untiered structure, 1..6
-	style: string, -- design line id (see Parts.LINES)
-	line: string, -- same as style
+	style: string, -- art style id; "SM" = the Blender "Sleek Military" models (mesh prefix)
+	line: string, -- design line id (see Parts.LINES)
 	name: string,
 	size: { number },
 	mass: number,
@@ -36,9 +36,8 @@ local Parts = {}
 -- players mix and match). Expansions can add more lines here.
 -- comingSoon = no parts made for that line yet.
 Parts.LINES = {
-	{ id = "SM", name = "Sleek Military", comingSoon = false },
+	{ id = "SP", name = "Star Patrol", comingSoon = false }, -- today's sleek, modern parts
 	{ id = "RA", name = "Rocket Age", comingSoon = true },
-	{ id = "SP", name = "Star Patrol", comingSoon = true },
 	{ id = "NN", name = "Neon Nova", comingSoon = true },
 	{ id = "CC", name = "Cosmic Critter", comingSoon = true },
 	{ id = "SS", name = "Space Shark", comingSoon = true },
@@ -180,7 +179,7 @@ for _, b in BASE do
 			kind = b.kind,
 			tier = t,
 			style = "SM",
-			line = "SM",
+			line = "SP",
 			name = b.name .. " T" .. t,
 			size = b.size,
 			mass = math.floor(b.mass * lighter(t) * 100 + 0.5) / 100,
@@ -211,7 +210,7 @@ for _, b in STRUCTURE do
 		kind = b.kind,
 		tier = 0,
 		style = "SM",
-		line = "SM",
+		line = "SP",
 		name = b.name,
 		size = b.size,
 		mass = b.mass,

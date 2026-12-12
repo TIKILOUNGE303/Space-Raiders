@@ -61,6 +61,8 @@ local renderConn: RBXScriptConnection? = nil
 local inputConns: { RBXScriptConnection } = {}
 local currentType = "hull"
 local currentLine = "ALL" -- design line filter in the parts list
+local currentTier = 0 -- rarity filter: 0 = all tiers, 1..6 = only that tier
+local tierChips: Frame
 
 -- UI refs
 local gui: ScreenGui
@@ -349,13 +351,14 @@ refreshPalette = function()
 	local unlockedSet = (data and data.unlocked) or {}
 	local list = {}
 	for _, def in Parts.list do
-		if def.type == currentType and (currentLine == "ALL" or def.line == currentLine) then
+		if def.type == currentType and (currentLine == "ALL" or def.line == currentLine) and (currentTier == 0 or def.tier == currentTier) then
 			table.insert(list, def)
 		end
 	end
 	if #list == 0 then
 		local l = Parts.lineById[currentLine]
-		Kit.label((if l then l.name else "This line") .. " parts are coming soon!", {
+		local msg = if l and l.comingSoon then l.name .. " parts are coming soon!" else "No parts match these filters."
+		Kit.label(msg, {
 			Size = UDim2.new(1, -8, 0, 40),
 			TextWrapped = true,
 			TextColor3 = T.dim,
@@ -1161,9 +1164,45 @@ local function buildUI()
 		lineBtn.Text = "Line: " .. (if l then l.name else "All")
 		refreshPalette()
 	end)
+	-- rarity filter chips: All, T1 ... T6 (colored by tier)
+	tierChips = Kit.new("Frame", { Position = UDim2.new(0, 10, 0, 150), Size = UDim2.new(1, -20, 0, 34), BackgroundTransparency = 1, Parent = left }, {
+		Kit.list(Enum.FillDirection.Horizontal, 3),
+	})
+	local function paintChips()
+		for _, c in tierChips:GetChildren() do
+			if c:IsA("TextButton") then
+				local t = c:GetAttribute("Tier") :: number
+				local on = t == currentTier
+				c.BackgroundColor3 = if on then Color3.fromRGB(30, 60, 80) else T.panel2
+				local st = c:FindFirstChildOfClass("UIStroke")
+				if st then
+					st.Thickness = if on then 3 else 1
+				end
+			end
+		end
+	end
+	for t = 0, 6 do
+		local chip = Kit.button(if t == 0 then "All" else "T" .. t, {
+			Size = UDim2.new(0, if t == 0 then 40 else 33, 0, 34),
+			TextSize = 13,
+			LayoutOrder = t,
+			TextColor3 = if t == 0 then T.text else Util.color(Tiers.get(t).glow),
+			Parent = tierChips,
+		}, function()
+			currentTier = t
+			paintChips()
+			refreshPalette()
+		end)
+		chip:SetAttribute("Tier", t)
+		local st = chip:FindFirstChildOfClass("UIStroke")
+		if st and t > 0 then
+			st.Color = Util.color(Tiers.get(t).glow)
+		end
+	end
+	paintChips()
 	palette = Kit.new("ScrollingFrame", {
-		Position = UDim2.new(0, 10, 0, 150),
-		Size = UDim2.new(1, -14, 1, -158),
+		Position = UDim2.new(0, 10, 0, 190),
+		Size = UDim2.new(1, -14, 1, -198),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 6,
