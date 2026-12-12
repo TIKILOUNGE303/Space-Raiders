@@ -77,7 +77,7 @@ local function refresh()
 		})
 		for t = 1, 2 do
 			local can = (c[key .. "_" .. t] or 0) >= ratio
-			Kit.button(string.format("%d → 1 %s", ratio, if t == 1 then "Refined" else "Advanced"), {
+			Kit.button(string.format("%d into 1 %s", ratio, if t == 1 then "Refined" else "Advanced"), {
 				Size = UDim2.new(0.28, -6, 0, 40),
 				Position = UDim2.new(0.42 + (t - 1) * 0.29, 0, 0, 2),
 				TextSize = 13,

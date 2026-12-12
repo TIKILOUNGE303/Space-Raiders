@@ -25,6 +25,7 @@ type StationInfo = {
 	farmPlots: { CFrame }, -- ground-level center of each farm plot
 	turrets: { BasePart }, -- turret heads (DefenseService aims and fires them)
 	coreTerminal: BasePart?,
+	marketTerminal: BasePart?,
 }
 local stations: { [Player]: StationInfo } = {}
 local slotOwner: { [number]: Player } = {}
@@ -366,6 +367,11 @@ local function build(player: Player, data: any, slot: number): StationInfo
 	local coreTerminal = console(model, cf * CFrame.new(0, 0, 7) * CFrame.Angles(0, math.pi, 0), accent, light)
 	prompt(coreTerminal, "OpenStation", "Station Upgrades", "Command Center", player)
 	hologram(coreTerminal, "UPGRADES", Color3.fromRGB(255, 205, 80))
+	-- Interstellar Market + Trader console beside it
+	local marketTerminal = console(model, cf * CFrame.new(-8, 0, 9) * CFrame.Angles(0, math.rad(150), 0), accent, light)
+	marketTerminal:SetAttribute("MarketTerminal", true)
+	prompt(marketTerminal, "OpenMarket", "Market & Trader", "Interstellar Market", player)
+	hologram(marketTerminal, "MARKET", Color3.fromRGB(190, 120, 255))
 
 	-- railings around the deck, open toward the pad and module doors
 	local openAngles = { 0 }
@@ -438,6 +444,7 @@ local function build(player: Player, data: any, slot: number): StationInfo
 		farmPlots = farmPlots,
 		turrets = turrets,
 		coreTerminal = coreTerminal,
+		marketTerminal = marketTerminal,
 	}
 end
 
@@ -474,6 +481,17 @@ function StationService.rebuild(player: Player)
 	if StationService.onRebuilt then
 		task.spawn(StationService.onRebuilt :: (Player) -> (), player)
 	end
+end
+
+-- Is the player standing at their station's MARKET console?
+function StationService.isAtMarket(player: Player, distance: number?): boolean
+	local info = stations[player]
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not info or not hrp or not info.marketTerminal then
+		return false
+	end
+	return (hrp.Position - (info.marketTerminal :: BasePart).Position).Magnitude < (distance or 20)
 end
 
 -- Is the player standing at their workshop terminal?
@@ -632,6 +650,8 @@ function StationService.init(services: any)
 			Remotes.event("OpenUI"):FireClient(player, "storage")
 		elseif action == "OpenWorkshop" then
 			Remotes.event("OpenUI"):FireClient(player, "workshop")
+		elseif action == "OpenMarket" then
+			Remotes.event("OpenUI"):FireClient(player, "market")
 		elseif action == "OpenStation" then
 			Remotes.event("OpenUI"):FireClient(player, "station")
 		elseif action == "OpenCrate" then

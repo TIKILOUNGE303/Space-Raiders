@@ -25,6 +25,7 @@ local Jetpack = require(Controllers:WaitForChild("Jetpack"))
 local Compass = require(Controllers:WaitForChild("Compass"))
 local StationUI = require(Controllers:WaitForChild("StationUI"))
 local WorkshopUI = require(Controllers:WaitForChild("WorkshopUI"))
+local MarketUI = require(Controllers:WaitForChild("MarketUI"))
 local PromptFilter = require(Controllers:WaitForChild("PromptFilter"))
 
 State.init()
@@ -39,6 +40,7 @@ Compass.hidden = Builder.isOpen
 Compass.init()
 StationUI.init()
 WorkshopUI.init()
+MarketUI.init()
 pcall(PromptFilter.init)
 
 HUD.onCargo = function()
@@ -67,6 +69,8 @@ Remotes.event("OpenUI").OnClientEvent:Connect(function(name: string)
 		CargoUI.open(false)
 	elseif name == "workshop" then
 		WorkshopUI.open()
+	elseif name == "market" then
+		MarketUI.open()
 	elseif name == "station" then
 		StationUI.open()
 	end

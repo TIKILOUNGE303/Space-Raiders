@@ -386,6 +386,18 @@ do
 	end
 	print("workshop: research buttons", research, "craft buttons", crafts)
 	assert(research == 1 and crafts == 7, "workshop should list found parts and materials")
+
+	local MarketUI = req(Controllers.MarketUI)
+	pcall(MarketUI.init)
+	table.insert(d.backpack.items, { id = "bp_copy", n = 2, x = 0, y = 2, r = 0, data = "single_t2" })
+	MarketUI.open()
+	local buys, sells = 0, 0
+	for _, f in playerGui:FindFirstChild("MarketUI"):GetDescendants() do
+		if f:IsA("TextButton") and (string.find(f.Text, "Buy") or f.Text == "Known" or f.Text == "Bought") then buys += 1 end
+		if f:IsA("TextButton") and f.Text == "Sell all" then sells += 1 end
+	end
+	print("market: offers", buys, "sell rows", sells)
+	assert(buys == 3 and sells == 1, "market should show 3 offers and the copy")
 end
 
 print("client smoke OK")

@@ -267,6 +267,22 @@ test("station modules: build, command cap, level gate, free snaps", function()
 	assert(Station.tier(old, "command") == 1, "old saves get a command center")
 end)
 
+test("market: 3 different offers, same within a 2h window, change after", function()
+	local Market = require(Shared.Market)
+	local a = Market.offers(1000000)
+	local b = Market.offers(1000000 + 60)
+	assert(#a == 3 and a[1] ~= a[2] and a[2] ~= a[3], "3 different offers")
+	assert(a[1] == b[1] and a[3] == b[3], "same offers in the same window")
+	local changed = false
+	for k = 1, 5 do
+		local c = Market.offers(1000000 + Market.PERIOD * k)
+		if c[1] ~= a[1] or c[2] ~= a[2] then changed = true end
+	end
+	assert(changed, "offers reroll")
+	assert(Market.price(a[1]) > 0, "priced in crystals")
+	print("  market now: " .. table.concat(a, ", "))
+end)
+
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then
 	error("tests failed")

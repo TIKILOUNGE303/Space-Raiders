@@ -40,6 +40,7 @@ local S = {
 	Raid = require(Services:WaitForChild("RaidService")),
 	Defense = require(Services:WaitForChild("DefenseService")),
 	Crates = require(Services:WaitForChild("CrateService")),
+	Market = require(Services:WaitForChild("MarketService")),
 }
 
 Players.CharacterAutoLoads = false
@@ -83,6 +84,9 @@ start("Places", function()
 end)
 start("Workshop", function()
 	S.Workshop.init(S)
+end)
+start("Market", function()
+	S.Market.init(S)
 end)
 start("Farm", function()
 	S.Farm.init(S)

@@ -225,6 +225,26 @@ do
 	local ok, msg = Workshop._actions.craft(p3, data, "cogs", 1)
 	print("craft:", ok, msg)
 	assert(ok and data.vault.items[1].id == "cogs_2", "5 cogs -> 1 refined cog")
+	assert(info3.marketTerminal ~= nil, "station should have a market console")
+
+	-- market: buy an offer with crystals, sell blueprint copies to the trader
+	local Market = req(Services.MarketService)
+	local MarketCfg = req(Shared.Market)
+	local cargoStub = { container = function(_, d, c) return if c == "bag" then d.backpack else d.vault end }
+	pcall(Market.init, { Cargo = cargoStub })
+	local offers = MarketCfg.offers(Market.now())
+	data.crystals, data.coins = 0, 0
+	local okBuy = Market._actions.buy(p3, data, 1)
+	assert(not okBuy, "can't buy without crystals")
+	data.crystals = 500
+	local okBuy2, msgBuy = Market._actions.buy(p3, data, 1)
+	print("market buy:", okBuy2, msgBuy)
+	assert(okBuy2 and data.unlocked[offers[1]] and data.crystals == 500 - MarketCfg.price(offers[1]), "buy should unlock and charge")
+	assert(not Market._actions.buy(p3, data, 1), "can't buy the same offer twice")
+	CG.add(data.backpack, 4, "bp_copy", 3, "single_t2")
+	local okSell, msgSell = Market._actions.sell(p3, data, "bag", 1)
+	print("trader:", okSell, msgSell)
+	assert(okSell and data.coins == 3 * MarketCfg.COPY_COINS[2] and #data.backpack.items == 0, "trader buys copies")
 end
 
 

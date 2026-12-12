@@ -6,7 +6,7 @@ import os, subprocess, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHARED = os.path.join(ROOT, "src", "shared")
 PURE = ["Config/Tiers", "Config/Game", "Config/Parts", "Config/Items", "Config/Station",
-        "GridMath", "ShipStats", "ShipValidate", "CargoGrid", "ShipCost"]
+        "GridMath", "ShipStats", "ShipValidate", "CargoGrid", "ShipCost", "Market"]
 
 out = ["local __mods, __cache = {}, {}",
        "local function __node(path)",
