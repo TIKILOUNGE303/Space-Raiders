@@ -184,7 +184,7 @@ add({
 	tier = 2,
 	w = 1,
 	h = 1,
-	stack = 25,
+	stack = 5, -- Ryan: stack up to 5 in storage; finds are always 1,
 	value = 0,
 	crystals = 0,
 	weight = 0.02,
@@ -267,7 +267,7 @@ Items.CRATE_LOOT = ({
 	{ id = "seed_glowmoss", weight = 6, min = 1, max = 3 },
 	{ id = "seed_starbloom", weight = 2, min = 1, max = 2 },
 	{ id = "crystal_shard", weight = 2, min = 1, max = 1 },
-	{ id = "blueprint", weight = 3, min = 1, max = 1 },
+	{ id = "blueprint", weight = 1, min = 1, max = 1 },
 	{ id = "paint_can", weight = 2, min = 1, max = 1 },
 } :: { LootEntry })
 
@@ -284,7 +284,7 @@ Items.LOOT_TABLES = {
 		{ id = "metal_2", weight = 6, min = 1, max = 2 },
 		{ id = "cogs_2", weight = 4, min = 1, max = 3 },
 		{ id = "part", weight = 3, min = 1, max = 1, tiers = { 1, 3 } },
-		{ id = "blueprint", weight = 3, min = 1, max = 1 },
+		{ id = "blueprint", weight = 1, min = 1, max = 1 },
 		{ id = "paint_can", weight = 2, min = 1, max = 1 },
 	} :: { LootEntry }) },
 	outpost = { rolls = { 2, 4 }, list = ({
@@ -296,7 +296,7 @@ Items.LOOT_TABLES = {
 		{ id = "glass_2", weight = 4, min = 1, max = 1 },
 		{ id = "seed_glowmoss", weight = 8, min = 1, max = 3 },
 		{ id = "seed_starbloom", weight = 4, min = 1, max = 2 },
-		{ id = "blueprint", weight = 4, min = 1, max = 1 },
+		{ id = "blueprint", weight = 1, min = 1, max = 1 },
 		{ id = "part", weight = 2, min = 1, max = 1, tiers = { 2, 3 } },
 	} :: { LootEntry }) },
 	ruins = { rolls = { 2, 3 }, list = ({
@@ -306,7 +306,7 @@ Items.LOOT_TABLES = {
 		{ id = "glass_2", weight = 6, min = 1, max = 2 },
 		{ id = "wires_2", weight = 6, min = 1, max = 3 },
 		{ id = "fuel_2", weight = 4, min = 1, max = 2 },
-		{ id = "blueprint", weight = 6, min = 1, max = 1 },
+		{ id = "blueprint", weight = 2, min = 1, max = 1 },
 		{ id = "paint_can", weight = 3, min = 1, max = 1 },
 		{ id = "bp_chip", weight = 2, min = 1, max = 1 },
 	} :: { LootEntry }) },
@@ -317,12 +317,12 @@ Items.LOOT_TABLES = {
 		{ id = "fuel_2", weight = 5, min = 1, max = 2 },
 		{ id = "metal_3", weight = 1, min = 1, max = 1 },
 		{ id = "seed_voidpepper", weight = 3, min = 1, max = 1 },
-		{ id = "blueprint", weight = 4, min = 1, max = 1 },
+		{ id = "blueprint", weight = 1, min = 1, max = 1 },
 	} :: { LootEntry }) },
 	-- the legendary crash-site cache everybody races for
 	crash = { rolls = { 4, 5 }, list = ({
 		{ id = "part", weight = 10, min = 1, max = 1, tiers = { 3, 5 } },
-		{ id = "blueprint", weight = 10, min = 1, max = 1 },
+		{ id = "blueprint", weight = 5, min = 1, max = 1 },
 		{ id = "salvage_core", weight = 6, min = 1, max = 1 },
 		{ id = "bp_chip", weight = 4, min = 1, max = 1 },
 		{ id = "crystal_shard", weight = 8, min = 1, max = 3 },

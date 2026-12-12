@@ -8,10 +8,12 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Game = require(Config:WaitForChild("Game"))
 local StationConfig = require(Config:WaitForChild("Station"))
+local Paints = require(Config:WaitForChild("Paints"))
 local Util = require(Shared:WaitForChild("Util"))
 local CargoGrid = require(Shared:WaitForChild("CargoGrid"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local WorldArt = require(Shared:WaitForChild("WorldArt"))
+local PaintFx = require(Shared:WaitForChild("PaintFx"))
 
 local StationService = {}
 
@@ -878,6 +880,8 @@ local function build(player: Player, data: any, slot: number): StationInfo
 	label.Parent = gui
 
 	model.PrimaryPart = plate or deck
+	-- special paints: gradients fade out from the centre, prints, rainbow lights cycle
+	pcall(PaintFx.apply, model, { main = st.main, accent = st.accent, light = st.light }, "station")
 	model.Parent = workspace:WaitForChild("Stations")
 	for _, pad in buildPads do
 		pcall(function()
@@ -1142,6 +1146,10 @@ function StationService.init(services: any)
 		end
 		if not table.find(StationConfig.PAINTS[slot], hex) and not table.find(data.paints or {}, hex) then
 			return false, "You don't own that paint yet"
+		end
+		local fx = Paints.byId[hex]
+		if fx and ((fx.kind == "rainbow") ~= (slot == "light")) then
+			return false, if slot == "light" then "Only Rainbow works on station lights." else "Rainbow goes on your station lights."
 		end
 		if not StationService.isAtPaintSpot(player) then
 			return false, "Go to the UPGRADES console or your workshop terminal to paint."

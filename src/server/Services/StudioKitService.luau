@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
+local Paints = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Paints"))
 local Items = require(Config:WaitForChild("Items"))
 local CargoGrid = require(Shared:WaitForChild("CargoGrid"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
@@ -31,8 +32,19 @@ function StudioKit.give(S: any, player: Player): (boolean, string)
 	CargoGrid.add(data.backpack, br, "seed_glowmoss", 3)
 	CargoGrid.add(data.backpack, br, "part_t2", 1, "single_t2")
 	CargoGrid.add(data.backpack, br, "bp_copy", 2, "single_t2")
+	-- every special paint to try (they are about 1 in 2 million in real play)
+	data.paints = data.paints or {}
+	for _, p in Paints.LIST do
+		if not table.find(data.paints, p.id) then
+			table.insert(data.paints, p.id)
+		end
+	end
+	-- a Tier 2 blaster so crystal deposits can be mined
+	if type(data.gear) == "table" and type(data.gear.tiers) == "table" then
+		data.gear.tiers.blaster = math.max(data.gear.tiers.blaster or 1, 2)
+	end
 	S.Data.push(player)
-	return true, "Test kit: +5000 coins, +300 crystals, level 5, materials in your vault, seeds, a found part and blueprint copies in your bag."
+	return true, "Test kit: +5000 coins, +300 crystals, level 5, materials, seeds, a found part, Blueprints, all special paints and a Tier 2 blaster."
 end
 
 function StudioKit.init(S: any)

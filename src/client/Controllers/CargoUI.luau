@@ -35,6 +35,7 @@ local ICONS = { material = "⚙", seed = "🌱", crystal = "💎", blueprint = "
 local TITLES = { bag = "Bag (on you)", ship = "Ship Hold", vault = "Vault (safe)", crate = "Storage Crate", loot = "Loot Box" }
 local COLUMN_ORDER = { "loot", "bag", "ship", "vault", "crate" }
 local StationConfig = require(Config:WaitForChild("Station"))
+local Paints = require(Config:WaitForChild("Paints"))
 
 type Sel = { kind: string, index: number } -- kind: bag / ship / vault / safe
 type Column = { name: string, root: Frame, title: TextLabel, grid: ScrollingFrame, safe: Frame? }
@@ -601,6 +602,10 @@ local function drawInfo(d: any, visible: { [string]: boolean })
 				act("drop", s.kind, s.index)
 			end, Color3.fromRGB(60, 24, 34))
 		end
+	end
+	if def.category == "paint" and type(e.data) == "string" and Paints.byId[e.data] then
+		local fx = Paints.byId[e.data]
+		hint(fx.rarity .. " paint: " .. fx.name .. "!", 4, T.gold)
 	end
 	if def.category == "paint" and not safeOwner(s.kind) then
 		btn("Use Paint (unlock color)", 6, function()

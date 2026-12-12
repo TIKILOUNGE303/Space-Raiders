@@ -6,6 +6,7 @@ local Parts = require(Config:WaitForChild("Parts"))
 local Game = require(Config:WaitForChild("Game"))
 local GridMath = require(script.Parent:WaitForChild("GridMath"))
 local PartVisuals = require(script.Parent:WaitForChild("PartVisuals"))
+local PaintFx = require(script.Parent:WaitForChild("PaintFx"))
 
 local ShipAssembler = {}
 
@@ -100,6 +101,9 @@ function ShipAssembler.assemble(design: any, origin: CFrame): (Model, Seat?)
 	ao.CFrame = rootCF.Rotation
 	ao.Enabled = false
 	ao.Parent = shipRoot
+
+	-- special paints (gradients, prints, rainbow hull shimmer)
+	pcall(PaintFx.apply, ship, { main = colors.main, accent = colors.accent }, "ship")
 
 	return ship, seat
 end

@@ -15,6 +15,7 @@ local ShipAssembler = require(Shared:WaitForChild("ShipAssembler"))
 local CargoGrid = require(Shared:WaitForChild("CargoGrid"))
 local ShipCost = require(Shared:WaitForChild("ShipCost"))
 local Items = require(Config:WaitForChild("Items"))
+local Paints = require(Config:WaitForChild("Paints"))
 local Util = require(Shared:WaitForChild("Util"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
@@ -42,7 +43,7 @@ local function sanitize(design: any): any?
 	if type(design.colors) == "table" then
 		for _, k in { "main", "accent" } do
 			local c = design.colors[k]
-			if type(c) == "string" and string.match(c, "^#%x%x%x%x%x%x$") then
+			if type(c) == "string" and (string.match(c, "^#%x%x%x%x%x%x$") or Paints.byId[c]) then
 				out.colors[k] = c
 			end
 		end
@@ -531,6 +532,12 @@ function ShipService.init(services: any)
 		local design = sanitize(rawDesign)
 		if not design then
 			return false, "Bad design"
+		end
+		-- special paints only if you found them
+		for k, c in design.colors do
+			if Paints.byId[c] and not table.find(data.paints or {}, c) then
+				design.colors[k] = if k == "main" then "#3B4654" else "#E3E8EE"
+			end
 		end
 		local ok, problems = ShipValidate.check(design, data.unlocked)
 		-- unfinished ships can be saved without a cockpit; launching still needs one

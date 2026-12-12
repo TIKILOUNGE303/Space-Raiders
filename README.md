@@ -154,3 +154,9 @@ All tuning lives in `src/shared/Config/`:
 - Code layout: `src/shared` (used by both sides), `src/server` (game rules and saving), `src/client` (UI, builder, flight).
 - Logic tests (no Roblox needed): download the `luau` CLI from https://github.com/luau-lang/luau/releases and run `python3 tests/run.py path/to/luau`.
 - CLI install (optional): with [Rokit](https://github.com/rojo-rbx/rokit) run `rokit install`, then `rojo serve`.
+
+## Private online test (friends)
+1. In Studio: File > Publish to Roblox. Keep the experience unreleased (private).
+2. Give friends access: Creator Dashboard > your experience > Collaborators (or Game Settings > Permissions) and add them with Playtest access.
+3. Saving works by itself on live servers. "Enable Studio Access to API Services" (Game Settings > Security) is only needed for saving while testing in Studio.
+4. Studio-only helpers turn themselves off online: the Test Kit button, 10x research and farm speed, the 45-second first crash, and newbie raid protection being off.

@@ -7,6 +7,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Game = require(Config:WaitForChild("Game"))
 local Items = require(Config:WaitForChild("Items"))
+local Paints = require(Config:WaitForChild("Paints"))
 local Parts = require(Config:WaitForChild("Parts"))
 local Tiers = require(Config:WaitForChild("Tiers"))
 local CargoGrid = require(Shared:WaitForChild("CargoGrid"))
@@ -39,13 +40,13 @@ local function rollBlueprint(): string
 	local roll = rng:NextNumber()
 	local tier = 2
 	if roll < 0.000001 then
-		tier = 6
-	elseif roll < 0.002 then
-		tier = 5
-	elseif roll < 0.03 then
-		tier = 4
-	elseif roll < 0.3 then
-		tier = 3
+		tier = 6 -- 1 in a million
+	elseif roll < 0.001 then
+		tier = 5 -- 1 in 1,000
+	elseif roll < 0.02 then
+		tier = 4 -- 2%
+	elseif roll < 0.2 then
+		tier = 3 -- 18%
 	end
 	local pool = {}
 	for _, def in Parts.list do
@@ -76,6 +77,7 @@ local function rollContents(tableName: string?): { Content }
 		total += l.weight
 	end
 	local out: { Content } = {}
+	local gotBlueprint = false
 	for _ = 1, rng:NextInteger(lt.rolls[1], lt.rolls[2]) do
 		local pick = rng:NextNumber() * total
 		for _, l in list do
@@ -87,9 +89,17 @@ local function rollContents(tableName: string?): { Content }
 					local def = Parts.byId[pid]
 					table.insert(out, { id = Items.partItemId(if def then def.tier else 1), n = 1, data = pid })
 				elseif l.id == "blueprint" then
-					table.insert(out, { id = "bp_copy", n = 1, data = rollBlueprint() })
+					-- never more than 1 Blueprint in a crate (Ryan): a second pick gives materials
+					if gotBlueprint then
+						table.insert(out, { id = "metal_1", n = rng:NextInteger(1, 3) })
+					else
+						gotBlueprint = true
+						table.insert(out, { id = "bp_copy", n = 1, data = rollBlueprint() })
+					end
 				elseif l.id == "paint_can" then
-					table.insert(out, { id = "paint_can", n = 1, data = Items.RARE_PAINTS[rng:NextInteger(1, #Items.RARE_PAINTS)] })
+					-- about 1 in 2 million cans holds a special paint (each of gradient, print, rainbow)
+					local color = Paints.roll(rng) or Items.RARE_PAINTS[rng:NextInteger(1, #Items.RARE_PAINTS)]
+					table.insert(out, { id = "paint_can", n = 1, data = color })
 				else
 					table.insert(out, { id = l.id, n = rng:NextInteger(l.min, l.max) })
 				end

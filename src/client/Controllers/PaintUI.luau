@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local StationConfig = require(Shared:WaitForChild("Config"):WaitForChild("Station"))
+local Paints = require(Shared:WaitForChild("Config"):WaitForChild("Paints"))
 local Util = require(Shared:WaitForChild("Util"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Kit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Kit"))
@@ -16,7 +17,8 @@ local rows: { [string]: Frame } = {}
 local T = Kit.Theme
 
 local function paintButton(slot: string, hex: string, row: Frame)
-	local b = Kit.button("", { Size = UDim2.new(0, 52, 0, 40), BackgroundColor3 = Util.color(hex), Parent = row }, function()
+	local fx = Paints.byId[hex]
+	local b = Kit.button(if fx then fx.name else "", { Size = UDim2.new(0, if fx then 96 else 52, 0, 40), BackgroundColor3 = Util.color(hex), TextSize = 12, TextWrapped = true, Parent = row }, function()
 		local ok, msg = Remotes.func("SetStationPaint"):InvokeServer(slot, hex)
 		Toast.show(msg, if ok then "good" else "bad")
 	end)
@@ -31,7 +33,10 @@ local function refresh()
 	-- paints found in loot (paint cans) join every row
 	for slot, row in rows do
 		for _, hex in (d.paints or {}) :: { string } do
-			local have = false
+			-- rainbow is for lights only; the other special paints for main and accent
+			local fx = Paints.byId[hex]
+			local fits = not fx or ((fx.kind == "rainbow") == (slot == "light"))
+			local have = not fits
 			for _, b in row:GetChildren() do
 				if b:GetAttribute("Hex") == hex then
 					have = true

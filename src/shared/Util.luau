@@ -1,7 +1,14 @@
 --!strict
+local Paints = require(script.Parent:WaitForChild("Config"):WaitForChild("Paints"))
+
 local Util = {}
 
+-- A paint's color. Special paints ("fx:tiger") give their plain base color here; PaintFx
+-- draws the real style on top.
 function Util.color(hex: string?, fallback: string?): Color3
+	if hex and Paints.isSpecial(hex) then
+		hex = Paints.baseHex(hex)
+	end
 	local ok, c = pcall(Color3.fromHex, hex or fallback or "#FFFFFF")
 	if ok then
 		return c

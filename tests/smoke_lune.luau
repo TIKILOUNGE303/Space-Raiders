@@ -626,6 +626,42 @@ do
 	print("blueprint merge ok")
 end
 
+-- crates never hold more than 1 Blueprint; special paints restyle the right parts
+do
+	local Loot = req(Services.LootService)
+	for _ = 1, 300 do
+		local n = 0
+		for _, c in Loot.roll("crash") do
+			if c.id == "bp_copy" then
+				n += c.n
+			end
+		end
+		assert(n <= 1, "never more than 1 Blueprint in a crate")
+	end
+	local PaintFx = req(Shared.PaintFx)
+	local Util = req(Shared.Util)
+	local m = Instance.new("Model")
+	local parts = {}
+	for i = 1, 4 do
+		local p = Instance.new("Part")
+		p.Size = Vector3.new(2, 2, 2)
+		p.CFrame = roblox.CFrame.new(0, 0, i * 4)
+		p.Color = Util.color("fx:sunset")
+		p.Parent = m
+		parts[i] = p
+	end
+	local glow = Instance.new("Part"); glow.Material = roblox.Enum.Material.Neon; glow.Color = Util.color("fx:sunset"); glow.Parent = m
+	m.PrimaryPart = parts[1]
+	local n = PaintFx.apply(m, { main = "fx:sunset" }, "ship")
+	print("paint fx: gradient restyled", n, "parts")
+	assert(n == 4 and parts[1].Color ~= parts[4].Color, "gradient fades along the ship, the neon glow is left alone")
+	local m2 = Instance.new("Model")
+	local q = Instance.new("Part"); q.Color = Util.color("fx:rainbow"); q.Parent = m2
+	PaintFx.apply(m2, { main = "fx:rainbow" }, "ship")
+	assert(q:GetAttribute("FxRainbow") ~= nil and m2:GetAttribute("RainbowMode") == "ship", "rainbow marks the hull for the client to animate")
+	print("blueprint cap + paint fx ok")
+end
+
 -- parties: invite, accept, partners can't raid each other, leave
 do
 	local Party = req(Services.PartyService)

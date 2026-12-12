@@ -16,6 +16,7 @@ local Parts = require(Config:WaitForChild("Parts"))
 local Tiers = require(Config:WaitForChild("Tiers"))
 local Game = require(Config:WaitForChild("Game"))
 local StationConfig = require(Config:WaitForChild("Station"))
+local Paints = require(Config:WaitForChild("Paints"))
 local ShipStats = require(Shared:WaitForChild("ShipStats"))
 local ShipValidate = require(Shared:WaitForChild("ShipValidate"))
 local ShipCost = require(Shared:WaitForChild("ShipCost"))
@@ -84,6 +85,7 @@ local deleteBtn: TextButton
 local statusLabel: TextLabel
 local mainRow: Frame
 local accentRow: Frame
+local addSwatch: ((row: Instance, key: string, hex: string) -> ())? = nil
 
 local LEVEL_COLORS = {
 	none = T.bad,
@@ -447,6 +449,19 @@ end
 local function refreshPaintRows()
 	for _, row in { mainRow, accentRow } do
 		local key = row:GetAttribute("Key") :: string
+		-- paints found in paint cans join the rows (rainbow too: on ships it shimmers on the hull)
+		local d = State.profile and State.profile.data
+		for _, hex in (d and d.paints or {}) :: { string } do
+			local have = false
+			for _, b in row:GetChildren() do
+				if b:GetAttribute("Hex") == hex then
+					have = true
+				end
+			end
+			if not have and addSwatch then
+				(addSwatch :: any)(row, key, hex)
+			end
+		end
 		for _, b in row:GetChildren() do
 			if b:IsA("TextButton") then
 				local stroke = b:FindFirstChildOfClass("UIStroke")
@@ -1383,20 +1398,35 @@ local function buildUI()
 		Parent = bottom,
 	}, { Kit.corner(8), Kit.stroke(T.edge, 1, 0.6) })
 
+	-- one paint button; special paints (found in paint cans) show their name
+	addSwatch = function(row: Instance, key: string, hex: string)
+		local fx = Paints.byId[hex]
+		local b = Kit.button(if fx then fx.name else "", { Size = UDim2.new(0, if fx then 70 else 34, 0, 26), BackgroundColor3 = Util.color(hex), TextSize = 10, TextWrapped = true, Parent = row }, function()
+			design.colors[key] = hex
+			rebuildAll()
+			clearGhost()
+			refreshPaintRows()
+		end)
+		b:SetAttribute("Hex", hex)
+	end
 	local function paintRow(key: string, title: string, y: number, colors: { string }): Frame
 		Kit.label(title, { Position = UDim2.new(0, 250, 0, y + 4), Size = UDim2.new(0, 60, 0, 20), TextSize = 13, TextColor3 = T.dim, Parent = bottom })
-		local row = Kit.new("Frame", { Position = UDim2.new(0, 310, 0, y), Size = UDim2.new(0, 260, 0, 28), BackgroundTransparency = 1, Parent = bottom }, {
+		local row = Kit.new("ScrollingFrame", {
+			Position = UDim2.new(0, 310, 0, y),
+			Size = UDim2.new(0, 260, 0, 32),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			ScrollBarThickness = 3,
+			AutomaticCanvasSize = Enum.AutomaticSize.X,
+			CanvasSize = UDim2.new(0, 0, 0, 0),
+			ScrollingDirection = Enum.ScrollingDirection.X,
+			Parent = bottom,
+		}, {
 			Kit.list(Enum.FillDirection.Horizontal, 6),
-		})
+		}) :: any
 		row:SetAttribute("Key", key)
 		for _, hex in colors do
-			local b = Kit.button("", { Size = UDim2.new(0, 34, 0, 26), BackgroundColor3 = Util.color(hex), Parent = row }, function()
-				design.colors[key] = hex
-				rebuildAll()
-				clearGhost()
-				refreshPaintRows()
-			end)
-			b:SetAttribute("Hex", hex)
+			(addSwatch :: any)(row, key, hex)
 		end
 		return row
 	end
