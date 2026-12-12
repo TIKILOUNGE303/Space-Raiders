@@ -346,11 +346,8 @@ local function partButton(def: Parts.PartDef, order: number, unlocked: boolean)
 	Kit.label(sub, { Position = UDim2.new(0, 72, 0, 24), Size = UDim2.new(1, -78, 0, 16), TextSize = 12, TextColor3 = glow, Parent = b })
 	local bottom = if def.cargo > 0 then string.format("+%d cargo slots, but weaker.", def.cargo) else (ROLE_TEXT[def.type] or "")
 	if not unlocked then
-		if def.cost.crystals > 0 then
-			bottom = "🔒 Buy: 💎 " .. Util.formatNumber(def.cost.crystals)
-		else
-			bottom = "🔒 Buy: " .. Util.formatNumber(def.cost.coins) .. " coins"
-		end
+		-- parts can't be bought with coins (Ryan): find the part or its blueprint and learn it
+		bottom = "Locked: find this part or its blueprint"
 	end
 	Kit.label(bottom, { Position = UDim2.new(0, 72, 0, 40), Size = UDim2.new(1, -78, 0, 16), TextSize = 12, TextColor3 = if unlocked then T.dim else T.gold, Parent = b })
 	b.InputBegan:Connect(function(input: InputObject)
@@ -371,8 +368,7 @@ local function partButton(def: Parts.PartDef, order: number, unlocked: boolean)
 			refreshPalette()
 			pcall(refreshStats)
 		else
-			local ok, msg = Remotes.func("BuyBlueprint"):InvokeServer(def.id)
-			Toast.show(msg, if ok then "good" else "bad")
+			Toast.show("Locked. Find a " .. def.name .. " out in space, or its blueprint (loot, the Market or a trade). Bring it home and learn it at your Workshop.", "info")
 		end
 	end)
 end

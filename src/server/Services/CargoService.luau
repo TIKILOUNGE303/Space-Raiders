@@ -461,23 +461,10 @@ function CargoService.init(services: any)
 		return ok, msg
 	end
 
-	Remotes.func("BuyBlueprint").OnServerInvoke = function(player: Player, partId: any)
-		local data = S.Data.get(player)
-		if not data or type(partId) ~= "string" or not Parts.byId[partId] then
-			return false, "Unknown part"
-		end
-		local def = Parts.byId[partId]
-		if data.unlocked[def.id] then
-			return false, "You already own this blueprint"
-		end
-		if data.coins < def.cost.coins or data.crystals < def.cost.crystals then
-			return false, "Not enough " .. (if def.cost.crystals > 0 then "crystals" else "coins")
-		end
-		data.coins -= def.cost.coins
-		data.crystals -= def.cost.crystals
-		data.unlocked[def.id] = true
-		S.Data.push(player)
-		return true, "Unlocked " .. def.name .. "!"
+	-- Parts are never sold for coins (Ryan, Dec 12): a part is unlocked only by finding it
+	-- (or its blueprint) and learning it. The old remote stays so old clients get an answer.
+	Remotes.func("BuyBlueprint").OnServerInvoke = function()
+		return false, "Parts can't be bought. Find the part or its blueprint, then learn it at your Workshop."
 	end
 end
 

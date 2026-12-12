@@ -45,7 +45,7 @@ Status legend: **[Built]** is in the first playable, **[Next]** is the next slic
 
 ## 6. Blueprints
 - Learned blueprints are permanent. **[Built]**
-- Buy blueprints with coins (crystals for T6) from the builder palette. **[Built]**
+- Parts are never bought with coins (Ryan, Dec 12). A part is unlocked only by finding it (or its blueprint: loot, Market, trade) and learning it at the Workshop. Coins and materials pay to build parts you already know. **[Built]**
 - Blueprint chips drop as loot. Bring one home and learn it; if you already know it, scrap it for coins. **[Built]**
 - Found parts get researched at the workshop. Research is timed, and the part can be raided while it's being researched. **[Built]**
 - Duplicates become stackable, tradeable blueprint copies that you can sell to an NPC trader (coins for low tiers, crystals for high tiers). **[Built]** (MARKET console)
