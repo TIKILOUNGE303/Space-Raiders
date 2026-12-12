@@ -187,3 +187,16 @@ print("after click:", #Builder._design().parts)
 UIS.InputBegan:Fire({ UserInputType = roblox.Enum.UserInputType.Keyboard, KeyCode = roblox.Enum.KeyCode.Return, Position = roblox.Vector3.new(0, 0, 0) }, false)
 
 print("after keyboard place:", #Builder._design().parts)
+
+-- build from scratch: empty pad, cockpit first, then attach parts one by one
+Builder.newShip()
+print("new ship parts:", #Builder._design().parts)
+UIS.InputBegan:Fire({ UserInputType = roblox.Enum.UserInputType.Keyboard, KeyCode = roblox.Enum.KeyCode.Return, Position = roblox.Vector3.new(0, 0, 0) }, false)
+print("after cockpit:", #Builder._design().parts)
+for _, id in { "hull_t1", "reactor_t1", "small_t1" } do
+	Builder._select(id)
+	RunService.RenderStepped:Fire(1 / 60)
+	UIS.InputBegan:Fire({ UserInputType = roblox.Enum.UserInputType.Keyboard, KeyCode = roblox.Enum.KeyCode.Return, Position = roblox.Vector3.new(0, 0, 0) }, false)
+	print("after " .. id .. ":", #Builder._design().parts)
+end
+assert(#Builder._design().parts == 4, "scratch build should have 4 parts")

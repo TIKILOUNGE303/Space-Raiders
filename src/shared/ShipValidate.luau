@@ -45,6 +45,9 @@ end
 
 -- Can this part go here, given the current design? (used for the green/red ghost)
 function ShipValidate.canPlace(design: any, p: any): (boolean, string?)
+	if type(design) ~= "table" or type(design.parts) ~= "table" then
+		design = { parts = {} }
+	end
 	local def = Parts.byId[p.id]
 	if not def then
 		return false, "Unknown part"

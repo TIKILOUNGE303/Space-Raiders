@@ -32,7 +32,7 @@ local T = Kit.Theme
 -- state
 local isOpen = false
 local slot = 1
-local design: any = nil
+local design: any = { name = "New Ship", colors = { main = "#3B4654", accent = "#E3E8EE" }, parts = {} }
 local models: { Model } = {} -- parallel to design.parts
 local selectedId: string? = "hull_t1"
 local rotation = 0
@@ -351,9 +351,11 @@ function Builder.loadSlot(i: number)
 		return
 	end
 	slot = i
-	local d = p.data.designs[i]
-	design = if d then Util.deepCopy(d) else emptyDesign()
+	local designs = p.data and p.data.designs
+	local d = if type(designs) == "table" then designs[i] else nil
+	design = if type(d) == "table" and type(d.parts) == "table" then Util.deepCopy(d) else emptyDesign()
 	design.colors = design.colors or { main = "#3B4654", accent = "#E3E8EE" }
+	design.name = design.name or "New Ship"
 	nameBox.Text = design.name
 	if #design.parts == 0 then
 		selectedId = "cockpit_t1"
@@ -543,8 +545,22 @@ local function updateGhost()
 end
 
 local function placeCursor()
+	if not selectedId then
+		Toast.show("Pick a part on the left first.", "bad")
+		return
+	end
+	if cursor and cursor.id ~= selectedId then
+		cursor = nil
+	end
+	if cursor and not ShipValidate.canPlace(design, cursor) then
+		-- snap to the nearest spot where it attaches
+		cursor = findSpot(cursor) or cursor
+	elseif not cursor then
+		-- nothing aimed at: attach at the closest free spot
+		cursor = findSpot(nil)
+	end
 	if not cursor then
-		Toast.show("Pick a part first, then point at the pad next to your ship.", "bad")
+		Toast.show(if #design.parts == 0 then "Place a cockpit first." else "No free spot touching your ship for that part.", "bad")
 		return
 	end
 	local p = { id = cursor.id, x = cursor.x, y = cursor.y, z = cursor.z, r = cursor.r }
@@ -706,6 +722,7 @@ local function openInner()
 		return
 	end
 	isOpen = true
+	design = emptyDesign()
 	origin = ShipAssembler.gridOrigin(plate :: BasePart)
 	local f = Instance.new("Folder")
 	f.Name = "BuilderPreview"
@@ -1012,13 +1029,15 @@ local function buildUI()
 		deleteBtn.Text = if deleteMode then "Delete: ON" else "Delete: Off  [X]"
 		deleteBtn.TextColor3 = if deleteMode then T.bad else T.text
 	end)
-	Kit.button("Clear All", { LayoutOrder = 3, BackgroundColor3 = Color3.fromRGB(60, 24, 34), Parent = actions }, function()
-		design.parts = {}
+	Kit.button("New Ship", { LayoutOrder = 3, BackgroundColor3 = Color3.fromRGB(60, 24, 34), Parent = actions }, function()
+		Builder.newShip()
+	end)
+	Kit.button("Starter", { LayoutOrder = 3, Parent = actions }, function()
+		design = Util.deepCopy(Parts.starterDesign())
 		rebuildAll()
-		selectedId = "cockpit_t1"
-		currentType = "cockpit"
-		refreshPalette()
+		clearGhost()
 		refreshStats()
+		Toast.show("Loaded the starter ship. Save to keep it in this slot.", "info")
 	end)
 	Kit.button("Close", { LayoutOrder = 4, Parent = actions }, function()
 		Builder.close()
@@ -1043,6 +1062,25 @@ local function buildUI()
 end
 
 -- current design being edited (used by tests)
+-- Start from an empty pad: place a cockpit, then attach parts one by one.
+function Builder.newShip()
+	local keepName = design.name
+	design = emptyDesign()
+	design.name = if keepName and keepName ~= "" then keepName else "New Ship"
+	selectedId = "cockpit_t1"
+	currentType = "cockpit"
+	cursor = nil
+	rebuildAll()
+	clearGhost()
+	refreshPalette()
+	refreshStats()
+	Toast.show("Empty pad. Place a cockpit first, then attach parts one by one.", "info")
+end
+
+function Builder._select(id: string)
+	selectedId = id
+end
+
 function Builder._design(): any
 	return design
 end
