@@ -103,7 +103,6 @@ Game.Raid = {
 	turretFootDamage = 8, -- per shot to raiders on foot (ship damage is the module's)
 }
 
--- Player progression
 -- Guardian drones that protect loot places (and crash sites). Index = drone tier 1-3.
 Game.Drones = {
 	health = { 60, 130, 240 },
@@ -128,6 +127,7 @@ Game.Blaster = {
 	upgradeCount = { 0, 4, 3, 4, 3, 4 },
 }
 
+-- Player progression
 Game.Progress = {
 	startCoins = 250,
 	designSlotsByLevel = { { level = 1, slots = 4 }, { level = 15, slots = 6 }, { level = 30, slots = 8 }, { level = 50, slots = 10 } },

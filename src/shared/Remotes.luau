@@ -23,6 +23,7 @@ local FUNCTIONS = {
 	"WorkshopAction", -- (action, ...) -> ok, message
 	"MarketAction", -- (action, ...) -> ok, message
 	"PartyAction", -- (action, ...) -> ok, message
+	"StudioKit", -- () -> ok, message (Studio only: test coins, crystals, materials)
 }
 
 local Remotes = {}

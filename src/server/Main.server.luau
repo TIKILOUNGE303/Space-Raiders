@@ -43,6 +43,7 @@ local S = {
 	Market = require(Services:WaitForChild("MarketService")),
 	Drones = require(Services:WaitForChild("DroneService")),
 	Party = require(Services:WaitForChild("PartyService")),
+	StudioKit = require(Services:WaitForChild("StudioKitService")),
 	Blaster = require(Services:WaitForChild("BlasterService")),
 }
 
@@ -87,6 +88,9 @@ start("Places", function()
 end)
 start("Workshop", function()
 	S.Workshop.init(S)
+end)
+start("Studio kit", function()
+	S.StudioKit.init(S)
 end)
 start("Party", function()
 	S.Party.init(S)

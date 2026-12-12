@@ -55,6 +55,7 @@ end
 HUD.onPaint = PaintUI.toggle
 HUD.onStation = StationUI.toggle
 HUD.onParty = PartyUI.toggle
+HUD.toast = Toast.show
 HUD.onBuilder = function()
 	if Builder.isOpen() then
 		Builder.close()

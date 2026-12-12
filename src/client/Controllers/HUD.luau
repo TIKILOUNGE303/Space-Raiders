@@ -19,6 +19,7 @@ HUD.onPaint = nil :: (() -> ())?
 HUD.onBuilder = nil :: (() -> ())?
 HUD.onStation = nil :: (() -> ())?
 HUD.onParty = nil :: (() -> ())?
+HUD.toast = nil :: ((string, string) -> ())?
 
 function HUD.setHint(text: string?)
 	if hintLabel then
@@ -82,6 +83,16 @@ function HUD.init()
 			(HUD.onParty :: () -> ())()
 		end
 	end)
+	-- Studio only: test kit (coins, crystals, materials) to try everything quickly
+	if game:GetService("ReplicatedStorage"):GetAttribute("StudioKit") == true then
+		Kit.button("Test Kit (Studio)", { Size = UDim2.new(0, 170, 0, 40), LayoutOrder = 6, BackgroundColor3 = Color3.fromRGB(90, 60, 20), Parent = menu }, function()
+			local Remotes = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Remotes"))
+			local ok, msg = Remotes.func("StudioKit"):InvokeServer()
+			if HUD.toast then
+				(HUD.toast :: (string, string) -> ())(tostring(msg), if ok then "good" else "bad")
+			end
+		end)
+	end
 
 	-- hint + speed (bottom center)
 	hintLabel = Kit.label("", {

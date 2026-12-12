@@ -26,6 +26,15 @@ local S: any
 type RaidState = { start: number?, shieldUntil: number? }
 local state: { [Player]: RaidState } = {}
 
+-- New players are protected. In Studio this is off, so a 2-player local test can raid.
+local function newbieLevel(): number
+	local studio = false
+	pcall(function()
+		studio = game:GetService("RunService"):IsStudio()
+	end)
+	return if studio then 1 else Game.Raid.newbieLevel
+end
+
 local function notify(player: Player, text: string, kind: string?)
 	pcall(function()
 		Remotes.event("Notify"):FireClient(player, text, kind)
@@ -76,7 +85,7 @@ function RaidService.canSteal(owner: Player, thief: Player): boolean
 	if not od or not td then
 		return false
 	end
-	if od.level < Game.Raid.newbieLevel or td.level < Game.Raid.newbieLevel then
+	if od.level < newbieLevel() or td.level < newbieLevel() then
 		return false
 	end
 	return not RaidService.protected(owner)
@@ -91,7 +100,7 @@ function RaidService.canFight(a: Player, b: Player): boolean
 	if not ad or not bd then
 		return false
 	end
-	return ad.level >= Game.Raid.newbieLevel and bd.level >= Game.Raid.newbieLevel
+	return ad.level >= newbieLevel() and bd.level >= newbieLevel()
 end
 
 -- Why a theft was refused, in plain words.
@@ -100,11 +109,11 @@ local function refuseReason(owner: Player, thief: Player): string
 		return "You're in the same party."
 	end
 	local od, td = S.Data.get(owner), S.Data.get(thief)
-	if od and od.level < Game.Raid.newbieLevel then
-		return owner.DisplayName .. " is new here (protected until level " .. Game.Raid.newbieLevel .. ")."
+	if od and od.level < newbieLevel() then
+		return owner.DisplayName .. " is new here (protected until level " .. newbieLevel() .. ")."
 	end
-	if td and td.level < Game.Raid.newbieLevel then
-		return "Reach level " .. Game.Raid.newbieLevel .. " to start raiding."
+	if td and td.level < newbieLevel() then
+		return "Reach level " .. newbieLevel() .. " to start raiding."
 	end
 	return owner.DisplayName .. "'s station is shielded right now."
 end

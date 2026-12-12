@@ -1,17 +1,39 @@
 # Space Raiders
 
-A Roblox space game: build a ship from parts, fly out to loot the asteroid belt, and get your haul home safely. Raiding other players comes later.
+A Roblox space game: build a ship from parts, fly out to loot the belt, moons and crash sites, raid other players, and get your haul home safely.
 
 The full design is in [docs/GDD.md](docs/GDD.md).
 
-## What works right now (first playable)
-- Your own **space station** in orbit above a planet. It's saved and loaded with your progress, and you can paint it.
-- A **ship builder** on your hangar pad: snap parts onto a 3D grid, with live **Speed / Power / Toughness** bars and star ratings.
-- **Flight:** heavier ships are slower, and you need reactors to power your engines.
-- **Loot crates** on the asteroids: materials, seeds, crystals and rare blueprint chips.
-- Three drag-and-drop **grids**: your **bag** (20 slots on foot, grows at levels 10/25/40), your **ship hold** (30 slots with the starter cargo pod, plus a **safe slot** that can't be stolen) and your station **vault**.
-- At your **storage bay** you can sell, store things in the safe vault, and learn blueprints.
-- **Buy blueprints** with coins in the builder to unlock better parts.
+## What's in the game
+- Your own **space station** in orbit, saved with your progress. Paint it, and grow it with **station modules** (hangar, storage bay, workshop, farm, defense, command center), each with 5 tiers.
+- A **ship builder** on your hangar pad: snap parts onto a 3D grid with live **Speed / Power / Toughness** bars. Building or rebuilding costs **materials** (the starter ship is free).
+- **Flight and ship weapons** (lasers, missile pods). Ships have health: a destroyed ship explodes, its cargo floats out in crates plus 1 random part of the ship, and you rebuild from your saved design.
+- **Places to loot** with refilling crates: derelict wrecks in the belt, an outpost on the Grey Moon, a **Crystal Cave** on the Red Moon, **Alien Ruins** on the Blue Moon, a mining camp and cave on the planet **Ember**, and a frozen wreck on the Ice Moon. Crystal deposits can be mined.
+- **Crash-site events:** every few minutes a ship crashes in the belt. Everyone is told, and the first to grab its **Legendary Cache** wins.
+- **Guardian drones** protect every place and crash site. Shoot them with ship weapons or your **hand blaster** for loot.
+- **Workshop:** craft materials up a tier, **research** found parts into blueprints (timed, can be stolen while on the bench), scrap parts, and upgrade your blaster.
+- **Farm:** plant seeds, harvest grown plants to sell. Fully grown plants can be stolen.
+- **Raiding:** steal from other players' farms, workshop benches, parked ships and storage crates. The first theft starts a 90 second raid window, then the victim gets a 10 minute shield. **Turrets** shoot raiders. New players (under level 3) are protected.
+- **Storage crates** you place around your station (S/M/L), with locks and alarms.
+- **Interstellar Market:** 3 random blueprints for crystals, new ones every 2 hours. The **trader** buys spare Blueprint Copies.
+- **Parties** of up to 4: partners can't raid or shoot each other, ride in each other's ships, and show on the compass.
+- Drag-and-drop **bag** (20 slots, grows with level, 1 personal safe slot), **ship hold** (30 + safe slot), and station **vault**. A **compass** at the top points to your base, your ship, events, places and party partners.
+
+### How to try each part (in Studio)
+Tap **Test Kit (Studio)** on the left menu first: it gives 5000 coins, 300 crystals, level 5, materials, seeds, a found part and blueprint copies. (The button only shows in Studio.) In Studio, research and farming run 10x faster and the first crash site comes after 45 seconds.
+
+| To try | Do this |
+|---|---|
+| Station modules | Walk to the **UPGRADES** console in front of the command spire (or tap **Station Upgrades**). Build a Workshop, Farm and Defense. |
+| Workshop | Walk to the **WORKSHOP** terminal. Craft materials, research the found part, upgrade your blaster. |
+| Farm | Walk to a farm plot and press **Plant** with seeds in your bag. Come back for **Harvest**. |
+| Market and trader | Walk to the purple **MARKET** console next to UPGRADES. Buy a blueprint with crystals, sell Blueprint Copies. |
+| Storage crates | In the Station window, scroll to **Storage Crates** and buy one. Its prompt opens a crate column in your bag window. |
+| Loot places, caves, drones | Fly toward the names on the compass. Drones float above each place; hold left click (or tap) with the blaster in your hand to shoot them. |
+| Blaster | It's in your tool bar at the bottom: press **1** or tap it, then click/tap to shoot. |
+| Crash site | Wait for the "A ship is crashing" message, follow the red **CRASH SITE** marker, hold **Grab** on the gold cache. |
+| Ship death | Get shot down by drones or turrets, or by a friend. Your cargo drops in crates; rebuild at the hangar (it costs materials). |
+| Raiding and parties | **Test > Clients and Servers**, 2 players. Press **Party** to invite each other, or stay strangers and steal from each other's grown farm plants, workshop bench, parked ship or crates (use their prompts; **R** on PC). Newbie protection is off in Studio. |
 
 ---
 
@@ -95,12 +117,27 @@ The game recolors them through the `_Main / _Accent / _Trim / _Light` pieces, sh
 canopies as tinted glass, and hides `_Bounds`. Seats are added by the game, so cockpits work
 with or without a model.
 
+## World models and item icons (optional)
+The art thread's **`WorldAssets_all_roblox.zip`** (in the project files, ship-parts folder) has
+drones, blasters, booster packs, loot and storage crates, farm plants, turrets and station props.
+Import them the same way as ship parts (Import 3D, all FBX at once, "Merge meshes" off) and drag
+them into `ReplicatedStorage.PartModels` without renaming. The game uses whichever ones it finds
+(`Drone_Guardian_T1`, `Blaster_T2`, `Crate_S`, `Plant_Glowmoss_S3`, `Turret_Head_T1`...) and keeps
+the built-in look for the rest. Output shows `[PartModels] world models ...: N found`.
+
+**Item icons:** unzip **`ItemIcons.zip`**. In Studio open **View > Asset Manager**, click
+**Bulk Import** and pick all the PNGs. Then create a Folder **`ItemIcons`** in ReplicatedStorage
+and drag the imported Decals into it (keep their names, e.g. `cogs_1`). The bag shows them in
+place of the emoji icons.
+
 ## Changing the game
 All tuning lives in `src/shared/Config/`:
 - `Parts.luau`: every ship part (sizes, weight, thrust, power, prices) and the free starter ship
 - `Items.luau`: loot and materials (shapes, stack sizes, sell values) and what crates drop
 - `Game.luau`: grid size, flight feel, world layout and progression numbers
-- `Station.luau`: station modules and paint colors
+- `Station.luau`: station modules, upgrade costs, storage crates and paint colors
+- `Game.luau` also has crash-site timing, loot refill times, workshop, farm, raid, drone and blaster numbers
+- `src/shared/Market.luau`: market prices and trader values
 
 ## For developers
 - Code layout: `src/shared` (used by both sides), `src/server` (game rules and saving), `src/client` (UI, builder, flight).
