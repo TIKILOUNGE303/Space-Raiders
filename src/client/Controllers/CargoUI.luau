@@ -8,6 +8,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
@@ -74,12 +75,18 @@ local function ownModel(folderName: string): Model?
 	return nil
 end
 
-local function nearStation(): boolean
-	if storageMode then
-		return true
-	end
+-- Vault and selling: only standing at your storage bay terminal (the server re-checks).
+local function atStorage(): boolean
 	local pos, st = rootPos(), ownModel("Stations")
-	return pos ~= nil and st ~= nil and ((st :: Model):GetPivot().Position - (pos :: Vector3)).Magnitude <= 90
+	if not pos or not st then
+		return false
+	end
+	for _, d in (st :: Model):GetDescendants() do
+		if d:IsA("BasePart") and d:GetAttribute("StorageTerminal") then
+			return ((d :: BasePart).CFrame.Position - (pos :: Vector3)).Magnitude <= 20
+		end
+	end
+	return false
 end
 
 local function nearShip(): boolean
@@ -381,10 +388,10 @@ local function drawInfo(d: any, visible: { [string]: boolean })
 		hint("Drag a 1x1 item onto a gold slot to lock it. Locked items can't be stolen.", 2, T.gold)
 		hint("Tap an item for more options.", 3)
 		if not visible.ship then
-			hint("Get close to your ship to load its hold.", 4)
+			hint("Ship hold: walk up to your ship (or sit in it).", 4)
 		end
 		if not visible.vault then
-			hint("Your vault is at your station's storage bay.", 5)
+			hint("Vault and selling: stand at the storage bay terminal in your base.", 5)
 		end
 		return
 	end
@@ -465,7 +472,9 @@ function CargoUI.refresh()
 	if not d.backpack or not d.vault or not d.vault.items then
 		return -- old profile shape; a fresh one is on its way
 	end
-	local visible = { bag = true, ship = nearShip() or nearStation(), vault = nearStation() }
+	local here = atStorage()
+	storageMode = here
+	local visible = { bag = true, ship = nearShip(), vault = here }
 	local order = 0
 	for _, name in { "bag", "ship", "vault" } do
 		local col = columns[name]
@@ -540,7 +549,7 @@ function CargoUI.init()
 		Kit.list(Enum.FillDirection.Horizontal, 8),
 	})
 	Kit.label("Storage Bay", { Font = T.bold, TextColor3 = T.edge, TextSize = 18, Size = UDim2.new(0, 130, 1, 0), Parent = stationBar })
-	Kit.button("Sell All (Bag + Ship)", { Size = UDim2.new(0, 200, 0, 44), LayoutOrder = 1, BackgroundColor3 = Color3.fromRGB(60, 50, 14), Parent = stationBar }, function()
+	Kit.button("Sell All", { Size = UDim2.new(0, 200, 0, 44), LayoutOrder = 1, BackgroundColor3 = Color3.fromRGB(60, 50, 14), Parent = stationBar }, function()
 		act("sellAll")
 	end)
 	Kit.button("Stash All in Vault", { Size = UDim2.new(0, 200, 0, 44), LayoutOrder = 2, BackgroundColor3 = Color3.fromRGB(20, 50, 80), Parent = stationBar }, function()
@@ -592,6 +601,22 @@ function CargoUI.init()
 
 	State.changed:Connect(function()
 		CargoUI.refresh()
+	end)
+	-- walk away from your ship or the storage bay and those grids close (and come back)
+	local last, acc = "", 0
+	RunService.Heartbeat:Connect(function(dt)
+		acc += dt
+		if acc < 0.5 or not win.Visible or drag then
+			return
+		end
+		acc = 0
+		pcall(function()
+			local key = tostring(nearShip()) .. tostring(atStorage())
+			if key ~= last then
+				last = key
+				CargoUI.refresh()
+			end
+		end)
 	end)
 end
 

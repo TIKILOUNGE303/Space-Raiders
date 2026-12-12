@@ -60,7 +60,7 @@ Press **Play** (F5) in Studio.
 | **Booster pack** | Jump, then **hold Space** to fly. Fuel refills when you land |
 | **Loot crates** | Fly or walk up to one and hold **E** |
 | **Inventory (bag, ship, vault)** | Press **C** or tap **Bag**. Drag items between grids. |
-| **Storage Bay console** | Sell, stash in the vault, learn blueprint chips |
+| **Storage Bay terminal** | Stand at it to use the vault, sell and stash. The ship hold only opens next to your ship. |
 
 Building tips: parts must touch the cockpit chain, engine exhausts (the back) must stay clear, and you need a reactor to power your engines.
 

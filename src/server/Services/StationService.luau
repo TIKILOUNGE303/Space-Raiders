@@ -130,6 +130,7 @@ local function buildStorage(model: Model, cf: CFrame, module: any, main: Color3,
 	-- storage terminal on the deck in front of the door
 	local termCF = rot * CFrame.new(5, 0, -(DECK_RADIUS - 6)) * CFrame.Angles(0, math.pi, 0)
 	local terminal = console(model, termCF, accent, light)
+	terminal:SetAttribute("StorageTerminal", true)
 	prompt(terminal, "OpenStorage", "Open Storage", "Storage Bay", owner)
 	hologram(terminal, "STORAGE", Color3.fromRGB(255, 194, 51))
 	-- crates stacked outside (decor)
@@ -370,6 +371,17 @@ function StationService.isNear(player: Player, distance: number?): boolean
 		return false
 	end
 	return (hrp.Position - info.cframe.Position).Magnitude < (distance or 90)
+end
+
+-- Is the player standing at their own storage bay terminal? (vault, selling, stashing)
+function StationService.isAtStorage(player: Player, distance: number?): boolean
+	local info = stations[player]
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not info or not hrp or not info.storageTerminal then
+		return false
+	end
+	return (hrp.Position - info.storageTerminal.Position).Magnitude < (distance or 20)
 end
 
 function StationService.init(services: any)

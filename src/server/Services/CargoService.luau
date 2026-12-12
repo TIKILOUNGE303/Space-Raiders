@@ -21,6 +21,11 @@ local function atStation(player: Player): boolean
 	return S.Station.isNear(player, 90)
 end
 
+-- Vault, selling and stashing only work standing at your storage bay terminal.
+local function atStorage(player: Player): boolean
+	return S.Station.isAtStorage(player, 20)
+end
+
 -- Three grids: "bag" (on your person), "ship" (your ship's hold, with safe slots) and
 -- "vault" (at your station, can't be stolen). Returns the hold and its row count,
 -- or nil + a reason when you're too far away to reach it.
@@ -30,7 +35,7 @@ local function container(player: Player, data: any, name: any): (any?, number, s
 	elseif name == "ship" then
 		local info = S.Ship.get(player)
 		local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		local near = atStation(player)
+		local near = false
 		if info and hrp then
 			local seated = info.seat and info.seat.Occupant and info.seat.Occupant.Parent == player.Character
 			if seated or (hrp.Position - info.root.Position).Magnitude <= 45 then
@@ -42,8 +47,8 @@ local function container(player: Player, data: any, name: any): (any?, number, s
 		end
 		return data.cargo, S.Data.cargoRows(data), nil
 	elseif name == "vault" then
-		if not atStation(player) then
-			return nil, 0, "The vault is at your station's storage bay."
+		if not atStorage(player) then
+			return nil, 0, "Go to the storage bay terminal at your base to use the vault."
 		end
 		return data.vault, S.Data.vaultRows(data), nil
 	end
@@ -189,7 +194,7 @@ end
 
 -- Sell one stack from any grid (at your station).
 actions.sellItem = function(player, data, cname, index)
-	if not atStation(player) then
+	if not atStorage(player) then
 		return false, "Sell at your station's storage bay."
 	end
 	local hold, _, why = container(player, data, cname)
@@ -213,11 +218,14 @@ end
 
 -- Sell everything in your bag and ship hold (safe slots and the vault are left alone).
 actions.sellAll = function(player, data)
-	if not atStation(player) then
+	if not atStorage(player) then
 		return false, "Sell at your station's storage bay."
 	end
 	local c1, k1, n1 = sellEntries(data, data.backpack)
-	local c2, k2, n2 = sellEntries(data, data.cargo)
+	local c2, k2, n2 = 0, 0, 0
+	if container(player, data, "ship") then -- only if your ship is parked right here
+		c2, k2, n2 = sellEntries(data, data.cargo)
+	end
 	local coins, crystals, sold = c1 + c2, k1 + k2, n1 + n2
 	if sold == 0 then
 		return false, "Nothing to sell (blueprint chips must be learned)."
@@ -239,7 +247,11 @@ actions.stashAll = function(player, data)
 		return false, why :: string
 	end
 	local moved, stuck = 0, false
-	for _, hold in { data.backpack, data.cargo } do
+	local holds = { data.backpack }
+	if container(player, data, "ship") then
+		table.insert(holds, data.cargo)
+	end
+	for _, hold in holds do
 		local i = 1
 		while i <= #hold.items do
 			local e = hold.items[i]

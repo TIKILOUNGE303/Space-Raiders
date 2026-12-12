@@ -241,7 +241,7 @@ for _, d in inv:GetDescendants() do
 	end
 end
 print("inventory tiles:", tiles)
-assert(tiles >= 2, "bag and ship items should be drawn")
+assert(tiles >= 1, "bag items should be drawn")
 
 -- builder closes by itself once you fly off
 Builder.close()
