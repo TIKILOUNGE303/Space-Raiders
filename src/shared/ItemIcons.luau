@@ -7,6 +7,7 @@
 --   2. In Asset Manager > Images, select them all, right-click > Insert. Studio drops Decals
 --      into Workspace, named after the files.
 --   3. Make a Folder named ItemIcons in ReplicatedStorage and drag the Decals into it.
+--      (Loose Decals left in Workspace or ReplicatedStorage are found too.)
 -- The game finds an icon by item id ("cogs_2"), then by its base name ("cogs" covers all
 -- tiers). Items without an icon keep the drawn tile. You can also paste asset ids into ICON_IDS.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -27,32 +28,65 @@ local function fromInstance(inst: Instance): string?
 	return nil
 end
 
+-- Where icons may be: the ItemIcons folder (in ReplicatedStorage or Workspace), or loose
+-- Decals/images that Studio dropped into Workspace, ReplicatedStorage or PartModels when
+-- they were inserted. Names are matched in any case, with or without ".png".
+local index: { [string]: string } = {}
+local lastScan = -math.huge
+
+local function clean(n: string): string
+	n = string.lower(n):gsub("%.png$", ""):gsub("%.jpg$", "")
+	return n
+end
+
+local function scan()
+	lastScan = os.clock()
+	local roots: { Instance } = {}
+	for _, parent in { ReplicatedStorage, workspace } do
+		local f = parent:FindFirstChild("ItemIcons")
+		if f then
+			table.insert(roots, f)
+		end
+	end
+	local pm = ReplicatedStorage:FindFirstChild("PartModels")
+	if pm then
+		table.insert(roots, pm)
+	end
+	for _, root in roots do
+		for _, d in root:GetDescendants() do
+			local img = fromInstance(d)
+			if img and img ~= "" then
+				local key = clean(d.Name)
+				if key == "decal" or key == "texture" or key == "imagelabel" then
+					key = clean(if d.Parent then d.Parent.Name else d.Name) -- a Decal on a part named after the item
+				end
+				index[key] = index[key] or img
+			end
+		end
+	end
+	-- loose Decals straight in Workspace / ReplicatedStorage (one level, cheap)
+	for _, parent in { workspace, ReplicatedStorage } do
+		for _, d in parent:GetChildren() do
+			local img = fromInstance(d)
+			if img and img ~= "" then
+				index[clean(d.Name)] = index[clean(d.Name)] or img
+			end
+		end
+	end
+end
+
 local function lookup(name: string): string?
 	local direct = ICON_IDS[name]
 	if direct and direct ~= "" then
 		return direct
 	end
-	local folder = ReplicatedStorage:FindFirstChild("ItemIcons")
-	if not folder then
-		return nil
+	local key = clean(name)
+	if index[key] == nil and os.clock() - lastScan > 5 then
+		scan()
 	end
-	local inst = folder:FindFirstChild(name, true)
-	if not inst then
-		-- names in any case
-		local lower = string.lower(name)
-		for _, c in folder:GetDescendants() do
-			if string.lower(c.Name) == lower or string.lower(c.Name) == lower .. ".png" then
-				inst = c
-				break
-			end
-		end
-	end
-	local img = inst and fromInstance(inst)
-	if img and img ~= "" then
-		return img
-	end
-	return nil
+	return index[key]
 end
+ItemIcons._scan = scan
 
 -- Image for an item, or nil (use the drawn tile). `id` like "cogs_2", "part_t3", "bp_chip".
 function ItemIcons.get(id: string): string?

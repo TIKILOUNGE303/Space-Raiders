@@ -453,5 +453,17 @@ do
 	assert(buys == 4 and ups == 3, "4 to buy (scatter, sword, shield, scanner), 3 owned (blaster, dash, booster)")
 end
 
+-- loot icons: a loose Decal left in Workspace ("Cogs_2.png") and one in ReplicatedStorage.ItemIcons
+do
+	local ItemIcons = req(Shared.ItemIcons)
+	local d1 = Instance.new("Decal"); d1.Name = "Cogs_2.png"; d1.Texture = "rbxassetid://111"; d1.Parent = workspace
+	local f = Instance.new("Folder"); f.Name = "ItemIcons"; f.Parent = RS
+	local d2 = Instance.new("Decal"); d2.Name = "fuel_1"; d2.Texture = "rbxassetid://222"; d2.Parent = f
+	ItemIcons._scan()
+	print("icons:", ItemIcons.get("cogs_2"), ItemIcons.get("fuel_1"))
+	assert(ItemIcons.get("cogs_2") == "rbxassetid://111" and ItemIcons.get("fuel_1") == "rbxassetid://222", "icons found in Workspace and ItemIcons")
+	d1:Destroy(); f:Destroy()
+end
+
 print("client smoke OK")
 process.exit(0)

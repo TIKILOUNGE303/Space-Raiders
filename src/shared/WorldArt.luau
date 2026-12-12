@@ -2,7 +2,7 @@
 -- Optional imported art for world things (drones, blasters, crates, station props).
 -- If Ryan has imported a model with that name into ReplicatedStorage.PartModels, we use it;
 -- otherwise callers fall back to their built-in look. Same rules as ship parts:
--- pivot = centre of the _Bounds box, turned 180 degrees, _Light/_Glass slots recolored.
+-- pivot = centre of the _Bounds box (no extra turn), _Light/_Glass slots recolored.
 local PartVisuals = require(script.Parent:WaitForChild("PartVisuals"))
 
 local WorldArt = {}
@@ -113,8 +113,10 @@ function WorldArt.clone(name: string, opts: Options?): Model?
 			c.Parent = out
 		end
 		src:Destroy()
-		-- face the same way as the built-in look (imported models are turned 180 degrees)
-		out.WorldPivot = root.CFrame * CFrame.Angles(0, math.pi, 0)
+		-- World models import already facing the built-in way (front = -Z), unlike ship parts
+		-- (PartVisuals turns those 180 degrees). Ryan saw drones and pad rails backwards with
+		-- the old extra turn (Dec 12).
+		out.WorldPivot = root.CFrame
 		return out
 	end)
 	if not ok then
