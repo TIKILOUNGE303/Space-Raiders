@@ -789,8 +789,15 @@ local function build(player: Player, data: any, slot: number): StationInfo
 			table.insert(walk, part(model, rot * CFrame.new(sx * (WALK_W / 2 - 0.25), 3.1, rz), Vector3.new(0.6, 0.3, railLen), accent, Enum.Material.SmoothPlastic))
 		end
 		-- imported walkway (one piece with its rails), runs from the hub (back) out to the pad (front)
+		-- It spans the gap in the hub rail (just inside the deck rim) to where the pad's
+		-- rail opening starts, so the three rails meet without poking into each other.
 		if WorldArt.pick({ "Station_Walkway" }) then
-			pcall(WorldArt.skin, model, "Station_Walkway", rot * CFrame.new(0, 1.025, -(DECK_RADIUS + len / 2 - 2)), Vector3.new(WALK_W, 4.45, len), walk, light, nil, main)
+			local from, to = DECK_RADIUS - 1, PAD_DIST - 0.5
+			if m then
+				to = PAD_DIST + 1 -- built modules start at PAD_DIST
+			end
+			local artLen = to - from
+			pcall(WorldArt.skin, model, "Station_Walkway", rot * CFrame.new(0, 1.025, -(from + artLen / 2)), Vector3.new(WALK_W, 4.45, artLen), walk, light, nil, main)
 		end
 		if m then
 			-- upgrade pad: upgrade, style, move or paint this module
@@ -820,7 +827,12 @@ local function build(player: Player, data: any, slot: number): StationInfo
 			end
 			-- imported pad platform + rail ring (the green button in the middle stays as built)
 			if WorldArt.pick({ "Station_BuildPad" }) then
-				pcall(WorldArt.skin, model, "Station_BuildPad", pcf * CFrame.new(0, 1.025, 0), Vector3.new(19, 4.45, 19), padParts, light, nil, main)
+				local acf = pcf * CFrame.new(0, 1.025, 0)
+				local okArt, art = pcall(WorldArt.skin, model, "Station_BuildPad", acf, Vector3.new(19, 4.45, 19), padParts, light, nil, main)
+				if okArt and art then
+					-- the rail (glass) wraps the outer edge; the open side faces the walkway
+					pcall(WorldArt.face, art, "glass", acf, Vector3.new(0, 0, -1))
+				end
 			end
 			local pad = cylinder(model, pcf * CFrame.new(0, 0.2, 0), 0.4, 11, GREEN, Enum.Material.Neon)
 			pad.Name = "BuildPad"

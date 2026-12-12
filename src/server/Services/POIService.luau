@@ -348,7 +348,7 @@ local function cave(parent: Instance, cf: CFrame, mars: boolean?): ({ Vector3 },
 		table.insert(hills, part(m, {
 			Name = "Hill",
 			Size = Vector3.new(rng:NextNumber(18, 30), rng:NextNumber(12, 22), rng:NextNumber(18, 30)),
-			CFrame = cf * CFrame.new(rng:NextNumber(-24, 24), CH + rng:NextNumber(-2, 6), L + rng:NextNumber(-6, CL)) * CFrame.Angles(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0, 6), rng:NextNumber(-0.3, 0.3)),
+			CFrame = cf * CFrame.new(rng:NextNumber(-24, 24), CH + 9 + rng:NextNumber(0, 6), L + rng:NextNumber(-6, CL)) * CFrame.Angles(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0, 6), rng:NextNumber(-0.3, 0.3)),
 			Color = rock,
 			Material = Enum.Material.Rock,
 		}))
@@ -363,7 +363,17 @@ local function cave(parent: Instance, cf: CFrame, mars: boolean?): ({ Vector3 },
 		end
 	end
 	-- imported hill shell over the tunnel (the tunnel and chamber walls stay as built)
-	skin(m, if mars then { "POI_CaveHill_Mars", "POI_CaveHill" } else { "POI_CaveHill" }, cf * CFrame.new(0, 17, 34), Vector3.new(80, 34, 74), hills, if mars then Color3.fromRGB(176, 88, 54) else rock)
+	-- The shell is hollow and never solid; the hidden lumps stop colliding too, so the only
+	-- walls are the tunnel and room above. The mouth (its glowing bits) is turned to the entrance.
+	local hillCF = cf * CFrame.new(0, 17, 34)
+	local hillArt = skin(m, if mars then { "POI_CaveHill_Mars", "POI_CaveHill" } else { "POI_CaveHill" }, hillCF, Vector3.new(80, 34, 74), hills, if mars then Color3.fromRGB(176, 88, 54) else rock)
+	if hillArt then
+		pcall(WorldArt.face, hillArt, "light", hillCF, Vector3.new(0, 0, -1))
+		for _, h in hills do
+			h.CanCollide = false
+			h.CanQuery = false
+		end
+	end
 	-- glowing mushrooms along the tunnel so it isn't pitch black
 	for z = 6, L - 2, 8 do
 		local g = part(m, { Name = "Glow", Size = Vector3.new(0.8, 0.8, 0.8), CFrame = cf * CFrame.new((z % 16 == 6) and -2.8 or 2.8, 0.4, z), Color = Color3.fromRGB(90, 255, 180), Material = Enum.Material.Neon, CanCollide = false })

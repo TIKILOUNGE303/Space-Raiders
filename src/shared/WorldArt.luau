@@ -7,11 +7,9 @@ local PartVisuals = require(script.Parent:WaitForChild("PartVisuals"))
 
 local WorldArt = {}
 
--- Per-model turn (degrees) for models that came in facing the other way.
--- Station_BuildPad: rail wrapped the walkway side instead of the outer edge (Ryan, Dec 12).
-local YAW_BY_NAME: { [string]: number } = {
-	station_buildpad = 180,
-}
+-- Per-model turn (degrees) for models that came in facing the other way. Prefer
+-- WorldArt.face (checks where a part really is) for models with a clear front.
+local YAW_BY_NAME: { [string]: number } = {}
 
 local function slotOf(name: string): string?
 	local n = string.lower(name):gsub("%.%d+$", "")
@@ -131,6 +129,40 @@ function WorldArt.clone(name: string, opts: Options?): Model?
 		return nil
 	end
 	return result
+end
+
+-- Turns placed art (in quarter turns around `cf`, where it was placed) so the centre of its
+-- `slot` parts (like "glass" for a rail, "light" for a cave mouth) lies toward `dir`, given
+-- in cf's own space. Works whichever way the importer turned the model. Returns the turn.
+function WorldArt.face(art: Model, slot: string, cf: CFrame, dir: Vector3): number
+	local sum, n = Vector3.zero, 0
+	for _, d in art:GetDescendants() do
+		if d:IsA("BasePart") and slotOf(d.Name) == slot then
+			sum += cf:PointToObjectSpace(d.CFrame.Position)
+			n += 1
+		end
+	end
+	if n == 0 then
+		return 0
+	end
+	local at = sum / n
+	local flat = Vector3.new(at.X, 0, at.Z)
+	if flat.Magnitude < 0.05 then
+		return 0
+	end
+	local best, bestDot = 0, -math.huge
+	for k = 0, 3 do
+		local turned = CFrame.Angles(0, k * math.pi / 2, 0):VectorToWorldSpace(flat)
+		local dot = turned:Dot(dir)
+		if dot > bestDot + 1e-6 then
+			best, bestDot = k, dot
+		end
+	end
+	if best ~= 0 then
+		local turn = cf * CFrame.Angles(0, best * math.pi / 2, 0) * cf:Inverse()
+		art:PivotTo(turn * art:GetPivot())
+	end
+	return best * 90
 end
 
 -- The first of `names` that Ryan has imported, or nil.

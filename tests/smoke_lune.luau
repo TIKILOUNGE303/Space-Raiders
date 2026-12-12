@@ -537,6 +537,27 @@ do
 	a1:Destroy(); a2:Destroy(); host:Destroy()
 end
 
+-- WorldArt.face: a pad whose rail (glass) came in on the wrong side gets turned outward
+do
+	local folderPM = RS:FindFirstChild("PartModels") :: Folder
+	local WorldArt = req(Shared.WorldArt)
+	local art = Instance.new("Model"); art.Name = "Station_BuildPad"
+	local bnd = Instance.new("Part"); bnd.Name = "Station_BuildPad_Bounds"; bnd.Size = Vector3.new(19, 4.45, 19); bnd.Parent = art
+	local gl = Instance.new("Part"); gl.Name = "Station_BuildPad_Glass"; gl.Size = Vector3.new(18, 3, 13); gl.CFrame = roblox.CFrame.new(0, 0, 2.5); gl.Parent = art
+	art.Parent = folderPM
+	local host = Instance.new("Model"); host.Parent = game.Workspace
+	local cfPad = roblox.CFrame.new(100, 50, 100) * roblox.CFrame.Angles(0, math.rad(60), 0)
+	local placed = WorldArt.skin(host, "Station_BuildPad", cfPad, Vector3.new(19, 4.45, 19), {}, nil, nil, nil)
+	assert(placed, "pad art placed")
+	local before = cfPad:PointToObjectSpace((placed:FindFirstChild("Station_BuildPad_Glass") :: BasePart).CFrame.Position)
+	local turned = WorldArt.face(placed, "glass", cfPad, Vector3.new(0, 0, -1))
+	local after = cfPad:PointToObjectSpace((placed:FindFirstChild("Station_BuildPad_Glass") :: BasePart).CFrame.Position)
+	print("world art face: turned", turned, "glass z", math.floor(before.Z * 10) / 10, "->", math.floor(after.Z * 10) / 10)
+	assert(before.Z > 1 and turned == 180 and after.Z < -1, "rail turned to the outer side")
+	assert(WorldArt.face(placed, "glass", cfPad, Vector3.new(0, 0, -1)) == 0, "already facing: no turn")
+	art:Destroy(); host:Destroy()
+end
+
 
 -- loot boxes open as a grid: take one item, then take all; the emptied box disappears
 do
