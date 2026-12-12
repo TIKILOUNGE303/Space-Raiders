@@ -53,7 +53,7 @@ Press **Play** (F5) in Studio.
 |---|---|
 | **Hangar console** (left of the pad) | Opens the ship builder |
 | **Launch console** (right of the pad) | Launches your active ship |
-| **Builder** | Left-click places a part, **R** rotates, **X** deletes, right-drag looks around, scroll zooms |
+| **Builder** | Drag a part from the list onto the pad (or click/tap the pad, or tap the big **PLACE** button). Drag a placed part to move it. **R** rotates, **X** deletes, right-drag (or one-finger drag on a phone) looks around, scroll zooms |
 | **Builder shortcut** | **B** near your hangar |
 | **Flying** | **W/S** thrust, **A/D** turn, **Space/Ctrl** (or **E/Q**) up and down, **F** leaves the seat (near your hangar it docks the ship and puts you on the deck) |
 | **Getting back in** | Fly over with your booster pack and press **E** at the cockpit |

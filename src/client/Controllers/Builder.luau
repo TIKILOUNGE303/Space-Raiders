@@ -1,11 +1,13 @@
 --!strict
 -- The ship builder. Opens at your hangar console and builds right on your hangar pad.
---   Left-click: place the selected part (or delete it in Delete mode)
+--   Click/tap the pad: place the selected part (or delete it in Delete mode)
+--   Drag a part from the list onto the pad to place it; drag a placed part to move it
 --   R: rotate   X: delete the part under the mouse   Right-drag: look around   Scroll: zoom
 -- Stats are shown as simple bars (Speed / Power / Toughness) and stars; no math.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -49,6 +51,10 @@ local rightDown = false
 local cursor: any = nil -- where the ghost is: {id, x, y, z, r}
 local pointer: Vector2? = nil -- last mouse/touch position over the world
 local pointerMoved = false
+-- a press in progress: on the world (tap/click or drag a placed part) or on the parts list
+type Press = { kind: string, start: Vector2, index: number?, lifted: any?, liftIndex: number?, moved: boolean }
+local press: Press? = nil
+local ghostBox: Part? = nil
 local debugLabel: TextLabel
 local debugInfo = { hit = "-", clicks = 0 }
 local renderConn: RBXScriptConnection? = nil
@@ -114,14 +120,18 @@ local function report(where: string, err: any)
 end
 Builder.report = report
 
+-- Never waits: if the PlayerModule isn't there we simply skip disabling walk controls.
+-- (Waiting here used to freeze the builder half-open: no ghost, no clicks, no design.)
 local function controls(): any
-	local ok, pm = pcall(function()
-		return require(player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule") :: any)
-	end)
-	if ok and pm then
-		return pm:GetControls()
+	local ps = player:FindFirstChild("PlayerScripts")
+	local pmScript = ps and ps:FindFirstChild("PlayerModule")
+	if not pmScript or not pmScript:IsA("ModuleScript") then
+		return nil
 	end
-	return nil
+	local ok, controlsObj = pcall(function()
+		return (require(pmScript) :: any):GetControls()
+	end)
+	return if ok then controlsObj else nil
 end
 
 local function emptyDesign(): any
@@ -181,6 +191,10 @@ local function clearGhost()
 	if ghost then
 		ghost:Destroy()
 		ghost = nil
+	end
+	if ghostBox then
+		ghostBox:Destroy()
+		ghostBox = nil
 	end
 	ghostKey = ""
 end
@@ -253,11 +267,18 @@ local function partButton(def: Parts.PartDef, order: number, unlocked: boolean)
 		end
 	end
 	Kit.label(bottom, { Position = UDim2.new(0, 18, 0, 40), Size = UDim2.new(1, -24, 0, 16), TextSize = 12, TextColor3 = if unlocked then T.dim else T.gold, Parent = b })
+	b.InputBegan:Connect(function(input: InputObject)
+		if unlocked and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+			selectedId = def.id
+			cursor = nil
+			press = { kind = "palette", start = Vector2.new(input.Position.X, input.Position.Y), moved = false }
+		end
+	end)
 	b.Activated:Connect(function()
 		if unlocked then
 			selectedId = def.id
 			cursor = findSpot(cursor)
-			Toast.show("Selected " .. def.name .. ". Click the pad next to your ship, or tap PLACE.", "info")
+			Toast.show("Selected " .. def.name .. ". Drag it onto the pad, click/tap the pad, or tap PLACE.", "info")
 			deleteMode = false
 			deleteBtn.Text = "Delete: Off  [X]"
 			clearGhost()
@@ -372,7 +393,9 @@ end
 ----------------------------------------------------------------------------------------
 -- placing
 ----------------------------------------------------------------------------------------
-local function mouseRay(): RaycastResult?
+-- What the pointer is over: a placed part (physics ray) or else the pad itself, found with
+-- plain math on the pad's plane so it works even if raycasts can't see the pad.
+local function mouseRay(): any?
 	local pos = pointer or UserInputService:GetMouseLocation()
 	local ray = workspace.CurrentCamera:ViewportPointToRay(pos.X, pos.Y)
 	local params = RaycastParams.new()
@@ -385,7 +408,26 @@ local function mouseRay(): RaycastResult?
 		table.insert(include, plate)
 	end
 	params.FilterDescendantsInstances = include
-	return workspace:Raycast(ray.Origin, ray.Direction * 1000, params)
+	local hit = workspace:Raycast(ray.Origin, ray.Direction * 1000, params)
+	if hit then
+		return hit
+	end
+	local up = origin.UpVector
+	local denom = ray.Direction:Dot(up)
+	if math.abs(denom) < 1e-4 then
+		return nil
+	end
+	local t = (origin.Position - ray.Origin):Dot(up) / denom
+	if t <= 0 then
+		return nil
+	end
+	local at = ray.Origin + ray.Direction * t
+	local l = origin:PointToObjectSpace(at)
+	local g = Game.GRID
+	if l.X < -Game.CELL or l.Z < -Game.CELL or l.X > (g.x + 1) * Game.CELL or l.Z > (g.z + 1) * Game.CELL then
+		return nil
+	end
+	return { Position = at, Normal = up, Instance = plate }
 end
 
 local function partIndexFromHit(hit: BasePart): number?
@@ -469,6 +511,9 @@ local function showGhost(p: any?)
 		if ghost then
 			ghost.Parent = nil
 		end
+		if ghostBox then
+			ghostBox.Parent = nil
+		end
 		return
 	end
 	local def = Parts.byId[p.id] :: Parts.PartDef
@@ -487,11 +532,29 @@ local function showGhost(p: any?)
 		ghostKey = key
 	end
 	local g = ghost :: Model
-	g:PivotTo(ShipAssembler.cellCFrame(origin, def, p))
+	local cf = ShipAssembler.cellCFrame(origin, def, p)
+	g:PivotTo(cf)
 	g.Parent = workspace
+	-- a see-through box of the part's cells: always visible, even if the model isn't
+	if not ghostBox then
+		local b = Instance.new("Part")
+		b.Name = "GhostBox"
+		b.Anchored = true
+		b.CanCollide = false
+		b.CanQuery = false
+		b.CanTouch = false
+		b.CastShadow = false
+		b.Material = Enum.Material.ForceField
+		b.Transparency = 0.2
+		ghostBox = b
+	end
+	local box = ghostBox :: Part
+	box.Size = Vector3.new(def.size[1], def.size[2], def.size[3]) * Game.CELL - Vector3.one * 0.05
+	box.CFrame = cf
+	box.Parent = workspace
 	local ok, why = ShipValidate.canPlace(design, p)
 	if ok then
-		setStatus("Click or tap PLACE to add " .. def.name, T.good)
+		setStatus("Click, tap or tap PLACE to add " .. def.name .. ". Drag placed parts to move them.", T.good)
 	else
 		setStatus((why or "Can't place here") .. " (parts must touch your ship)", T.bad)
 	end
@@ -499,6 +562,7 @@ local function showGhost(p: any?)
 		ghostHighlight.FillColor = if ok then T.good else T.bad
 		ghostHighlight.OutlineColor = if ok then T.good else T.bad
 	end
+	box.Color = if ok then T.good else T.bad
 end
 
 local function updateGhost()
@@ -544,10 +608,10 @@ local function updateGhost()
 	end
 end
 
-local function placeCursor()
+local function placeCursor(): boolean
 	if not selectedId then
 		Toast.show("Pick a part on the left first.", "bad")
-		return
+		return false
 	end
 	if cursor and cursor.id ~= selectedId then
 		cursor = nil
@@ -561,19 +625,20 @@ local function placeCursor()
 	end
 	if not cursor then
 		Toast.show(if #design.parts == 0 then "Pick a part on the left first." else "No free spot touching your ship for that part.", "bad")
-		return
+		return false
 	end
 	local p = { id = cursor.id, x = cursor.x, y = cursor.y, z = cursor.z, r = cursor.r }
 	local ok, why = ShipValidate.canPlace(design, p)
 	if not ok then
 		Toast.show(why or "Can't place there", "bad")
-		return
+		return false
 	end
 	table.insert(design.parts, p)
 	table.insert(models, makeModel(p) :: Model)
 	refreshStats()
 	-- jump the cursor to the next free spot so you can keep tapping PLACE
 	cursor = findSpot(p) or cursor
+	return true
 end
 
 -- Arrow buttons / keys: nudge the cursor one cell.
@@ -608,6 +673,58 @@ local function placeAtMouse()
 		end
 	end
 	placeCursor()
+end
+
+-- Drag a placed part: pick it up off the ship...
+local function liftPart(pr: Press)
+	local i = pr.index :: number
+	local part = design.parts[i]
+	if not part then
+		return
+	end
+	table.remove(design.parts, i)
+	local m = table.remove(models, i)
+	if m then
+		m:Destroy()
+	end
+	pr.lifted = part
+	pr.liftIndex = i
+	selectedId = part.id
+	rotation = part.r
+	cursor = nil
+	clearGhost()
+	refreshStats()
+end
+
+-- ...and put it down where the pointer is (or back where it was if that doesn't work).
+local function dropLifted(pr: Press)
+	local part = pr.lifted
+	local hit = mouseRay()
+	local target = hit and targetPlacement(hit)
+	cursor = target
+	local placed = target ~= nil and placeCursor()
+	if placed then
+		local ok, problems = ShipValidate.check(design, nil)
+		for _, pr2 in problems do
+			if not ok and string.find(pr2, "isn't connected") then
+				-- that would leave pieces floating: undo
+				table.remove(design.parts)
+				local m = table.remove(models)
+				if m then
+					m:Destroy()
+				end
+				placed = false
+				Toast.show("That would leave parts floating. Moved it back.", "bad")
+				break
+			end
+		end
+	end
+	if not placed then
+		table.insert(design.parts, pr.liftIndex :: number, part)
+		rebuildAll()
+	end
+	cursor = nil
+	refreshStats()
 end
 
 function Builder.removeIndex(i: number)
@@ -700,9 +817,12 @@ function Builder.close()
 	UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 	local cam = workspace.CurrentCamera
 	cam.CameraType = Enum.CameraType.Custom
+	press = nil
 	local c = controls()
 	if c then
-		c:Enable()
+		pcall(function()
+			c:Enable()
+		end)
 	end
 end
 
@@ -754,11 +874,6 @@ local function openInner()
 		line(origin * CFrame.new(W / 2, 0.03, z * Game.CELL), Vector3.new(W, 0.04, 0.08))
 	end
 	gui.Enabled = true
-	hideShip(true)
-	local c = controls()
-	if c then
-		c:Disable()
-	end
 	workspace.CurrentCamera.CameraType = Enum.CameraType.Scriptable
 	refreshPalette()
 	Builder.loadSlot(p.data.activeDesign or 1)
@@ -774,35 +889,69 @@ local function openInner()
 				return
 			end
 		end
-		local ok, err = pcall(function()
-			updateCamera()
-			updateGhost()
-		end)
+		local ok, err = pcall(updateCamera)
+		if not ok then
+			report("camera", err)
+		end
+		ok, err = pcall(updateGhost)
 		if not ok then
 			report("preview", err)
 		end
 	end)
+
+	local inset = GuiService:GetGuiInset()
+	local function isPointer(input: InputObject): boolean
+		return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
+	end
+	-- Is this screen point over one of the builder's panels or any button?
+	local function overGui(raw: Vector2): boolean
+		local pg = player:FindFirstChildOfClass("PlayerGui")
+		if not pg then
+			return false
+		end
+		local ok, objs = pcall(function()
+			return (pg :: PlayerGui):GetGuiObjectsAtPosition(raw.X, raw.Y)
+		end)
+		if not ok then
+			return false
+		end
+		for _, o in objs do
+			if o.Visible and (o:IsA("GuiButton") or o:IsA("TextBox") or (o:IsDescendantOf(gui) and o.BackgroundTransparency < 1)) then
+				return true
+			end
+		end
+		return false
+	end
+	local function setPointer(raw: Vector2)
+		pointer = raw + inset
+		pointerMoved = true
+	end
+
 	table.insert(inputConns, UserInputService.InputBegan:Connect(function(input, processed)
 		if input.UserInputType == Enum.UserInputType.MouseButton2 then
 			rightDown = true
 			UserInputService.MouseBehavior = Enum.MouseBehavior.LockCurrentPosition
+			return
+		end
+		if isPointer(input) then
+			-- don't trust `processed` alone: check what's actually under the pointer
+			local raw = Vector2.new(input.Position.X, input.Position.Y)
+			if overGui(raw) then
+				return
+			end
+			setPointer(raw)
+			local pr: Press = { kind = "world", start = raw, moved = false }
+			if not deleteMode then
+				local hit = mouseRay()
+				pr.index = if hit and hit.Instance then partIndexFromHit(hit.Instance) else nil
+			end
+			press = pr
+			return
 		end
 		if processed then
 			return
 		end
-		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			if input.UserInputType == Enum.UserInputType.Touch then
-				-- touch positions don't include the top bar inset; GetMouseLocation does
-				pointer = Vector2.new(input.Position.X, input.Position.Y) + game:GetService("GuiService"):GetGuiInset()
-			else
-				pointer = UserInputService:GetMouseLocation()
-			end
-			pointerMoved = true
-			local ok, err = pcall(placeAtMouse)
-			if not ok then
-				report("place", err)
-			end
-		elseif input.KeyCode == Enum.KeyCode.R then
+		if input.KeyCode == Enum.KeyCode.R then
 			rotation = (rotation + 1) % 4
 		elseif input.KeyCode == Enum.KeyCode.Left then
 			nudge(-1, 0, 0)
@@ -832,12 +981,51 @@ local function openInner()
 		if input.UserInputType == Enum.UserInputType.MouseButton2 then
 			rightDown = false
 			UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+			return
+		end
+		local pr = press
+		if not pr or not isPointer(input) then
+			return
+		end
+		press = nil
+		local raw = Vector2.new(input.Position.X, input.Position.Y)
+		local ok, err = pcall(function()
+			if pr.lifted then
+				setPointer(raw)
+				dropLifted(pr)
+			elseif pr.kind == "palette" then
+				-- dragged a part out of the list and let go over the pad
+				if pr.moved and not overGui(raw) then
+					setPointer(raw)
+					placeAtMouse()
+					refreshPalette()
+				end
+			elseif not pr.moved then
+				setPointer(raw)
+				placeAtMouse()
+			end
+		end)
+		if not ok then
+			report("place", err)
 		end
 	end))
 	table.insert(inputConns, UserInputService.InputChanged:Connect(function(input: InputObject, processed: boolean)
-		if input.UserInputType == Enum.UserInputType.MouseMovement then
-			pointer = UserInputService:GetMouseLocation()
-			pointerMoved = true
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+			local raw = Vector2.new(input.Position.X, input.Position.Y)
+			local pr = press
+			if pr and not pr.moved and (raw - pr.start).Magnitude > 10 then
+				pr.moved = true
+				if pr.kind == "world" and pr.index and not deleteMode then
+					liftPart(pr)
+				end
+			end
+			if pr and pr.kind == "world" and pr.moved and not pr.lifted and input.UserInputType == Enum.UserInputType.Touch then
+				-- one-finger drag on empty space turns the camera (phones and iPads)
+				camYaw -= input.Delta.X * 0.008
+				camPitch = math.clamp(camPitch + input.Delta.Y * 0.006, math.rad(5), math.rad(80))
+			elseif input.UserInputType == Enum.UserInputType.Touch or not overGui(raw) or pr then
+				setPointer(raw)
+			end
 		end
 		if input.UserInputType == Enum.UserInputType.MouseMovement and rightDown then
 			camYaw -= input.Delta.X * 0.008
@@ -846,8 +1034,18 @@ local function openInner()
 			camDist = math.clamp(camDist - input.Position.Z * 6, 20, 160)
 		end
 	end))
-end
 
+	-- risky bits last, so they can never leave the builder half-open
+	pcall(hideShip, true)
+	task.spawn(function()
+		local c = controls()
+		if c then
+			pcall(function()
+				c:Disable()
+			end)
+		end
+	end)
+end
 
 function Builder.open()
 	local ok, err = xpcall(openInner, debug.traceback)
@@ -942,9 +1140,9 @@ local function buildUI()
 	})
 
 	-- placement pad: works with touch, mouse or keys (arrows, E/Q, Enter)
-	local pad = Kit.panel({ Size = UDim2.new(0, 230, 0, 200), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -312, 1, -142), Parent = gui })
-	local function padBtn(text: string, x: number, y: number, w: number, fn: () -> (), color: Color3?)
-		Kit.button(text, { Size = UDim2.new(0, w, 0, 52), Position = UDim2.new(0, x, 0, y), TextSize = 20, BackgroundColor3 = color or T.panel2, Parent = pad }, function()
+	local pad = Kit.panel({ Size = UDim2.new(0, 230, 0, 262), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -312, 1, -142), Parent = gui })
+	local function padBtn(text: string, x: number, y: number, w: number, fn: () -> (), color: Color3?, h: number?)
+		Kit.button(text, { Size = UDim2.new(0, w, 0, h or 52), Position = UDim2.new(0, x, 0, y), TextSize = if h then 26 else 20, BackgroundColor3 = color or T.panel2, Parent = pad }, function()
 			local ok, err = pcall(fn)
 			if not ok then
 				report("button", err)
@@ -958,10 +1156,9 @@ local function buildUI()
 	padBtn("Up", 176, 8, 46, function() nudge(0, 1, 0) end)
 	padBtn("Dn", 176, 66, 46, function() nudge(0, -1, 0) end)
 	padBtn("⟳", 176, 124, 46, function() rotation = (rotation + 1) % 4 end)
-	padBtn("PLACE", 8, 124, 52, function() placeCursor() end, Color3.fromRGB(20, 80, 50))
+	padBtn("PLACE", 8, 184, 214, function() placeCursor() end, Color3.fromRGB(20, 110, 60), 70)
 
-	-- camera buttons (for touch screens)
-	local camPad = Kit.new("Frame", { Size = UDim2.new(0, 230, 0, 44), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -312, 1, -348), BackgroundTransparency = 1, Parent = gui }, {
+	local camPad = Kit.new("Frame", { Size = UDim2.new(0, 230, 0, 44), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -312, 1, -410), BackgroundTransparency = 1, Parent = gui }, {
 		Kit.list(Enum.FillDirection.Horizontal, 6),
 	})
 	local camButtons: { { text: string, yaw: number, zoom: number } } = {

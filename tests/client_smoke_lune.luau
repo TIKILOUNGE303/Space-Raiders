@@ -74,6 +74,8 @@ local character = Instance.new("Model"); character.Name = "Char"
 local hrp = Instance.new("Part"); hrp.Name = "HumanoidRootPart"; hrp.Parent = character
 local player = { UserId = 1, Name = "Tester", Character = character, CharacterAdded = signal(), CameraMinZoomDistance = 0.5 }
 function player:WaitForChild(n) if n == "PlayerGui" then return playerGui elseif n == "PlayerScripts" then return playerScripts end end
+function player:FindFirstChild(n) return self:WaitForChild(n) end
+function player:FindFirstChildOfClass(_) return nil end
 
 local camera = { CFrame = roblox.CFrame.new(), CameraType = nil }
 function camera:ViewportPointToRay(x, y) return { Origin = roblox.Vector3.new(586, 420, 0), Direction = roblox.Vector3.new(0, -1, 0) } end
@@ -185,7 +187,9 @@ local function hitAt(cx, cz)
 end
 hitAt(8, 2) -- in front of the nose
 RunService.RenderStepped:Fire(1 / 60)
-UIS.InputBegan:Fire({ UserInputType = roblox.Enum.UserInputType.MouseButton1, KeyCode = roblox.Enum.KeyCode.Unknown, Position = roblox.Vector3.new(400, 300, 0) }, false)
+local clickInput = { UserInputType = roblox.Enum.UserInputType.MouseButton1, KeyCode = roblox.Enum.KeyCode.Unknown, Position = roblox.Vector3.new(400, 300, 0) }
+UIS.InputBegan:Fire(clickInput, false)
+UIS.InputEnded:Fire(clickInput, false)
 print("after click:", #Builder._design().parts)
 -- keyboard: Enter places at the auto-found next spot
 UIS.InputBegan:Fire({ UserInputType = roblox.Enum.UserInputType.Keyboard, KeyCode = roblox.Enum.KeyCode.Return, Position = roblox.Vector3.new(0, 0, 0) }, false)
@@ -203,6 +207,25 @@ for _, id in { "hull_t1", "reactor_t1", "small_t1", "cockpit_t1" } do
 	print("after " .. id .. ":", #Builder._design().parts)
 end
 assert(#Builder._design().parts == 4, "scratch build should have 4 parts")
+
+-- drag a placed part (the cockpit, placed last) to a new spot
+local preview = workspace:FindFirstChild("BuilderPreview")
+local models = {}
+for _, m in preview:GetChildren() do
+	if m:IsA("Model") then table.insert(models, m) end
+end
+local cockpitModel = models[#models]
+local grabPart = cockpitModel:FindFirstChildWhichIsA("BasePart", true)
+hitResult = { Position = grabPart.CFrame.Position, Normal = origin.UpVector, Instance = grabPart }
+UIS.InputBegan:Fire(clickInput, false)
+UIS.InputChanged:Fire({ UserInputType = roblox.Enum.UserInputType.MouseMovement, KeyCode = roblox.Enum.KeyCode.Unknown, Position = roblox.Vector3.new(460, 340, 0), Delta = roblox.Vector3.new(60, 40, 0) }, false)
+print("lifted, parts now:", #Builder._design().parts)
+local hull = Builder._design().parts[1]
+hitAt(hull.x - 1, hull.z)
+UIS.InputEnded:Fire({ UserInputType = roblox.Enum.UserInputType.MouseButton1, KeyCode = roblox.Enum.KeyCode.Unknown, Position = roblox.Vector3.new(460, 340, 0) }, false)
+local last = Builder._design().parts[#Builder._design().parts]
+print("after drag-move:", #Builder._design().parts, "cockpit at", last.id, last.x, last.y, last.z)
+assert(#Builder._design().parts == 4, "drag-move must keep every part")
 
 -- inventory window: bag + ship + vault grids at the storage bay
 hrp.Position = hrp.CFrame.Position
