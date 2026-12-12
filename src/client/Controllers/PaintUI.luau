@@ -65,7 +65,7 @@ local function hrpPos(): Vector3?
 	return if hrp then hrp.Position else nil
 end
 
--- Opened from the "Paint Station" prompt on the UPGRADES console or workshop terminal.
+-- Opened from the Paint Station button in the upgrade window (works at the UPGRADES console, workshop or a yellow pad).
 function PaintUI.open()
 	win.Visible = true
 	openedAt = hrpPos()

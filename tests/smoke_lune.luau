@@ -154,6 +154,14 @@ do
 	local rel = c:PointToObjectSpace(Station.get(np).plate.CFrame.Position)
 	print("new station: pads left", pads, "hangar plate local z", math.floor(rel.Z))
 	assert(pads == 3 and rel.Z > 40, "hangar built where the player chose")
+	-- never two prompts on one part (they draw on top of each other)
+	for _, d in Station.get(np).model:GetDescendants() do
+		if d:IsA("BasePart") then
+			local n = 0
+			for _, c in d:GetChildren() do if c:IsA("ProximityPrompt") then n += 1 end end
+			assert(n <= 1, "two prompts stacked on " .. d.Name)
+		end
+	end
 	assert(Station._action(svc, np, "move", "workshop", 5) and StationCfg.module(ndata.station, "workshop").snap == 5, "move to another pad")
 	Station.remove(np)
 end

@@ -387,7 +387,6 @@ local function buildWorkshop(model: Model, cf: CFrame, module: any, main: Color3
 	local terminal = console(model, termCF, accent, light)
 	terminal:SetAttribute("WorkshopTerminal", true)
 	prompt(terminal, "OpenWorkshop", "Open Workshop", "Workshop", owner)
-	prompt(terminal, "OpenPaint", "Paint Station", "Workshop", owner, Enum.KeyCode.P)
 	hologram(terminal, "WORKSHOP", Color3.fromRGB(255, 140, 60))
 	return terminal
 end
@@ -716,7 +715,6 @@ local function build(player: Player, data: any, slot: number): StationInfo
 	local coreTerminal = console(model, cf * CFrame.new(0, 0, 7) * CFrame.Angles(0, math.pi, 0), accent, light)
 	prompt(coreTerminal, "OpenStation", "Station Upgrades", "Command Center", player)
 	hologram(coreTerminal, "UPGRADES", Color3.fromRGB(255, 205, 80))
-	prompt(coreTerminal, "OpenPaint", "Paint Station", "Command Center", player, Enum.KeyCode.P)
 	-- Interstellar Market + Trader console beside it
 	local marketTerminal = console(model, cf * CFrame.new(-8, 0, 9) * CFrame.Angles(0, math.rad(150), 0), accent, light)
 	marketTerminal:SetAttribute("MarketTerminal", true)
