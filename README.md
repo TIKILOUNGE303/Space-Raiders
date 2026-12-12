@@ -10,7 +10,9 @@ The full design is in [docs/GDD.md](docs/GDD.md).
 - **Flight and ship weapons** (lasers, missile pods). Ships have health: a destroyed ship explodes, its cargo floats out in crates plus 1 random part of the ship, and you rebuild from your saved design.
 - **Places to loot** with refilling crates: derelict wrecks in the belt, an outpost on the Grey Moon, a **Crystal Cave** on the Red Moon, **Alien Ruins** on the Blue Moon, a mining camp and cave on the planet **Ember**, and a frozen wreck on the Ice Moon. Crystal deposits can be mined.
 - **Crash-site events:** every few minutes a ship crashes in the belt. Everyone is told, and the first to grab its **Legendary Cache** wins.
-- **Guardian drones** protect every place and crash site. Shoot them with ship weapons or your **hand blaster** for loot.
+- **Guardian drones** protect every place and crash site. Shoot them with ship weapons or your on-foot gear for loot.
+- **On-foot gear:** a loadout of **2 weapons + 1 gadget** in your tool bar. Weapons: Blaster, Scatter Blaster, Energy Sword. Gadgets: Dash Boots, Shield Bubble, Scanner Pulse. Your **booster pack** has tiers too (more fuel, climb and speed). Everything goes T1 to T6. Open **Gear** to equip; buy and upgrade at the workshop terminal.
+- **Custom base:** every module can be styled in any of the 5 design lines (Star Patrol, Rocket Age, Neon Nova, Cosmic Critter, Space Shark) and gets bigger and fancier each tier. Move modules between spots and move storage crates around the deck.
 - **Workshop:** craft materials up a tier, **research** found parts into blueprints (timed, can be stolen while on the bench), scrap parts, and upgrade your blaster.
 - **Farm:** plant seeds, harvest grown plants to sell. Fully grown plants can be stolen.
 - **Raiding:** steal from other players' farms, workshop benches, parked ships and storage crates. The first theft starts a 90 second raid window, then the victim gets a 10 minute shield. **Turrets** shoot raiders. New players (under level 3) are protected.
@@ -25,12 +27,14 @@ Tap **Test Kit (Studio)** on the left menu first: it gives 5000 coins, 300 cryst
 | To try | Do this |
 |---|---|
 | Station modules | Walk to the **UPGRADES** console in front of the command spire (or tap **Station Upgrades**). Build a Workshop, Farm and Defense. |
-| Workshop | Walk to the **WORKSHOP** terminal. Craft materials, research the found part, upgrade your blaster. |
+| Workshop | Walk to the **WORKSHOP** terminal. Craft materials, research the found part, open the **Gear Locker**. |
+| Gear | Tap **Gear** on the left menu to set your 2 weapons + 1 gadget. Buy/upgrade at the workshop terminal. Use them from the tool bar (1, 2, 3 on PC). Dash is a burst forward, Shield blocks damage, Scanner shows loot, players and drones. |
+| Base styles | In the Station window, tap **Style** on a module to switch its design line, **Move** to change its spot. Upgrades make it bigger. |
+| Paint | **Paint Station** prompt at the UPGRADES console or the workshop terminal. |
 | Farm | Walk to a farm plot and press **Plant** with seeds in your bag. Come back for **Harvest**. |
 | Market and trader | Walk to the purple **MARKET** console next to UPGRADES. Buy a blueprint with crystals, sell Blueprint Copies. |
 | Storage crates | In the Station window, scroll to **Storage Crates** and buy one. Its prompt opens a crate column in your bag window. |
 | Loot places, caves, drones | Fly toward the names on the compass. Drones float above each place; hold left click (or tap) with the blaster in your hand to shoot them. |
-| Blaster | It's in your tool bar at the bottom: press **1** or tap it, then click/tap to shoot. |
 | Crash site | Wait for the "A ship is crashing" message, follow the red **CRASH SITE** marker, hold **Grab** on the gold cache. |
 | Ship death | Get shot down by drones or turrets, or by a friend. Your cargo drops in crates; rebuild at the hangar (it costs materials). |
 | Raiding and parties | **Test > Clients and Servers**, 2 players. Press **Party** to invite each other, or stay strangers and steal from each other's grown farm plants, workshop bench, parked ship or crates (use their prompts; **R** on PC). Newbie protection is off in Studio. |
@@ -124,6 +128,11 @@ Import them the same way as ship parts (Import 3D, all FBX at once, "Merge meshe
 them into `ReplicatedStorage.PartModels` without renaming. The game uses whichever ones it finds
 (`Drone_Guardian_T1`, `Blaster_T2`, `Crate_S`, `Plant_Glowmoss_S3`, `Turret_Head_T1`...) and keeps
 the built-in look for the rest. Output shows `[PartModels] world models ...: N found`.
+
+**Station modules:** import **`StationModules_5_lines_roblox.zip`** the same way. Names are
+`Mod_<Module>_<LINE>_T<tier>` (e.g. `Mod_Storage_RA_T3`); each module uses the model for its
+chosen line and tier. Storage, workshop and command center use them (hangar, farm and defense
+keep the built-in look so the landing pad, plots and turrets keep working).
 
 **Item icons:** unzip **`ItemIcons.zip`**. In Studio open **View > Asset Manager**, click
 **Bulk Import** and pick all the PNGs. Then create a Folder **`ItemIcons`** in ReplicatedStorage
