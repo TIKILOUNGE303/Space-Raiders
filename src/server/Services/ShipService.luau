@@ -482,7 +482,10 @@ function ShipService.launch(player: Player, slot: number): (boolean, string)
 		end
 	end
 	S.Data.push(player)
-	return true, "Launched " .. design.name .. "! W/S thrust, A/D turn, Space or E up, Q down, F to exit."
+	if type(data.tut) == "table" then
+		data.tut.launched = true
+	end
+	return true, "Launched " .. design.name .. "! Fly with the stick or W A S D. Up: Space. Down: Q. Get out: F."
 end
 
 function ShipService.init(services: any)

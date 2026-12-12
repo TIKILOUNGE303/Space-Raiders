@@ -251,6 +251,10 @@ local function onGrab(crate: Crate, player: Player)
 	end
 	crateHold(crate)
 	openFor[player] = crate
+	local data = S.Data.get(player)
+	if data and type(data.tut) == "table" then
+		data.tut.looted = true
+	end
 	S.Data.push(player)
 	pcall(function()
 		Remotes.event("OpenUI"):FireClient(player, "loot")

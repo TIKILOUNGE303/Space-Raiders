@@ -379,6 +379,18 @@ do
 	end
 	print("build pad: build", buildBtns, "locked", locked)
 	assert(buildBtns == 1 and locked == 3, "only the hangar can be built first")
+	-- first-time guide: step 1 is the hangar; after hangar + storage it asks for a launch
+	local Guide = req(Controllers.Guide)
+	d.tut = {}
+	assert(Guide.currentStep(d) == 1, "new player starts at step 1 (hangar)")
+	d.station = req(Shared.Config.Station).starterData()
+	assert(Guide.currentStep(d) == 3, "then launch the ship")
+	d.tut = { launched = true, looted = true }
+	assert(Guide.currentStep(d) == 5, "then bring loot home")
+	d.tut = { done = true }
+	assert(Guide.currentStep(d) == 0, "done players see no guide")
+	pcall(Guide.init)
+	print("guide steps ok")
 	d.station = req(Shared.Config.Station).starterData()
 	table.insert(d.station.modules, { id = "workshop", tier = 1, design = 1, snap = 3 })
 	d.research = { { part = "single_t2", start = 0, dur = 10 } }

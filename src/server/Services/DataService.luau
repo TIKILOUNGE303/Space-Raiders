@@ -69,6 +69,7 @@ function DataService.defaults(): any
 		backpack = CargoGrid.new(0), -- on-person bag
 		vault = CargoGrid.new(0), -- station vault (grid)
 		station = StationConfig.defaultData(),
+		tut = {}, -- first-time guide steps done: launched, looted, stored, done
 	}
 end
 
@@ -127,6 +128,10 @@ function DataService.load(player: Player): any
 		end
 	end
 	StationConfig.migrate(data.station)
+	-- players from before the guide existed don't need it
+	if type(data.tut) ~= "table" then
+		data.tut = { done = (data.level or 1) > 1 or (data.xp or 0) > 0 }
+	end
 	data.gear = Gear.migrate(data.gear, data.blasterTier)
 	-- ship safe slots come from the hangar tier (never fewer than before)
 	data.safeSlots = math.max(data.safeSlots or 1, StationConfig.tier(data.station, "hangar"))

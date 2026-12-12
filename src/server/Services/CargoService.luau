@@ -446,6 +446,12 @@ function CargoService.init(services: any)
 		local fn = actions[action]
 		local ok, msg = fn(player, data, a, b, c, d)
 		if ok then
+			if type(data.tut) == "table" and data.vault and #data.vault.items > 0 then
+				data.tut.stored = true
+				if data.tut.launched and data.tut.looted then
+					data.tut.done = true
+				end
+			end
 			S.Data.push(player)
 			S.Ship.updateStats(player)
 			if S.Loot and (a == "loot" or action == "takeAll") then

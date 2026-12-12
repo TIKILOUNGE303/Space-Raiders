@@ -20,6 +20,7 @@ local HUD = require(Controllers:WaitForChild("HUD"))
 local CargoUI = require(Controllers:WaitForChild("CargoUI"))
 local PaintUI = require(Controllers:WaitForChild("PaintUI"))
 local BuildPadUI = require(Controllers:WaitForChild("BuildPadUI"))
+local Guide = require(Controllers:WaitForChild("Guide"))
 local Builder = require(Controllers:WaitForChild("Builder"))
 local Flight = require(Controllers:WaitForChild("Flight"))
 local Jetpack = require(Controllers:WaitForChild("Jetpack"))
@@ -38,6 +39,7 @@ HUD.init()
 CargoUI.init()
 PaintUI.init()
 BuildPadUI.init()
+Guide.init()
 Builder.init()
 Flight.init()
 Jetpack.init()
@@ -58,6 +60,7 @@ HUD.onCargo = function()
 	end
 end
 HUD.onPaint = PaintUI.toggle
+HUD.onHelp = Guide.show
 HUD.onStation = StationUI.toggle
 HUD.onParty = PartyUI.toggle
 HUD.onGear = GearUI.toggle

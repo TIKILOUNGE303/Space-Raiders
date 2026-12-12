@@ -26,7 +26,9 @@ Tap **Test Kit (Studio)** on the left menu first: it gives 5000 coins, 300 cryst
 
 | To try | Do this |
 |---|---|
-| Station modules | Walk to the **UPGRADES** console in front of the command spire (or tap **Station Upgrades**). Build a Workshop, Farm and Defense. |
+| Build pads | You spawn on the round centre deck. Walk onto a green pad at the end of a walkway and pick what to build: Hangar first, then Storage Bay, then anything on any free pad. Each module's yellow pad upgrades, restyles, moves or paints it. |
+| First-time guide | A new player sees one step at a time under the compass (Hangar, Storage, launch, open a loot box, store the loot). **Help** on the menu shows it again. |
+| Station modules | Walk to the **UPGRADES** console in front of the command spire (or tap **Upgrade Base**). Upgrade modules, build Defense. |
 | Workshop | Walk to the **WORKSHOP** terminal. Craft materials, research the found part, open the **Gear Locker**. |
 | Gear | Tap **Gear** on the left menu to set your 2 weapons + 1 gadget. Buy/upgrade at the workshop terminal. Use them from the tool bar (1, 2, 3 on PC). Dash is a burst forward, Shield blocks damage, Scanner shows loot, players and drones. |
 | Base styles | In the Station window, tap **Style** on a module to switch its design line, **Move** to change its spot. Upgrades make it bigger. |
