@@ -129,6 +129,10 @@ local BASE: { Base } = {
 	{ type = "hull", kind = "cargo_s", name = "Cargo Hull", size = { 2, 2, 2 }, mass = 1, health = 30, cargo = 5, price = 0.6, look = "cargo", mesh = "Cargo_Hull_SM_T%d" },
 	{ type = "hull", kind = "cargo", name = "Long Cargo Hull", size = { 2, 2, 4 }, mass = 2, health = 55, cargo = 10, look = "cargo", mesh = "Cargo_Hull_Long_SM_T%d" },
 	{ type = "hull", kind = "cargo_big", name = "Wide Cargo Hull", size = { 4, 2, 4 }, mass = 4, health = 110, cargo = 22, price = 2, look = "cargo", mesh = "Cargo_Hull_Wide_SM_T%d" },
+	-- wedges: sloped hull blocks (connect on the bottom and back)
+	{ type = "hull", kind = "wedge_s", name = "Small Wedge", size = { 1, 1, 1 }, mass = 0.15, health = 12, price = 0.15, look = "nose" },
+	{ type = "hull", kind = "wedge", name = "Wedge", size = { 2, 2, 2 }, mass = 0.8, health = 40, price = 0.3, look = "nose" },
+	{ type = "hull", kind = "wedge_long", name = "Long Wedge", size = { 2, 2, 4 }, mass = 1.6, health = 80, price = 0.5, look = "nose" },
 	-- armor: flat plates for tops and bottoms, tall plates for the sides
 	{ type = "armor", kind = "armor", name = "Armor Plate", size = { 2, 1, 2 }, mass = 2.5, health = 150, price = 0.8, mesh = "Armor_Flat_SM_T%d" },
 	{ type = "armor", kind = "armor_side", name = "Side Armor", size = { 1, 2, 4 }, mass = 4, health = 260, price = 1.2, look = "armor_side", mesh = "Armor_Side_SM_T%d" },
@@ -140,15 +144,6 @@ local BASE: { Base } = {
 	{ type = "weapon", kind = "laser_twin", name = "Twin Laser", size = { 2, 1, 4 }, mass = 2.8, health = 70, power = -8, damage = 22, price = 2.5, look = "laser_twin", mesh = "Twin_Laser_SM_T%d" },
 	{ type = "weapon", kind = "missile", name = "Missile Pod", size = { 2, 2, 3 }, mass = 3, health = 60, power = -3, damage = 30, price = 3, look = "missile", mesh = "Missile_Pod_SM_T%d" },
 }
-
--- Cockpits for the other design lines (same stats, their own look).
-for _, l in { { "RA", "Rocket Age" }, { "NN", "Neon Nova" }, { "CC", "Cosmic Critter" }, { "SS", "Space Shark" } } do
-	local code, lname = l[1], l[2]
-	local low = string.lower(code)
-	table.insert(BASE, { type = "cockpit", kind = "cockpit_" .. low, name = lname .. " Cockpit", size = { 2, 4, 4 }, mass = 4, health = 120, price = 1.2, seats = 1, seatSpots = SEATS_1, look = "cockpit", line = code, mesh = "Cockpit_1Seat_" .. code .. "_T%d" })
-	table.insert(BASE, { type = "cockpit", kind = "cockpit_duo_" .. low, name = lname .. " Duo Cockpit", size = { 3, 4, 4 }, mass = 5.5, health = 170, price = 1.6, seats = 2, seatSpots = SEATS_2, look = "cockpit", line = code, mesh = "Cockpit_2Seat_" .. code .. "_T%d" })
-	table.insert(BASE, { type = "cockpit", kind = "cockpit_crew_" .. low, name = lname .. " Crew Cockpit", size = { 4, 4, 5 }, mass = 8, health = 260, price = 2.2, seats = 4, seatSpots = SEATS_4, look = "cockpit", line = code, mesh = "Cockpit_4Seat_" .. code .. "_T%d" })
-end
 
 -- Untiered, cheap, light, recolorable shape pieces. Wings come as left/right pairs.
 local STRUCTURE: { Base } = {
@@ -192,9 +187,33 @@ local function add(def: PartDef)
 	table.insert(Parts.list, def)
 end
 
-for _, b in BASE do
+-- Imported model names for each extra design line, by part kind (%d = tier).
+-- Star Patrol uses the `mesh` field in BASE/STRUCTURE above. A line only gets the kinds it
+-- has models for. New lines (expansions) = add a table here.
+local LINE_MESHES: { [string]: { [string]: string } } = {
+	RA = {
+		cockpit = "Cockpit_1Seat_RA_T%d", cockpit_duo = "Cockpit_2Seat_RA_T%d", cockpit_crew = "Cockpit_4Seat_RA_T%d",
+		small = "Engine_RA_Small_T%d", single = "Engine_RA_T%d", dual = "Engine_RA_Dual_T%d", quad = "Engine_RA_Quad_T%d",
+		hull_s = "Hull_RA_Small_T%d", hull = "Hull_RA_Frame_T%d", hull_long = "Hull_RA_Long_T%d", hull_wide = "Hull_RA_Wide_T%d",
+		cargo_s = "Cargo_RA_Frame_T%d", cargo = "Cargo_RA_Long_T%d", cargo_big = "Cargo_RA_Wide_T%d",
+		wedge_s = "Wedge_RA_Small_T%d", wedge = "Wedge_RA_Frame_T%d", wedge_long = "Wedge_RA_Long_T%d",
+		reactor_s = "Reactor_RA_Small_T%d", reactor = "Reactor_RA_T%d", reactor_big = "Reactor_RA_Big_T%d",
+		armor = "Armor_RA_T%d", armor_side = "Armor_RA_Side_T%d", armor_big = "Armor_RA_Heavy_T%d",
+		shield_s = "Shield_RA_Mini_T%d", shield = "Shield_RA_T%d",
+		laser = "Laser_RA_T%d", laser_twin = "Laser_RA_Twin_T%d", missile = "Missile_RA_T%d",
+		wing_s = "Wing_RA_Small_L", wing_s_r = "Wing_RA_Small_R", wing = "Wing_RA_L", wing_r = "Wing_RA_R",
+		wing_big = "Wing_RA_Big_L", wing_big_r = "Wing_RA_Big_R", nose = "Nose_RA", fin = "Fin_RA", panel = "Panel_RA",
+	},
+	NN = { cockpit = "Cockpit_1Seat_NN_T%d", cockpit_duo = "Cockpit_2Seat_NN_T%d", cockpit_crew = "Cockpit_4Seat_NN_T%d" },
+	CC = { cockpit = "Cockpit_1Seat_CC_T%d", cockpit_duo = "Cockpit_2Seat_CC_T%d", cockpit_crew = "Cockpit_4Seat_CC_T%d" },
+	SS = { cockpit = "Cockpit_1Seat_SS_T%d", cockpit_duo = "Cockpit_2Seat_SS_T%d", cockpit_crew = "Cockpit_4Seat_SS_T%d" },
+}
+
+local function addTiered(b: Base, line: string, mesh: string?)
+	local lineName = Parts.lineById[line] and Parts.lineById[line].name or line
+	local suffix = if line == "SP" then "" else "_" .. string.lower(line)
 	for t = 1, 6 do
-		local id = b.kind .. "_t" .. t
+		local id = b.kind .. suffix .. "_t" .. t
 		local priceMul = b.price or 1
 		add({
 			id = id,
@@ -202,8 +221,8 @@ for _, b in BASE do
 			kind = b.kind,
 			tier = t,
 			style = "SM",
-			line = b.line or "SP",
-			name = b.name .. " T" .. t,
+			line = line,
+			name = (if line == "SP" then "" else lineName .. " ") .. b.name .. " T" .. t,
 			size = b.size,
 			mass = math.floor(b.mass * lighter(t) * 100 + 0.5) / 100,
 			health = math.floor(b.health * tougher(t)),
@@ -218,7 +237,7 @@ for _, b in BASE do
 				coins = math.floor(TIER_COINS[t] * priceMul),
 				crystals = math.floor(TIER_CRYSTALS[t] * priceMul),
 			},
-			mesh = if b.mesh then string.format(b.mesh :: string, t) else nil,
+			mesh = if mesh then string.format(mesh, t) else nil,
 			look = b.look,
 			seats = b.seats,
 			seatSpots = b.seatSpots,
@@ -227,15 +246,17 @@ for _, b in BASE do
 	end
 end
 
-for _, b in STRUCTURE do
+local function addStructure(b: Base, line: string, mesh: string?)
+	local lineName = Parts.lineById[line] and Parts.lineById[line].name or line
+	local id = if line == "SP" then b.kind else b.kind .. "_" .. string.lower(line)
 	add({
-		id = b.kind,
+		id = id,
 		type = b.type,
 		kind = b.kind,
 		tier = 0,
 		style = "SM",
-		line = "SP",
-		name = b.name,
+		line = line,
+		name = (if line == "SP" then "" else lineName .. " ") .. b.name,
 		size = b.size,
 		mass = b.mass,
 		health = b.health,
@@ -245,11 +266,33 @@ for _, b in STRUCTURE do
 		shield = 0,
 		damage = 0,
 		cost = { coins = b.price or 50, crystals = 0 },
-		mesh = b.mesh,
+		mesh = mesh,
 		look = b.look,
 		mirror = b.mirror,
-		starter = STARTER[b.kind] == true,
+		starter = STARTER[id] == true,
 	})
+end
+
+for _, b in BASE do
+	addTiered(b, "SP", b.mesh)
+end
+for _, b in STRUCTURE do
+	addStructure(b, "SP", b.mesh)
+end
+for _, l in Parts.LINES do
+	local meshes = LINE_MESHES[l.id]
+	if meshes then
+		for _, b in BASE do
+			if meshes[b.kind] then
+				addTiered(b, l.id, meshes[b.kind])
+			end
+		end
+		for _, b in STRUCTURE do
+			if meshes[b.kind] then
+				addStructure(b, l.id, meshes[b.kind])
+			end
+		end
+	end
 end
 
 function Parts.get(id: string): PartDef?
