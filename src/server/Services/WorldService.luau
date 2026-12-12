@@ -51,6 +51,17 @@ local function setupLighting()
 	local sky = Lighting:FindFirstChildOfClass("Sky") or Instance.new("Sky")
 	sky.StarCount = 5000
 	sky.CelestialBodiesShown = false
+	-- Custom space skybox: put 6 Decals named Sky_Bk, Sky_Dn, Sky_Ft, Sky_Lf, Sky_Rt, Sky_Up in
+	-- a Folder called SkyImages in ReplicatedStorage (or just set them on the Sky in Lighting).
+	local imgs = game:GetService("ReplicatedStorage"):FindFirstChild("SkyImages")
+	if imgs then
+		for _, face in { "Bk", "Dn", "Ft", "Lf", "Rt", "Up" } do
+			local d = imgs:FindFirstChild("Sky_" .. face) or imgs:FindFirstChild(face)
+			if d and d:IsA("Decal") and d.Texture ~= "" then
+				(sky :: any)["Skybox" .. face] = d.Texture
+			end
+		end
+	end
 	sky.Parent = Lighting
 	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
 	if atmosphere then

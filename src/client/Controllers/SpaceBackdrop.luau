@@ -35,7 +35,7 @@ local function anchorPart(name: string, cf: CFrame, size: Vector3): Part
 end
 
 -- A big soft glowing cloud made of slow, huge particles.
-local function nebula(dir: Vector3, size: number, colorA: Color3, colorB: Color3)
+local function nebula(dir: Vector3, size: number, colorA: Color3, colorB: Color3, faint: boolean?)
 	local p = anchorPart("Nebula", CFrame.new(dir.Unit * FAR), Vector3.new(size * 0.5, size * 0.3, size * 0.5))
 	local e = Instance.new("ParticleEmitter")
 	e.Texture = SMOKE
@@ -49,12 +49,12 @@ local function nebula(dir: Vector3, size: number, colorA: Color3, colorB: Color3
 	})
 	e.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.3, 0.72),
-		NumberSequenceKeypoint.new(0.7, 0.72),
+		NumberSequenceKeypoint.new(0.25, if faint then 0.75 else 0.5),
+		NumberSequenceKeypoint.new(0.75, if faint then 0.75 else 0.5),
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	e.Lifetime = NumberRange.new(30, 40)
-	e.Rate = 0.35
+	e.Rate = if faint then 0.12 else 0.6 -- few, huge particles: cheap to draw
 	e.Speed = NumberRange.new(0)
 	e.Rotation = NumberRange.new(0, 360)
 	e.RotSpeed = NumberRange.new(-2, 2)
@@ -62,8 +62,48 @@ local function nebula(dir: Vector3, size: number, colorA: Color3, colorB: Color3
 	e.Parent = p
 	-- fill it in straight away instead of waiting for the clouds to drift in
 	pcall(function()
-		e:Emit(10)
+		e:Emit(if faint then 4 else 18)
 	end)
+end
+
+-- Dense starfield on top of the built-in stars: many small twinkling stars in a few
+-- colours, spread all around (12 emitters, ~1,500 particles in total: fine on phones).
+local function starfield()
+	local colors = {
+		ColorSequence.new(Color3.fromRGB(255, 255, 255)),
+		ColorSequence.new(Color3.fromRGB(180, 210, 255)),
+		ColorSequence.new(Color3.fromRGB(255, 220, 190)),
+		ColorSequence.new(Color3.fromRGB(230, 190, 255)),
+	}
+	for i = 1, 12 do
+		-- spread the boxes evenly over the sphere (golden-angle spiral)
+		local y = 1 - (i - 0.5) / 12 * 2
+		local r = math.sqrt(1 - y * y)
+		local a = i * 2.39996
+		local dir = Vector3.new(math.cos(a) * r, y, math.sin(a) * r)
+		local p = anchorPart("Stars", CFrame.lookAt(dir * FAR * 0.9, Vector3.zero), Vector3.new(2600, 2600, 40))
+		local e = Instance.new("ParticleEmitter")
+		e.Texture = SPARK
+		e.Shape = Enum.ParticleEmitterShape.Box
+		e.LightEmission = 1
+		e.LightInfluence = 0
+		e.Color = colors[(i - 1) % #colors + 1]
+		e.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.15, 7),
+			NumberSequenceKeypoint.new(0.85, 7),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		e.Transparency = NumberSequence.new(0.15)
+		e.Lifetime = NumberRange.new(40, 60)
+		e.Rate = 2.5
+		e.Speed = NumberRange.new(0)
+		e.LockedToPart = true
+		e.Parent = p
+		pcall(function()
+			e:Emit(120)
+		end)
+	end
 end
 
 -- Faint band of tiny stars across the sky (a slice of the galaxy).
@@ -79,7 +119,7 @@ local function galaxyBand()
 		stars.LightEmission = 1
 		stars.LightInfluence = 0
 		stars.Color = ColorSequence.new(Color3.fromRGB(220, 230, 255), Color3.fromRGB(255, 210, 240))
-		stars.Size = NumberSequence.new(9)
+		stars.Size = NumberSequence.new(8)
 		stars.Transparency = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 1),
 			NumberSequenceKeypoint.new(0.2, 0.2),
@@ -87,7 +127,7 @@ local function galaxyBand()
 			NumberSequenceKeypoint.new(1, 1),
 		})
 		stars.Lifetime = NumberRange.new(20, 30)
-		stars.Rate = 4
+		stars.Rate = 8
 		stars.Speed = NumberRange.new(0)
 		stars.LockedToPart = true
 		stars.Parent = p
@@ -100,19 +140,19 @@ local function galaxyBand()
 		glow.Size = NumberSequence.new(420)
 		glow.Transparency = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(0.4, 0.86),
-			NumberSequenceKeypoint.new(0.6, 0.86),
+			NumberSequenceKeypoint.new(0.35, 0.62),
+			NumberSequenceKeypoint.new(0.65, 0.62),
 			NumberSequenceKeypoint.new(1, 1),
 		})
 		glow.Lifetime = NumberRange.new(30, 40)
-		glow.Rate = 0.3
+		glow.Rate = 0.5
 		glow.Speed = NumberRange.new(0)
 		glow.Rotation = NumberRange.new(0, 360)
 		glow.LockedToPart = true
 		glow.Parent = p
 		pcall(function()
-			stars:Emit(60)
-			glow:Emit(8)
+			stars:Emit(160)
+			glow:Emit(14)
 		end)
 	end
 end
@@ -220,6 +260,14 @@ function SpaceBackdrop.init()
 	nebula(Vector3.new(-0.3, 0.75, -1), 1200, Color3.fromRGB(255, 120, 60), Color3.fromRGB(255, 70, 140))
 	nebula(Vector3.new(0.9, -0.3, 0.8), 1400, Color3.fromRGB(80, 90, 255), Color3.fromRGB(170, 70, 255))
 	nebula(Vector3.new(0.1, -0.6, -1), 1500, Color3.fromRGB(40, 220, 180), Color3.fromRGB(60, 120, 255))
+	nebula(Vector3.new(-1, -0.4, -0.2), 1700, Color3.fromRGB(255, 60, 120), Color3.fromRGB(140, 60, 255))
+	nebula(Vector3.new(0.2, 0.9, 0.6), 1600, Color3.fromRGB(60, 200, 255), Color3.fromRGB(150, 90, 255))
+	nebula(Vector3.new(0.6, 0.1, -1), 1300, Color3.fromRGB(255, 170, 60), Color3.fromRGB(255, 90, 90))
+	-- faint colour wash behind everything so the sky is never flat black
+	for _, d in { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis, Vector3.yAxis, -Vector3.yAxis } do
+		nebula(d, 2600, Color3.fromRGB(60, 40, 130), Color3.fromRGB(30, 70, 140), true)
+	end
+	pcall(starfield)
 	galaxyBand()
 	planet(Vector3.new(-1, 0.45, -0.5), 4200, 700, Color3.fromRGB(214, 150, 92), Color3.fromRGB(240, 210, 160))
 	planet(Vector3.new(0.7, 0.55, 1), 4000, 260, Color3.fromRGB(110, 190, 255), nil)
