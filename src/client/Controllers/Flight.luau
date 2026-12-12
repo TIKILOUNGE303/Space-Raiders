@@ -40,8 +40,13 @@ local function stopPiloting()
 	ContextActionService:UnbindAction("SR_BlockJump")
 	ContextActionService:UnbindAction("SR_ExitShip")
 	player.CameraMinZoomDistance = 0.5
-	HUD.setHint(nil)
+	HUD.setHint(if ship == nil and player.Character then "Press G to hop back into your ship" else nil)
 	HUD.setSpeed(nil)
+	task.delay(6, function()
+		if ship == nil then
+			HUD.setHint(nil)
+		end
+	end)
 	if touchPad then
 		touchPad.Visible = false
 	end
@@ -74,7 +79,7 @@ local function startPiloting(seat: Seat)
 		return Enum.ContextActionResult.Sink
 	end, false, Enum.KeyCode.F, Enum.KeyCode.ButtonB)
 	player.CameraMinZoomDistance = 28
-	HUD.setHint("W/S thrust · A/D turn · Space/Ctrl up/down · F leave seat")
+	HUD.setHint("W/S thrust · A/D turn · Space/Ctrl up/down · F leave seat · G hop back in")
 	if touchPad then
 		touchPad.Visible = true
 	end
@@ -172,8 +177,21 @@ local function hookCharacter(character: Model)
 	humanoid.Died:Connect(stopPiloting)
 end
 
+local function isPiloting(): boolean
+	return ship ~= nil
+end
+
 function Flight.init()
 	buildTouchPad()
+	-- G: hop back into your ship from up to 150 studs away
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if processed or isPiloting() then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.G or input.KeyCode == Enum.KeyCode.ButtonY then
+			Remotes.event("BoardShip"):FireServer()
+		end
+	end)
 	if player.Character then
 		task.spawn(hookCharacter, player.Character)
 	end

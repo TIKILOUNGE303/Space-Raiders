@@ -54,7 +54,10 @@ Press **Play** (F5) in Studio.
 | **Hangar console** (left of the pad) | Opens the ship builder |
 | **Launch console** (right of the pad) | Launches your active ship |
 | **Builder** | Left-click places a part, **R** rotates, **X** deletes, right-drag looks around, scroll zooms |
-| **Flying** | **W/S** thrust, **A/D** turn, **Space/Ctrl** (or **E/Q**) up and down, **F** leaves the seat |
+| **Builder shortcut** | **B** near your hangar |
+| **Flying** | **W/S** thrust, **A/D** turn, **Space/Ctrl** (or **E/Q**) up and down, **F** leaves the seat (near your hangar it docks the ship and puts you on the deck) |
+| **Getting back in** | **G** from up to 150 studs away, or walk up and press **E** |
+| **Booster pack** | Jump, then **hold Space** to fly. Fuel refills when you land |
 | **Loot crates** | Fly or walk up to one and hold **E** |
 | **Cargo** | Press **C** |
 | **Storage Bay console** | Sell cargo, use the vault, learn blueprint chips |

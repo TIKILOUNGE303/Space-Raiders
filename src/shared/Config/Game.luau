@@ -19,6 +19,16 @@ Game.Flight = {
 	verticalFactor = 0.6, -- vertical speed as a fraction of max speed
 }
 
+-- Jetpack (everyone gets the T1 booster pack for free; better packs come from blueprints later)
+Game.Jetpack = {
+	fuel = 100, -- seconds of fuel x 25
+	burn = 22, -- fuel per second while boosting
+	regen = 30, -- fuel per second when standing on something
+	liftSpeed = 34, -- studs/s upward while holding Space
+	airSpeed = 42, -- studs/s sideways while boosting
+	hoverDrain = 0, -- reserved for later tiers
+}
+
 -- World layout
 Game.World = {
 	orbitRadius = 520,

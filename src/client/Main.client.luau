@@ -11,6 +11,7 @@ local CargoUI = require(Controllers:WaitForChild("CargoUI"))
 local PaintUI = require(Controllers:WaitForChild("PaintUI"))
 local Builder = require(Controllers:WaitForChild("Builder"))
 local Flight = require(Controllers:WaitForChild("Flight"))
+local Jetpack = require(Controllers:WaitForChild("Jetpack"))
 
 State.init()
 Toast.init()
@@ -19,6 +20,7 @@ CargoUI.init()
 PaintUI.init()
 Builder.init()
 Flight.init()
+Jetpack.init()
 
 HUD.onCargo = function()
 	if not Builder.isOpen() then
@@ -44,4 +46,4 @@ Remotes.event("OpenUI").OnClientEvent:Connect(function(name: string)
 	end
 end)
 
-Toast.show("Welcome to Space Raiders! Walk to the Hangar console to build your ship.", "info")
+Toast.show("Welcome to Space Raiders! Press B near your hangar to build. Jump + hold Space to use your booster pack.", "info")

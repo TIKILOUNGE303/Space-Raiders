@@ -82,10 +82,37 @@ function ShipService.updateStats(player: Player)
 	info.model:SetAttribute("CanFly", stats.canFly)
 end
 
+local BOARD_RANGE = 150 -- studs, for the G key
+
+local function board(player: Player, maxDistance: number): (boolean, string)
+	local info = ships[player]
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not info or not info.seat or not info.seat.Parent then
+		return false, "You don't have a ship out. Launch one at your hangar."
+	end
+	if not humanoid or not hrp or humanoid.Health <= 0 then
+		return false, "You need to be alive to fly!"
+	end
+	if info.seat.Occupant then
+		return false, "Someone is already in the seat."
+	end
+	if (hrp.Position - info.seat.Position).Magnitude > maxDistance then
+		return false, "Your ship is too far away. Get closer (G works within " .. BOARD_RANGE .. " studs)."
+	end
+	info.seat:Sit(humanoid)
+	return true, "Welcome back, pilot."
+end
+
 local function onSeatChanged(player: Player, info: ShipInfo)
 	local seat = info.seat :: Seat
 	local occupant = seat.Occupant
 	local root = info.root
+	local boardPrompt = seat:FindFirstChild("BoardPrompt") :: ProximityPrompt?
+	if boardPrompt then
+		boardPrompt.Enabled = occupant == nil
+	end
 	local lv = root:FindFirstChild("FlightVelocity") :: LinearVelocity
 	local ao = root:FindFirstChild("FlightGyro") :: AlignOrientation
 	if occupant then
@@ -169,6 +196,29 @@ function ShipService.launch(player: Player, slot: number): (boolean, string)
 	model.Parent = workspace:WaitForChild("Ships")
 
 	if seat then
+		-- no touch-to-sit: otherwise you get pulled straight back in when you hop out.
+		-- Boarding is done with the prompt below or the G key.
+		seat.CanTouch = false
+		-- big "Board" prompt so getting back in after looting is easy
+		local pp = Instance.new("ProximityPrompt")
+		pp.Name = "BoardPrompt"
+		pp.ActionText = "Board Ship"
+		pp.ObjectText = design.name
+		pp.MaxActivationDistance = 22
+		pp.RequiresLineOfSight = false
+		pp.KeyboardKeyCode = Enum.KeyCode.E
+		pp.Enabled = false
+		pp.Parent = seat
+		pp.Triggered:Connect(function(who)
+			if who ~= player then
+				notify(who, "That's " .. player.DisplayName .. "'s ship.", "bad")
+				return
+			end
+			local ok, msg = board(player, 30)
+			if not ok then
+				notify(player, msg, "bad")
+			end
+		end)
 		seat:GetPropertyChangedSignal("Occupant"):Connect(function()
 			onSeatChanged(player, info)
 		end)
@@ -179,7 +229,7 @@ function ShipService.launch(player: Player, slot: number): (boolean, string)
 		end)
 	end
 	S.Data.push(player)
-	return true, "Launched " .. design.name .. "! W/S thrust, A/D turn, Space/Ctrl up/down, F to exit."
+	return true, "Launched " .. design.name .. "! W/S thrust, A/D turn, Space/Ctrl up/down, F to exit, G to hop back in."
 end
 
 function ShipService.init(services: any)
@@ -216,23 +266,47 @@ function ShipService.init(services: any)
 		return ShipService.launch(player, slot)
 	end
 
+	Remotes.event("BoardShip").OnServerEvent:Connect(function(player: Player)
+		local ok, msg = board(player, BOARD_RANGE)
+		notify(player, msg, if ok then "good" else "bad")
+	end)
+
 	Remotes.event("ExitShip").OnServerEvent:Connect(function(player: Player)
 		local info = ships[player]
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		if info and humanoid and info.seat and info.seat.Occupant == humanoid then
-			local weld = info.seat:FindFirstChild("SeatWeld")
-			if weld then
-				weld:Destroy()
-			end
-			humanoid.Sit = false
-			task.defer(function()
-				local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-				if hrp and info.seat then
-					hrp.CFrame = info.seat.CFrame * CFrame.new(0, 5, 0)
-				end
-			end)
+		if not (info and humanoid and info.seat and info.seat.Occupant == humanoid) then
+			return
 		end
+		local seat = info.seat :: Seat
+		local weld = seat:FindFirstChild("SeatWeld")
+		if weld then
+			weld:Destroy()
+		end
+		humanoid.Sit = false
+
+		-- close to home? dock the ship on the hangar pad and step out onto the deck
+		local station = S.Station.get(player)
+		local docked = false
+		if station and (info.root.Position - station.plate.Position).Magnitude < 90 then
+			docked = true
+		end
+		task.defer(function()
+			local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if docked and station then
+				-- wait for the seat handler to park (anchor) the ship, then line it up on the pad
+				task.wait(0.1)
+				info.root.Anchored = true
+				info.model:PivotTo(ShipAssembler.gridCenter(ShipAssembler.gridOrigin(station.plate)))
+				if character then
+					character:PivotTo(station.spawn)
+				end
+				notify(player, "Docked at your hangar.", "good")
+			elseif hrp then
+				hrp.AssemblyLinearVelocity = Vector3.zero
+				hrp.CFrame = seat.CFrame * CFrame.new(0, 4, 0)
+			end
+		end)
 	end)
 
 	Players.PlayerRemoving:Connect(ShipService.despawn)

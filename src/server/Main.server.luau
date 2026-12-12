@@ -60,7 +60,54 @@ local function spawnCharacter(player: Player)
 	end
 end
 
+-- The free T1 booster pack on every character's back. Flames are lit by the client.
+local function attachBoosterPack(character: Model)
+	local torso = (character:WaitForChild("UpperTorso", 5) or character:FindFirstChild("Torso")) :: BasePart?
+	if not torso then
+		return
+	end
+	local pack = Instance.new("Model")
+	pack.Name = "BoosterPack"
+	local back = torso.CFrame * CFrame.new(0, 0, torso.Size.Z / 2 + 0.45)
+	local function piece(name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material, shape: Enum.PartType?)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.CFrame = cf
+		p.Color = color
+		p.Material = material
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.Massless = true
+		if shape then
+			p.Shape = shape
+		end
+		local w = Instance.new("WeldConstraint")
+		w.Part0 = torso
+		w.Part1 = p
+		w.Parent = p
+		p.Parent = pack
+		return p
+	end
+	local dark = Color3.fromRGB(40, 44, 52)
+	local light = Color3.fromRGB(61, 224, 255)
+	piece("Body", Vector3.new(1.4, 1.6, 0.6), back, Color3.fromRGB(70, 80, 95), Enum.Material.Metal)
+	for _, sx in { -0.55, 0.55 } do
+		local up = CFrame.Angles(0, 0, math.rad(90))
+		piece("Tank", Vector3.new(1.8, 0.6, 0.6), back * CFrame.new(sx, 0, 0.25) * up, Color3.fromRGB(225, 230, 238), Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
+		piece("Nozzle", Vector3.new(0.4, 0.5, 0.5), back * CFrame.new(sx, -1.05, 0.25) * up, dark, Enum.Material.Metal, Enum.PartType.Cylinder)
+		local flame = piece("Flame", Vector3.new(1.2, 0.4, 0.4), back * CFrame.new(sx, -1.8, 0.25) * up, Color3.fromRGB(255, 160, 60), Enum.Material.Neon, Enum.PartType.Cylinder)
+		flame.Transparency = 1
+	end
+	piece("Light", Vector3.new(0.9, 0.12, 0.05), back * CFrame.new(0, 0.4, 0.31), light, Enum.Material.Neon)
+	pack.Parent = character
+end
+
 local function onCharacter(player: Player, character: Model)
+	task.spawn(function()
+		pcall(attachBoosterPack, character)
+	end)
 	local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
 	if humanoid then
 		humanoid.Died:Connect(function()
