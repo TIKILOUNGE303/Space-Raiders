@@ -231,7 +231,7 @@ local function partButton(def: Parts.PartDef, order: number, unlocked: boolean)
 		if def.cost.crystals > 0 then
 			bottom = "🔒 Buy: 💎 " .. Util.formatNumber(def.cost.crystals)
 		else
-			bottom = "🔒 Buy: 🪙 " .. Util.formatNumber(def.cost.coins)
+			bottom = "🔒 Buy: " .. Util.formatNumber(def.cost.coins) .. " coins"
 		end
 	end
 	Kit.label(bottom, { Position = UDim2.new(0, 18, 0, 40), Size = UDim2.new(1, -24, 0, 16), TextSize = 12, TextColor3 = if unlocked then T.dim else T.gold, Parent = b })

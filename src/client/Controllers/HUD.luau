@@ -42,9 +42,9 @@ function HUD.init()
 	})
 	Kit.padding(10).Parent = wallet
 	Kit.list(Enum.FillDirection.Vertical, 4).Parent = wallet
-	local coins = Kit.label("🪙 0", { Font = T.bold, TextSize = 20, TextColor3 = T.gold, LayoutOrder = 1, Parent = wallet })
+	local coins = Kit.label("Coins 0", { Font = T.bold, TextSize = 20, TextColor3 = T.gold, LayoutOrder = 1, Parent = wallet })
 	local crystals = Kit.label("💎 0", { Font = T.bold, TextSize = 18, TextColor3 = T.crystal, LayoutOrder = 2, Parent = wallet })
-	local level = Kit.label("Level 1", { TextSize = 14, TextColor3 = T.dim, LayoutOrder = 3, Parent = wallet })
+	local level = Kit.label("Loading your save...", { TextSize = 14, TextColor3 = T.dim, LayoutOrder = 3, Parent = wallet })
 
 	-- menu buttons (right side)
 	local menu = Kit.new("Frame", {
@@ -97,8 +97,8 @@ function HUD.init()
 			return
 		end
 		local d = p.data
-		coins.Text = "🪙 " .. Util.formatNumber(d.coins)
-		crystals.Text = "💎 " .. Util.formatNumber(d.crystals)
+		coins.Text = "Coins  " .. Util.formatNumber(d.coins)
+		crystals.Text = "💎 Crystals  " .. Util.formatNumber(d.crystals)
 		level.Text = string.format("Level %d   (%d / %d xp)", d.level, d.xp, d.level * 100)
 		local used = 0
 		for _, e in d.cargo.items do

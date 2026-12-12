@@ -89,6 +89,11 @@ function DataService.load(player: Player): any
 				break
 			end
 			warn("[Data] load failed (attempt " .. attempt .. "):", result)
+			if game:GetService("RunService"):IsStudio() then
+				warn("[Data] Progress won't save in Studio until the place is published and API Services are on (see README step 5).")
+				canSave = false
+				break
+			end
 			if attempt == 3 then
 				canSave = false -- never overwrite a save we couldn't read
 			end

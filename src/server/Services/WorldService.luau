@@ -183,11 +183,23 @@ function WorldService.init()
 	loot.Name = "Loot"
 	loot.Parent = workspace
 
-	workspace.Gravity = 90 -- floaty low-gravity jumps
-	workspace.FallenPartsDestroyHeight = -2500
-	setupLighting()
-	buildPlanet(folder)
-	buildAsteroids(folder)
+	local function try(name: string, fn: () -> ())
+		local ok, err = pcall(fn)
+		if not ok then
+			warn("[World] " .. name .. " failed: " .. tostring(err))
+		end
+	end
+	try("lighting", setupLighting)
+	try("gravity", function()
+		workspace.Gravity = 90 -- floaty low-gravity jumps
+	end)
+	-- FallenPartsDestroyHeight can't be set from scripts; it is set in default.project.json.
+	try("planet", function()
+		buildPlanet(folder)
+	end)
+	try("asteroids", function()
+		buildAsteroids(folder)
+	end)
 end
 
 return WorldService
