@@ -135,8 +135,12 @@ Game.Progress = {
 	startCoins = 250,
 	designSlotsByLevel = { { level = 1, slots = 4 }, { level = 15, slots = 6 }, { level = 30, slots = 8 }, { level = 50, slots = 10 } },
 	maxSafeSlots = 10,
-	vaultBaseSlots = 20, -- vault grid cells at level 1 (5 wide)
-	vaultSlotsPer10Levels = 10, -- +2 rows every 10 levels
+	-- Station vault (Ryan, Dec 12: should hold enough for 4-5 top ships; one big T5-T6 ship
+	-- costs about 45 cells of materials). 10 wide; grows with level and Storage Bay tier.
+	-- Level 1 / Storage T1: 60 cells. Level 50 / Storage T5: 300 cells.
+	vaultWidth = 10,
+	vaultBaseSlots = 60, -- vault grid cells at level 1 (6 rows)
+	vaultSlotsPer10Levels = 20, -- +2 rows every 10 levels
 	cargoWidth = 5,
 	cargoBaseRows = 4, -- ship hold without cargo pods: 5 x 4 = 20 (starter has a pod: 30)
 	-- on-person bag grows with level: 20 -> 25 -> 30 -> 35 slots

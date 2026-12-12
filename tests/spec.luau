@@ -21,6 +21,17 @@ local function eq(a, b, msg)
 	end
 end
 
+test("vault is 10 wide and sized for 4-5 top ships", function()
+	local Game = require(Shared.Config.Game)
+	local Station = require(Shared.Config.Station)
+	local v = CargoGrid.new(0, Game.Progress.vaultWidth)
+	assert(CargoGrid.width(v) == 10, "vault width")
+	assert(CargoGrid.fits(v, 6, "cogs_1", 9, 0, 0), "a cog fits in the 10th column")
+	assert(not CargoGrid.fits(CargoGrid.new(0), 6, "cogs_1", 9, 0, 0), "bags stay 5 wide")
+	local maxRows = math.ceil((Game.Progress.vaultBaseSlots + Game.Progress.vaultSlotsPer10Levels * 5) / 10) + Station.EFFECTS.vaultBonusRows[5]
+	assert(maxRows * 10 >= 250, "max vault holds at least 5 x 50 cells (got " .. maxRows * 10 .. ")")
+end)
+
 test("part catalog", function()
 	assert(#Parts.list >= 60, "expected many parts")
 	local t1, t6 = Parts.byId.single_t1, Parts.byId.single_t6

@@ -6,16 +6,21 @@ local Items = require(Config:WaitForChild("Items"))
 local Game = require(Config:WaitForChild("Game"))
 
 export type Entry = { id: string, x: number, y: number, r: number, n: number, data: string? }
-export type Hold = { items: { Entry }, safe: { any } } -- safe[i] = Entry or false
+export type Hold = { items: { Entry }, safe: { any }, width: number? } -- safe[i] = Entry or false
 
 local CargoGrid = {}
 
-function CargoGrid.new(safeSlots: number): Hold
+-- Grid width in cells: 5 for bags and ship holds; the station vault is wider (hold.width).
+function CargoGrid.width(hold: Hold): number
+	return hold.width or Game.Progress.cargoWidth
+end
+
+function CargoGrid.new(safeSlots: number, width: number?): Hold
 	local safe = {}
 	for i = 1, safeSlots do
 		safe[i] = false
 	end
-	return { items = {}, safe = safe }
+	return { items = {}, safe = safe, width = width }
 end
 
 function CargoGrid.size(def: Items.ItemDef, r: number): (number, number)
@@ -49,7 +54,7 @@ function CargoGrid.fits(hold: Hold, rows: number, id: string, x: number, y: numb
 		return false
 	end
 	local w, h = CargoGrid.size(def, r)
-	if x < 0 or y < 0 or x + w > Game.Progress.cargoWidth or y + h > rows then
+	if x < 0 or y < 0 or x + w > CargoGrid.width(hold) or y + h > rows then
 		return false
 	end
 	local used = cellsUsed(hold, rows, ignore)
@@ -71,7 +76,7 @@ function CargoGrid.findSpot(hold: Hold, rows: number, id: string): (number?, num
 	end
 	local maxR = if def.w == def.h then 0 else 1
 	for y = 0, rows - 1 do
-		for x = 0, Game.Progress.cargoWidth - 1 do
+		for x = 0, CargoGrid.width(hold) - 1 do
 			for r = 0, maxR do
 				if CargoGrid.fits(hold, rows, id, x, y, r) then
 					return x, y, r

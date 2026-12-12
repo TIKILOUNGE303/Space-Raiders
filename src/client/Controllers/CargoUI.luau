@@ -176,8 +176,9 @@ local drag: Drag? = nil
 local overlay: ScreenGui
 
 local function cellPixels(grid: GuiObject): number
-	-- CELL after any UIScale on the window
-	return grid.AbsoluteSize.X / GRID_W * CELL
+	-- CELL after any UIScale on the window (the vault grid is wider than the others)
+	local cols = (grid:GetAttribute("Cols") :: number?) or COLS
+	return grid.AbsoluteSize.X / (cols * CELL + 10) * CELL
 end
 
 local function inside(gui: GuiObject, p: Vector2): boolean
@@ -434,12 +435,17 @@ local function used(hold: any): number
 	return CargoGrid.usedCells(hold)
 end
 
-local function drawGrid(col: Column, hold: any, rows: number)
+local function drawGrid(col: Column, hold: any, rows: number): number
 	local grid = col.grid
 	clear(grid)
+	local cols = CargoGrid.width(hold)
+	local gw = cols * CELL + 10
+	grid:SetAttribute("Cols", cols)
+	col.root.Size = UDim2.new(0, gw, 1, 0)
+	grid.Size = UDim2.new(0, gw, 0, VISIBLE_ROWS * CELL + 4)
 	grid.CanvasSize = UDim2.new(0, 0, 0, rows * CELL)
 	for y = 0, rows - 1 do
-		for x = 0, COLS - 1 do
+		for x = 0, cols - 1 do
 			Kit.new("Frame", {
 				Position = UDim2.new(0, x * CELL, 0, y * CELL),
 				Size = UDim2.new(0, CELL - 4, 0, CELL - 4),
@@ -469,8 +475,9 @@ local function drawGrid(col: Column, hold: any, rows: number)
 		local l = State.profile and State.profile.loot
 		col.title.Text = (if l and l.label then string.upper(l.label) else "LOOT BOX") .. "  (tap to take)"
 	else
-		col.title.Text = string.format("%s  %d/%d", TITLES[col.name], used(hold), rows * COLS)
+		col.title.Text = string.format("%s  %d/%d", TITLES[col.name], used(hold), rows * cols)
 	end
+	return gw
 end
 
 local function drawSafe(col: Column, d: any)
@@ -621,13 +628,14 @@ function CargoUI.refresh()
 	crateIndex = nearCrate()
 	local visible = { bag = true, ship = nearShip(), vault = here, crate = crateIndex ~= nil, loot = p.loot ~= nil and #(p.loot.items or {}) > 0 }
 	local order = 0
+	local gridsWidth = 0
 	for _, name in COLUMN_ORDER do
 		local col = columns[name]
 		col.root.Visible = visible[name]
 		if visible[name] then
 			order += 1
 			col.root.LayoutOrder = order
-			drawGrid(col, holdOf(d, name), rowsOf(p, name))
+			gridsWidth += drawGrid(col, holdOf(d, name), rowsOf(p, name)) + 12
 		end
 	end
 	if selected then
@@ -646,7 +654,7 @@ function CargoUI.refresh()
 	body.Size = UDim2.new(1, 0, 1, if storageMode then -54 else 0)
 	infoFrame.LayoutOrder = order + 1
 	drawInfo(d, visible)
-	local width = order * (GRID_W + 12) + 236
+	local width = gridsWidth + 236
 	win.Size = UDim2.new(0, width + 24, 0, if storageMode then 560 else 520)
 end
 

@@ -67,7 +67,7 @@ function DataService.defaults(): any
 		builtShip = false, -- parts of the ship you have built (rebuilding it is free until it's destroyed)
 		cargo = CargoGrid.new(1), -- ship hold (safe slots live here)
 		backpack = CargoGrid.new(0), -- on-person bag
-		vault = CargoGrid.new(0), -- station vault (grid)
+		vault = CargoGrid.new(0, Game.Progress.vaultWidth), -- station vault (grid, 10 wide)
 		station = StationConfig.defaultData(),
 		tut = {}, -- first-time guide steps done: launched, looted, stored, done
 	}
@@ -120,13 +120,15 @@ function DataService.load(player: Player): any
 	-- older saves kept the vault as a list of counts: turn it into a grid
 	if type(data.vault) ~= "table" or data.vault.items == nil then
 		local old = if type(data.vault) == "table" then data.vault else {}
-		data.vault = CargoGrid.new(0)
+		data.vault = CargoGrid.new(0, Game.Progress.vaultWidth)
 		for id, n in old do
 			if type(id) == "string" and type(n) == "number" then
 				CargoGrid.add(data.vault, DataService.vaultRows(data), id, n)
 			end
 		end
 	end
+	-- the vault got wider (5 -> 10 cells): old items keep their spots on the left
+	data.vault.width = Game.Progress.vaultWidth
 	StationConfig.migrate(data.station)
 	-- players from before the guide existed don't need it
 	if type(data.tut) ~= "table" then
@@ -186,7 +188,7 @@ end
 
 function DataService.vaultRows(data: any): number
 	local bonus = StationConfig.EFFECTS.vaultBonusRows[math.max(1, StationConfig.tier(data.station, "storage"))] or 0
-	return math.ceil(DataService.vaultCapacity(data) / Game.Progress.cargoWidth) + bonus
+	return math.ceil(DataService.vaultCapacity(data) / Game.Progress.vaultWidth) + bonus
 end
 
 function DataService.backpackRows(data: any): number
