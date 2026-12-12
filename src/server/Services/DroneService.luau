@@ -147,6 +147,98 @@ local function boom(at: Vector3, color: Color3)
 	Debris:AddItem(p, 0.4)
 end
 
+----------------------------------------------------------------------------------------
+-- Walls: drones stay in open air and only shoot what they can actually see.
+----------------------------------------------------------------------------------------
+local function rayParams(extra: { Instance }?): RaycastParams
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local ex: { Instance } = { getFolder() }
+	for _, name in { "Loot", "Markers" } do
+		local f = workspace:FindFirstChild(name)
+		if f then
+			table.insert(ex, f)
+		end
+	end
+	if extra then
+		for _, x in extra do
+			table.insert(ex, x)
+		end
+	end
+	params.FilterDescendantsInstances = ex
+	return params
+end
+
+-- First solid thing between two points (see-through and non-solid bits like glows and
+-- debris don't count), or nil when the way is clear.
+local function solidHit(from: Vector3, to: Vector3, ignore: { Instance }?): RaycastResult?
+	local params = rayParams(ignore)
+	local origin = from
+	for _ = 1, 5 do
+		local dir = to - origin
+		if dir.Magnitude < 0.05 then
+			return nil
+		end
+		local hit = workspace:Raycast(origin, dir, params)
+		if not hit or not hit.Instance then
+			return nil
+		end
+		local part = hit.Instance
+		if part:IsA("BasePart") and (part.CanCollide == false or part.Transparency >= 0.95) then
+			origin = hit.Position + dir.Unit * 0.1 -- look past it
+		else
+			return hit
+		end
+	end
+	return nil
+end
+DroneService._solidHit = solidHit
+
+-- Is this spot free of rocks and walls (room for a drone)?
+local function isClear(pos: Vector3): boolean
+	local ok, parts = pcall(function()
+		local op = OverlapParams.new()
+		op.FilterType = Enum.RaycastFilterType.Exclude
+		op.FilterDescendantsInstances = { getFolder() }
+		return workspace:GetPartBoundsInRadius(pos, 4.5, op)
+	end)
+	if not ok or type(parts) ~= "table" then
+		return true -- can't check here (tests): assume clear
+	end
+	for _, p in parts :: { BasePart } do
+		if p.CanCollide and p.Transparency < 0.95 then
+			return false
+		end
+	end
+	return true
+end
+DroneService._isClear = isClear
+
+-- An open-air spot near `want` for a drone to hover (tries around and above it).
+local function clearSpot(center: Vector3, want: Vector3): Vector3
+	if isClear(want) then
+		return want
+	end
+	for _, r in { 14, 20, 26, 34 } do
+		for k = 0, 7 do
+			local a = k / 8 * math.pi * 2
+			for _, h in { 10, 16, 24 } do
+				local p = center + Vector3.new(math.cos(a) * r, h, math.sin(a) * r)
+				if isClear(p) and not solidHit(center + Vector3.new(0, 6, 0), p) then
+					return p
+				end
+			end
+		end
+	end
+	for up = 10, 80, 10 do
+		local p = want + Vector3.new(0, up, 0)
+		if isClear(p) then
+			return p
+		end
+	end
+	return want + Vector3.new(0, 40, 0)
+end
+
 DroneService._players = nil :: { any }?
 local function players(): { any }
 	return DroneService._players or Players:GetPlayers()
@@ -189,17 +281,31 @@ local function targetPos(t: BasePart | Model): Vector3?
 	return if m.Parent and m.PrimaryPart then m.PrimaryPart.CFrame.Position else nil
 end
 
-local function shoot(d: Drone, t: BasePart | Model, at: Vector3)
+-- What counts as "the target" for line of sight: the whole character, or the whole ship.
+local function targetRoot(t: BasePart | Model): Instance
+	if t:IsA("BasePart") then
+		return t.Parent or t
+	end
+	return t
+end
+
+-- True when nothing solid is between the drone and the target.
+local function canSee(d: Drone, t: BasePart | Model, at: Vector3): boolean
+	local hit = solidHit(d.pos, at, { d.model :: Instance })
+	return hit == nil or hit.Instance:IsDescendantOf(targetRoot(t))
+end
+DroneService._canSee = canSee
+
+local function shoot(d: Drone, t: BasePart | Model, at: Vector3): boolean
+	-- no shooting through rocks or walls: hold fire until it has a clear view
+	if not canSee(d, t, at) then
+		return false
+	end
 	local eye = d.pos + (at - d.pos).Unit * 2
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { d.model }
-	local hit = workspace:Raycast(eye, (at - eye) * 1.05, params)
-	bolt(eye, if hit then hit.Position else at, TIER_COLOR[d.tier])
+	bolt(eye, at, TIER_COLOR[d.tier])
 	if t:IsA("BasePart") then
 		local hum = t.Parent and t.Parent:FindFirstChildOfClass("Humanoid")
-		-- only hurt them if nothing solid was in the way
-		if hum and (not hit or hit.Instance:IsDescendantOf(t.Parent :: Instance)) then
+		if hum then
 			hum:TakeDamage(D.footDamage[d.tier])
 		end
 	else
@@ -207,6 +313,7 @@ local function shoot(d: Drone, t: BasePart | Model, at: Vector3)
 		local hp = (ship:GetAttribute("Health") :: number?) or 0
 		ship:SetAttribute("Health", math.max(0, hp - D.shipDamage[d.tier]))
 	end
+	return true
 end
 
 local spawnDrone: (Vector3, number, boolean) -> Drone
@@ -318,7 +425,7 @@ function DroneService.guard(center: Vector3, tier: number, count: number, lifeti
 	local out = {}
 	for i = 1, count do
 		local a = (i / count) * math.pi * 2
-		local home = center + Vector3.new(math.cos(a) * 14, 9 + (i % 2) * 3, math.sin(a) * 14)
+		local home = clearSpot(center, center + Vector3.new(math.cos(a) * 14, 9 + (i % 2) * 3, math.sin(a) * 14))
 		local d = spawnDrone(home, tier, lifetime == nil)
 		table.insert(out, d.model)
 		if lifetime then
@@ -369,14 +476,20 @@ function DroneService.step(dt: number)
 		else
 			want = d.home + Vector3.new(math.cos(d.phase * 0.4) * 8, math.sin(d.phase * 1.3) * 1.5, math.sin(d.phase * 0.4) * 8)
 		end
-		d.pos = d.pos:Lerp(want, math.min(1, dt * 1.5))
+		local nextPos = d.pos:Lerp(want, math.min(1, dt * 1.5))
+		-- don't fly into rocks or walls (look a little ahead of the move)
+		local step = nextPos - d.pos
+		if step.Magnitude > 0.01 and solidHit(d.pos, nextPos + step.Unit * 3, { d.model :: Instance }) then
+			nextPos = d.pos
+		end
+		d.pos = nextPos
 		local look = if tpos then tpos :: Vector3 else d.pos + Vector3.new(-math.sin(d.phase * 0.4), 0, math.cos(d.phase * 0.4))
 		if (look - d.pos).Magnitude > 0.1 then
 			place(d, CFrame.lookAt(d.pos, look))
 		end
 		if tpos and d.target and clock >= d.nextShot then
-			d.nextShot = clock + D.interval[d.tier]
-			pcall(shoot, d, d.target :: any, tpos :: Vector3)
+			local ok, fired = pcall(shoot, d, d.target :: any, tpos :: Vector3)
+			d.nextShot = clock + (if ok and fired then D.interval[d.tier] else 0.4)
 		end
 	end
 end

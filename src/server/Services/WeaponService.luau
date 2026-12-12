@@ -39,13 +39,13 @@ local function targets(own: Model): { Model }
 end
 
 -- Nearest target inside the aim-assist cone in front of the ship.
-local function assistTarget(own: Model, from: Vector3, forward: Vector3): Model?
+local function assistTarget(own: Model, from: Vector3, forward: Vector3, range: number): Model?
 	local best, bestScore = nil, math.huge
 	local cosMax = math.cos(math.rad(W.assistAngle))
 	for _, m in targets(own) do
 		local to = (m.PrimaryPart :: BasePart).Position - from
 		local dist = to.Magnitude
-		if dist > 1 and dist <= W.range and to.Unit:Dot(forward) >= cosMax then
+		if dist > 1 and dist <= range and to.Unit:Dot(forward) >= cosMax then
 			local score = dist * (2 - to.Unit:Dot(forward))
 			if score < bestScore then
 				best, bestScore = m, score
@@ -99,7 +99,7 @@ local shipOf: (Instance) -> Model?
 
 -- One small yellow rocket with a smoke trail. Flies fast, steers toward its target (aim
 -- assist), and pops in a little explosion where it hits.
-local function rocket(owner: Player, from: Vector3, dir: Vector3, target: Model?, damage: number, params: RaycastParams)
+local function rocket(owner: Player, from: Vector3, dir: Vector3, target: Model?, damage: number, params: RaycastParams, range: number)
 	local body = Instance.new("Part")
 	body.Name = "Rocket"
 	body.Anchored = true
@@ -136,7 +136,7 @@ local function rocket(owner: Player, from: Vector3, dir: Vector3, target: Model?
 		local step = vel * dt
 		local hit = workspace:Raycast(pos, step, params)
 		travelled += step.Magnitude
-		if hit or travelled > W.range then
+		if hit or travelled > range then
 			if conn then
 				conn:Disconnect()
 			end
@@ -156,7 +156,7 @@ local function rocket(owner: Player, from: Vector3, dir: Vector3, target: Model?
 		pos += step
 		body.CFrame = CFrame.lookAt(pos, pos + vel)
 	end)
-	Debris:AddItem(body, W.range / W.missileSpeed + 1)
+	Debris:AddItem(body, range / W.missileSpeed + 1)
 end
 
 function shipOf(inst: Instance): Model?
@@ -198,7 +198,8 @@ function WeaponService.fire(player: Player, aim: any)
 		if def and def.type == "weapon" and partModel:IsA("Model") and partModel.PrimaryPart then
 			local pr = partModel.PrimaryPart :: BasePart
 			local muzzle = (pr.CFrame * CFrame.new(0, 0, -pr.Size.Z / 2 - 0.5)).Position
-			local target = assistTarget(model, muzzle, wanted)
+			local range = def.range or W.range -- higher tier weapons reach further
+			local target = assistTarget(model, muzzle, wanted, range)
 			local dir = if target then ((target.PrimaryPart :: BasePart).Position - muzzle).Unit else wanted
 			fired += 1
 			if def.kind == "missile" then
@@ -210,14 +211,14 @@ function WeaponService.fire(player: Player, aim: any)
 					task.delay((i - 1) * W.missileGap, function()
 						if pr.Parent then
 							local m2 = (pr.CFrame * CFrame.new((i % 2 - 0.5) * 0.8, 0, -pr.Size.Z / 2 - 0.5)).Position
-							rocket(player, m2, d2, target, def.damage / n, params)
+							rocket(player, m2, d2, target, def.damage / n, params, range)
 						end
 					end)
 				end
 				continue
 			end
-			local hit = workspace:Raycast(muzzle, dir * W.range, params)
-			local endPos = if hit then hit.Position else muzzle + dir * W.range
+			local hit = workspace:Raycast(muzzle, dir * range, params)
+			local endPos = if hit then hit.Position else muzzle + dir * range
 			bolt(muzzle, endPos, Color3.fromRGB(255, 70, 90), 0.35)
 			if hit then
 				local victim = shipOf(hit.Instance)

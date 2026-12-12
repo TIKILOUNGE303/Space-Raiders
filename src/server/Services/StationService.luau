@@ -748,7 +748,12 @@ local function build(player: Player, data: any, slot: number): StationInfo
 		part(model, rot * CFrame.new(0, -0.6, -(DECK_RADIUS + len / 2 - 2)), Vector3.new(WALK_W, 1.2, len), main, Enum.Material.Metal)
 		part(model, rot * CFrame.new(0, 0.02, -(DECK_RADIUS + len / 2 - 2)), Vector3.new(WALK_W - 3, 0.1, len), main:Lerp(Color3.new(1, 1, 1), 0.25), Enum.Material.DiamondPlate, { CanCollide = false })
 		for _, sx in { -1, 1 } do
-			part(model, rot * CFrame.new(sx * (WALK_W / 2 - 0.3), 0.1, -(DECK_RADIUS + len / 2 - 2)), Vector3.new(0.3, 0.15, len), light, Enum.Material.Neon, { CanCollide = false })
+			part(model, rot * CFrame.new(sx * (WALK_W / 2 - 0.9), 0.1, -(DECK_RADIUS + len / 2 - 2)), Vector3.new(0.3, 0.15, len), light, Enum.Material.Neon, { CanCollide = false })
+			-- guard rails so nobody walks off the edge (low enough to jetpack over)
+			local railLen = len - 2
+			local rz = -(DECK_RADIUS + len / 2 - 1)
+			part(model, rot * CFrame.new(sx * (WALK_W / 2 - 0.25), 1.5, rz), Vector3.new(0.4, 3, railLen), Color3.fromRGB(120, 210, 255), Enum.Material.Glass, { Transparency = 0.6 })
+			part(model, rot * CFrame.new(sx * (WALK_W / 2 - 0.25), 3.1, rz), Vector3.new(0.6, 0.3, railLen), accent, Enum.Material.SmoothPlastic)
 		end
 		if m then
 			-- upgrade pad: upgrade, style, move or paint this module
@@ -764,6 +769,16 @@ local function build(player: Player, data: any, slot: number): StationInfo
 			local pcf = rot * CFrame.new(0, 0, -(PAD_DIST + 6))
 			cylinder(model, pcf * CFrame.new(0, -0.6, 0), 1.2, 18, main, Enum.Material.Metal)
 			cylinder(model, pcf * CFrame.new(0, 0.05, 0), 0.1, 18.6, light, Enum.Material.Neon, { CanCollide = false, Transparency = 0.4 })
+			-- rail around the pad, open toward the walkway
+			for k = 0, 15 do
+				local a = (k + 0.5) / 16 * math.pi * 2
+				if math.abs(math.cos(a) - 1) > 0.35 then -- a = 0 points back along the walkway
+					local seg = 2 * math.pi * 9 / 16 + 0.2
+					local rcf = pcf * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, 8.8)
+					part(model, rcf * CFrame.new(0, 1.5, 0), Vector3.new(seg, 3, 0.4), Color3.fromRGB(120, 210, 255), Enum.Material.Glass, { Transparency = 0.6 })
+					part(model, rcf * CFrame.new(0, 3.1, 0), Vector3.new(seg, 0.3, 0.6), accent, Enum.Material.SmoothPlastic)
+				end
+			end
 			local pad = cylinder(model, pcf * CFrame.new(0, 0.2, 0), 0.4, 11, GREEN, Enum.Material.Neon)
 			pad.Name = "BuildPad"
 			pad:SetAttribute("Pad", i)

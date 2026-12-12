@@ -43,7 +43,7 @@ end
 
 -- Picks a target for a station: raider on foot first, then an enemy ship. Returns the
 -- position to shoot at and a function that applies the hit.
-local function findTarget(owner: Player, center: Vector3): (Vector3?, (() -> ())?)
+local function findTarget(owner: Player, center: Vector3, tier: number): (Vector3?, (() -> ())?)
 	local raidActive = S.Raid ~= nil and S.Raid._state[owner] ~= nil
 	local best: Vector3? = nil
 	local bestHit: (() -> ())? = nil
@@ -57,10 +57,10 @@ local function findTarget(owner: Player, center: Vector3): (Vector3?, (() -> ())
 				local d = (hrp.Position - center).Magnitude
 				-- on foot near the station: only once they've stolen something, or they're
 				-- standing on the deck (inside 60 studs) during an active raid window
-				if d < Game.Raid.turretRange and (raidActive or d < 45) and d < bestDist then
+				if d < Game.Raid.turretRange[tier] and (raidActive or d < 45) and d < bestDist then
 					bestDist = d
 					best = hrp.Position
-					local damage = Game.Raid.turretFootDamage
+					local damage = Game.Raid.turretFootDamage[tier]
 					bestHit = function()
 						hum:TakeDamage(damage)
 					end
@@ -80,11 +80,10 @@ local function findTarget(owner: Player, center: Vector3): (Vector3?, (() -> ())
 			local root = (m :: Model).PrimaryPart
 			if pilot and root and not friendly(owner, pilot) then
 				local d = (root.Position - center).Magnitude
-				if d < Game.Raid.turretShipRange and (raidActive or m:GetAttribute("AttackedStation") == owner.UserId) and d < bestDist then
+				if d < Game.Raid.turretShipRange[tier] and (raidActive or m:GetAttribute("AttackedStation") == owner.UserId) and d < bestDist then
 					bestDist = d
 					best = root.Position
-					local data = S.Data.get(owner)
-					local dmg = StationConfig.EFFECTS.turretDamage[math.clamp(if data then StationConfig.tier(data.station, "defense") else 1, 1, 5)]
+					local dmg = StationConfig.EFFECTS.turretDamage[tier]
 					bestHit = function()
 						local hp = (m:GetAttribute("Health") :: number?) or 0
 						m:SetAttribute("Health", math.max(0, hp - dmg))
@@ -97,6 +96,7 @@ local function findTarget(owner: Player, center: Vector3): (Vector3?, (() -> ())
 	return best, bestHit
 end
 
+local nextFire: { [Player]: number } = {}
 local function fireStation(owner: Player)
 	local heads = turretsOf[owner]
 	local info = S.Station.get(owner)
@@ -104,7 +104,13 @@ local function fireStation(owner: Player)
 		return
 	end
 	local center = info.cframe.Position
-	local target, hit = findTarget(owner, center)
+	local data = S.Data.get(owner)
+	local tier = math.clamp(if data then StationConfig.tier(data.station, "defense") else 1, 1, 5)
+	-- faster shots at higher Defense tiers
+	if os.clock() < (nextFire[owner] or 0) then
+		return
+	end
+	local target, hit = findTarget(owner, center, tier)
 	if not target or not hit then
 		return
 	end
@@ -126,6 +132,7 @@ local function fireStation(owner: Player)
 	local head = bestHead :: BasePart
 	head.CFrame = CFrame.lookAt(head.Position, Vector3.new(target.X, head.Position.Y, target.Z))
 	bolt(head.Position, target, Color3.fromRGB(255, 70, 70))
+	nextFire[owner] = os.clock() + Game.Raid.turretInterval[tier]
 	hit()
 end
 
@@ -145,12 +152,13 @@ function DefenseService.init(services: any)
 	S = services
 	Players.PlayerRemoving:Connect(function(p)
 		turretsOf[p] = nil
+		nextFire[p] = nil
 	end)
 	pcall(function()
 		local acc = 0
 		RunService.Heartbeat:Connect(function(dt: number)
 			acc += dt
-			if acc < Game.Raid.turretInterval then
+			if acc < 0.2 then
 				return
 			end
 			acc = 0

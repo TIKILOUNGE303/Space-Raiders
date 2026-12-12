@@ -100,10 +100,12 @@ Game.Raid = {
 	windowSeconds = 90, -- after the first theft, raiders have this long to grab more
 	shieldMinutes = 10, -- then the station is protected for this long
 	newbieLevel = 3, -- players below this level can't raid or be raided
-	turretRange = 110, -- studs: turrets shoot raiders on foot this close to the station
-	turretShipRange = 180, -- and enemy ships this close
-	turretInterval = 0.8, -- seconds between turret shots
-	turretFootDamage = 8, -- per shot to raiders on foot (ship damage is the module's)
+	-- Base defense turrets, by Defense module tier 1-5 (turret count and ship damage are in
+	-- Station.EFFECTS).
+	turretRange = { 90, 105, 120, 135, 150 }, -- studs: shoot raiders on foot this close
+	turretShipRange = { 150, 175, 200, 225, 250 }, -- and enemy ships this close
+	turretInterval = { 1.0, 0.9, 0.8, 0.7, 0.6 }, -- seconds between shots
+	turretFootDamage = { 6, 8, 10, 13, 16 }, -- per shot to raiders on foot
 }
 
 -- Guardian drones that protect loot places (and crash sites). Index = drone tier 1-3.

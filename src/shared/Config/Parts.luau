@@ -23,6 +23,7 @@ export type PartDef = {
 	shield: number,
 	damage: number,
 	cost: { coins: number, crystals: number },
+	range: number?, -- weapons: how far shots reach (studs), grows with tier
 	mesh: string?, -- name of an imported model in ReplicatedStorage.PartModels
 	meshNew: string?, -- newer model (All_Ship_FBX_v4 set); used first when it's imported
 	look: string?, -- which procedural look to use when it differs from kind/type
@@ -67,6 +68,10 @@ Parts.TYPE_NAMES = {
 -- Blueprint price by tier (coins); T6 costs crystals.
 local TIER_COINS = { 0, 400, 1500, 6000, 25000, 0 }
 local TIER_CRYSTALS = { 0, 0, 0, 0, 0, 250 }
+
+-- Ship weapon reach by tier (studs). Damage grows with power(t) below.
+local WEAPON_RANGE = { 260, 310, 360, 420, 490, 560 }
+Parts.WEAPON_RANGE = WEAPON_RANGE
 
 -- Tier scaling: higher tiers are stronger AND lighter, never just bigger.
 local function power(t: number): number
@@ -368,6 +373,7 @@ local function addTiered(b: Base, line: string, mesh: string?)
 			cargo = if b.cargo then (b.cargo :: number) + 2 * (t - 1) else 0,
 			shield = math.floor((b.shield or 0) * tougher(t)),
 			damage = math.floor((b.damage or 0) * power(t)),
+			range = if b.type == "weapon" then WEAPON_RANGE[t] else nil,
 			cost = {
 				coins = math.floor(TIER_COINS[t] * priceMul),
 				crystals = math.floor(TIER_CRYSTALS[t] * priceMul),
