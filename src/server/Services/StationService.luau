@@ -714,7 +714,7 @@ local function build(player: Player, data: any, slot: number): StationInfo
 		prompt(launchConsole, "Launch", "Launch Ship", "Hangar", player)
 		hologram(launchConsole, "LAUNCH", Color3.fromRGB(76, 255, 122))
 		-- cargo drone dock: unloads the parked ship into the vault (Storage Bay Tier 2+)
-		local droneConsole = console(model, hcf * CFrame.new(plateW / 2 + 6, 0, -(PAD_DIST + 4)) * CFrame.Angles(0, math.rad(30), 0), accent, light)
+		local droneConsole = console(model, hcf * CFrame.new(plateW / 2 + 1.5, 0, -(PAD_DIST + 13)) * CFrame.Angles(0, math.rad(90), 0), accent, light)
 		prompt(droneConsole, "UnloadShip", "Unload Ship", "Cargo Drone", player)
 		hologram(droneConsole, "CARGO DRONE", Color3.fromRGB(255, 205, 80))
 	end

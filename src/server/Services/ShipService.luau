@@ -31,6 +31,33 @@ local function notify(player: Player, text: string, kind: string?)
 	Remotes.event("Notify"):FireClient(player, text, kind)
 end
 
+-- Rest a ship on its pad: if any piece (an imported model can be bigger than its grid
+-- cells) reaches below the pad top, lift the whole ship (Ryan saw one spawn in the floor).
+local function liftOnPad(model: Model, plate: BasePart)
+	pcall(function()
+		local up = plate.CFrame.UpVector
+		local plateTop = plate.Position + up * (plate.Size.Y / 2)
+		local lowest = math.huge
+		for _, d in model:GetDescendants() do
+			if d:IsA("BasePart") and d.Transparency < 1 then
+				local half = d.Size / 2
+				for _, sx in { -1, 1 } do
+					for _, sy in { -1, 1 } do
+						for _, sz in { -1, 1 } do
+							local corner = (d.CFrame * CFrame.new(half.X * sx, half.Y * sy, half.Z * sz)).Position
+							lowest = math.min(lowest, (corner - plateTop):Dot(up))
+						end
+					end
+				end
+			end
+		end
+		if lowest < -0.05 and lowest > -60 then
+			model:PivotTo(model:GetPivot() + up * (-lowest + 0.1))
+		end
+	end)
+end
+ShipService._liftOnPad = liftOnPad
+
 -- Clean a design coming from the client: keep only the fields we expect.
 local function sanitize(design: any): any?
 	if type(design) ~= "table" or type(design.parts) ~= "table" then
@@ -382,6 +409,7 @@ function ShipService.launch(player: Player, slot: number, buyMissing: boolean?):
 	local origin = ShipAssembler.gridOrigin(station.plate :: BasePart)
 	local model, seat = ShipAssembler.assemble(design, origin)
 	model.Name = "Ship_" .. player.Name
+	liftOnPad(model, station.plate :: BasePart)
 	-- stream the whole ship as one piece so it can't show up half-loaded or twice
 	pcall(function()
 		(model :: any).ModelStreamingMode = Enum.ModelStreamingMode.Atomic
@@ -609,6 +637,7 @@ function ShipService.init(services: any)
 				task.wait(0.1)
 				info.root.Anchored = true
 				info.model:PivotTo(ShipAssembler.gridCenter(ShipAssembler.gridOrigin(station.plate :: BasePart)))
+				liftOnPad(info.model, station.plate :: BasePart)
 				if character then
 					character:PivotTo(station.spawn)
 				end
