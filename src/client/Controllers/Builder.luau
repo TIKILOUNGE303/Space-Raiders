@@ -63,6 +63,7 @@ local warningsLabel: TextLabel
 local slotRow: Frame
 local nameBox: TextBox
 local deleteBtn: TextButton
+local statusLabel: TextLabel
 local mainRow: Frame
 local accentRow: Frame
 
@@ -238,6 +239,7 @@ local function partButton(def: Parts.PartDef, order: number, unlocked: boolean)
 	b.Activated:Connect(function()
 		if unlocked then
 			selectedId = def.id
+			Toast.show("Selected " .. def.name .. ". Now left-click on your ship to place it.", "info")
 			deleteMode = false
 			deleteBtn.Text = "Delete: Off  [X]"
 			clearGhost()
@@ -409,6 +411,11 @@ local function targetPlacement(result: RaycastResult): any?
 	return { id = def.id, x = x, y = math.max(0, y), z = z, r = rotation }
 end
 
+local function setStatus(text: string, color: Color3?)
+	statusLabel.Text = text
+	statusLabel.TextColor3 = color or T.text
+end
+
 local function updateGhost()
 	if not isOpen then
 		return
@@ -417,6 +424,13 @@ local function updateGhost()
 	if deleteMode or not result or not selectedId then
 		if ghost then
 			ghost.Parent = nil
+		end
+		if deleteMode then
+			setStatus("Delete mode: click a part to remove it", T.bad)
+		elseif not selectedId then
+			setStatus("Pick a part on the left", T.dim)
+		else
+			setStatus("Point your mouse at the glowing pad or your ship", T.dim)
 		end
 		return
 	end
@@ -442,7 +456,12 @@ local function updateGhost()
 	local g = ghost :: Model
 	g:PivotTo(ShipAssembler.cellCFrame(origin, def, p))
 	g.Parent = workspace
-	local ok = ShipValidate.canPlace(design, p)
+	local ok, why = ShipValidate.canPlace(design, p)
+	if ok then
+		setStatus("Left-click to place " .. def.name .. "   ·   R to rotate", T.good)
+	else
+		setStatus((why or "Can't place here") .. "   (parts must touch your ship)", T.bad)
+	end
 	if ghostHighlight then
 		ghostHighlight.FillColor = if ok then T.good else T.bad
 		ghostHighlight.OutlineColor = if ok then T.good else T.bad
@@ -592,6 +611,31 @@ function Builder.open()
 	f.Name = "BuilderPreview"
 	f.Parent = workspace
 	folder = f
+	-- faint build grid, only while the builder is open
+	local grid = Instance.new("Folder")
+	grid.Name = "GridLines"
+	grid.Parent = f
+	local g = Game.GRID
+	local W, L = g.x * Game.CELL, g.z * Game.CELL
+	local function line(cf: CFrame, size: Vector3)
+		local ln = Instance.new("Part")
+		ln.Anchored = true
+		ln.CanCollide = false
+		ln.CanQuery = false
+		ln.CanTouch = false
+		ln.Material = Enum.Material.Neon
+		ln.Color = T.edge
+		ln.Transparency = 0.7
+		ln.Size = size
+		ln.CFrame = cf
+		ln.Parent = grid
+	end
+	for x = 0, g.x do
+		line(origin * CFrame.new(x * Game.CELL, 0.03, L / 2), Vector3.new(0.08, 0.04, L))
+	end
+	for z = 0, g.z do
+		line(origin * CFrame.new(W / 2, 0.03, z * Game.CELL), Vector3.new(W, 0.04, 0.08))
+	end
 	gui.Enabled = true
 	hideShip(true)
 	local c = controls()
@@ -696,6 +740,17 @@ local function buildUI()
 		Size = UDim2.new(1, 0, 0, 80),
 		LayoutOrder = 6,
 		Parent = right,
+	})
+
+	statusLabel = Kit.label("", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 14),
+		Size = UDim2.new(0, 560, 0, 30),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Font = T.bold,
+		TextSize = 18,
+		TextStrokeTransparency = 0.3,
+		Parent = gui,
 	})
 
 	-- help (under stats)

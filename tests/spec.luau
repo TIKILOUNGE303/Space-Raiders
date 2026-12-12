@@ -61,21 +61,21 @@ end)
 
 test("overlap and bounds", function()
 	local d = Parts.starterDesign()
-	local ok1 = ShipValidate.canPlace(d, { id = "hull_t1", x = 8, y = 2, z = 10, r = 0 })
+	local ok1 = ShipValidate.canPlace(d, { id = "hull_t1", x = 8, y = 0, z = 10, r = 0 })
 	assert(not ok1, "overlap")
-	local ok2 = ShipValidate.canPlace(d, { id = "dual_t1", x = 16, y = 2, z = 10, r = 0 })
+	local ok2 = ShipValidate.canPlace(d, { id = "dual_t1", x = 16, y = 0, z = 10, r = 0 })
 	assert(not ok2, "out of bounds")
-	local ok3, why = ShipValidate.canPlace(d, { id = "hull_t1", x = 8, y = 2, z = 2, r = 0 })
+	local ok3, why = ShipValidate.canPlace(d, { id = "hull_t1", x = 8, y = 0, z = 2, r = 0 })
 	assert(ok3, why)
 end)
 
 test("weapons not on engines", function()
 	local d = Parts.starterDesign()
-	-- below the main engine only
-	local ok = ShipValidate.canPlace(d, { id = "laser_t1", x = 8, y = 1, z = 18, r = 0 })
+	-- on top of the main engine only
+	local ok = ShipValidate.canPlace(d, { id = "laser_t1", x = 8, y = 2, z = 18, r = 0 })
 	assert(not ok)
-	-- under the hull is fine
-	local ok2, why = ShipValidate.canPlace(d, { id = "laser_t1", x = 8, y = 1, z = 10, r = 0 })
+	-- on top of the hull is fine
+	local ok2, why = ShipValidate.canPlace(d, { id = "laser_t1", x = 8, y = 2, z = 10, r = 0 })
 	assert(ok2, why)
 end)
 
@@ -94,13 +94,13 @@ end)
 test("engine exhaust must stay clear", function()
 	local d = Parts.starterDesign()
 	-- right behind the main engine (z = 22)
-	local ok = ShipValidate.canPlace(d, { id = "hull_t1", x = 8, y = 2, z = 22, r = 0 })
+	local ok = ShipValidate.canPlace(d, { id = "hull_t1", x = 8, y = 0, z = 22, r = 0 })
 	assert(not ok, "behind engine")
 	-- an engine whose exhaust points into the hull
-	local ok2 = ShipValidate.canPlace(d, { id = "small_t1", x = 8, y = 2, z = 2, r = 0 })
+	local ok2 = ShipValidate.canPlace(d, { id = "small_t1", x = 8, y = 0, z = 2, r = 0 })
 	assert(not ok2, "engine facing into nose")
 	local d2 = Parts.starterDesign()
-	table.insert(d2.parts, { id = "hull_t1", x = 8, y = 2, z = 22, r = 0 })
+	table.insert(d2.parts, { id = "hull_t1", x = 8, y = 0, z = 22, r = 0 })
 	assert(not ShipValidate.check(d2))
 end)
 

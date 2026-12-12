@@ -154,25 +154,75 @@ local function build(player: Player, data: any, slot: number): StationInfo
 	part(model, cf * CFrame.new(0, -0.6, padZ), Vector3.new(plateW + 12, 1.2, plateL + 12), main, Enum.Material.Metal)
 	local plate = part(model, cf * CFrame.new(0, 0.1, padZ), Vector3.new(plateW, 0.2, plateL), TRIM, Enum.Material.DiamondPlate)
 	plate.Name = "BuildPlate"
-	-- grid lines every 2 cells
-	for x = 0, g.x, 2 do
-		part(model, cf * CFrame.new(-plateW / 2 + x * Game.CELL, 0.22, padZ), Vector3.new(0.12, 0.05, plateL), light, Enum.Material.Neon, { CanCollide = false, Transparency = 0.55 })
-	end
-	for z = 0, g.z, 2 do
-		part(model, cf * CFrame.new(0, 0.22, padZ - plateL / 2 + z * Game.CELL), Vector3.new(plateW, 0.05, 0.12), light, Enum.Material.Neon, { CanCollide = false, Transparency = 0.55 })
-	end
-	-- pad edge trim + corner light pylons
+	-- hangar dressing: landing outline, hazard stripes, side walls and gantry arches
+	local HAZARD = Color3.fromRGB(255, 194, 51)
+	local edgeX = plateW / 2 + 5.5
 	for _, sx in { -1, 1 } do
-		part(model, cf * CFrame.new(sx * (plateW / 2 + 5.5), 0.6, padZ), Vector3.new(1, 1.2, plateL + 12), accent, Enum.Material.SmoothPlastic)
-		for _, sz in { -1, 1 } do
-			local pc = cf * CFrame.new(sx * (plateW / 2 + 5.5), 0, padZ + sz * (plateL / 2 + 5.5))
-			part(model, pc * CFrame.new(0, 2.5, 0), Vector3.new(1.4, 5, 1.4), TRIM, Enum.Material.Metal)
-			part(model, pc * CFrame.new(0, 5.4, 0), Vector3.new(1.6, 0.8, 1.6), light, Enum.Material.Neon)
+		-- glowing outline of the build/landing zone
+		part(model, cf * CFrame.new(sx * (plateW / 2 + 0.2), 0.25, padZ), Vector3.new(0.4, 0.1, plateL + 0.8), light, Enum.Material.Neon, { CanCollide = false })
+		-- low side walls with a light strip
+		part(model, cf * CFrame.new(sx * edgeX, 2, padZ), Vector3.new(1.2, 4, plateL + 12), main, Enum.Material.Metal)
+		part(model, cf * CFrame.new(sx * edgeX, 4.15, padZ), Vector3.new(1.6, 0.3, plateL + 12), accent, Enum.Material.SmoothPlastic)
+		part(model, cf * CFrame.new(sx * (edgeX - 0.65), 2.2, padZ), Vector3.new(0.1, 0.25, plateL + 10), light, Enum.Material.Neon, { CanCollide = false })
+	end
+	for _, sz in { -1, 1 } do
+		part(model, cf * CFrame.new(0, 0.25, padZ + sz * (plateL / 2 + 0.2)), Vector3.new(plateW + 0.8, 0.1, 0.4), light, Enum.Material.Neon, { CanCollide = false })
+	end
+	-- yellow/black hazard stripes along the open launch edge
+	local stripes = math.floor((plateW + 10) / 2)
+	for i = 0, stripes - 1 do
+		local x = -(plateW + 10) / 2 + 1 + i * 2
+		part(model, cf * CFrame.new(x, 0.02, padZ - plateL / 2 - 3.5), Vector3.new(2, 0.1, 4), if i % 2 == 0 then HAZARD else TRIM, Enum.Material.SmoothPlastic, { CanCollide = false })
+	end
+	-- center guide line
+	for z = -plateL / 2 + 3, plateL / 2 - 3, 6 do
+		part(model, cf * CFrame.new(0, 0.24, padZ + z), Vector3.new(0.35, 0.05, 2.6), HAZARD, Enum.Material.Neon, { CanCollide = false, Transparency = 0.2 })
+	end
+	-- two gantry arches over the pad, with work lights underneath
+	for i, zf in { -0.3, 0.3 } do
+		local z = padZ + zf * plateL
+		for _, sx in { -1, 1 } do
+			part(model, cf * CFrame.new(sx * edgeX, 11, z), Vector3.new(2, 22, 2.4), TRIM, Enum.Material.Metal)
+			part(model, cf * CFrame.new(sx * edgeX, 11, z - 1.25), Vector3.new(0.3, 18, 0.1), light, Enum.Material.Neon, { CanCollide = false })
+			part(model, cf * CFrame.new(sx * edgeX, 0.5, z), Vector3.new(3.2, 1, 3.4), accent, Enum.Material.SmoothPlastic)
+		end
+		local beam = part(model, cf * CFrame.new(0, 22.5, z), Vector3.new(edgeX * 2 + 2, 2.4, 2.8), main, Enum.Material.Metal)
+		part(model, cf * CFrame.new(0, 21.15, z), Vector3.new(plateW, 0.3, 0.8), light, Enum.Material.Neon, { CanCollide = false })
+		local spot = Instance.new("SpotLight")
+		spot.Face = Enum.NormalId.Bottom
+		spot.Range = 30
+		spot.Angle = 100
+		spot.Brightness = 2
+		spot.Color = light:Lerp(Color3.new(1, 1, 1), 0.6)
+		spot.Parent = beam
+		if i == 1 then
+			-- crane trolley hanging from the outer arch
+			part(model, cf * CFrame.new(6, 20.3, z), Vector3.new(4, 2, 3.2), HAZARD, Enum.Material.SmoothPlastic)
+			part(model, cf * CFrame.new(6, 16, z), Vector3.new(0.2, 7, 0.2), TRIM, Enum.Material.Metal, { CanCollide = false })
+			part(model, cf * CFrame.new(6, 12.3, z), Vector3.new(1.6, 0.6, 1.6), TRIM, Enum.Material.Metal, { CanCollide = false })
+		else
+			-- HANGAR sign on the inner arch, facing out over the pad
+			local signPart = part(model, cf * CFrame.new(0, 25.3, z), Vector3.new(18, 3.2, 0.4), TRIM, Enum.Material.Metal)
+			local sgui = Instance.new("SurfaceGui")
+			sgui.Face = Enum.NormalId.Front
+			sgui.LightInfluence = 0
+			sgui.Parent = signPart
+			local sl = Instance.new("TextLabel")
+			sl.Size = UDim2.fromScale(1, 1)
+			sl.BackgroundTransparency = 1
+			sl.Text = "HANGAR 01"
+			sl.TextScaled = true
+			sl.Font = Enum.Font.GothamBlack
+			sl.TextColor3 = light
+			sl.Parent = sgui
 		end
 	end
-	-- landing chevrons at the open end
-	for i = -2, 2 do
-		part(model, cf * CFrame.new(i * 6, 0.25, padZ - plateL / 2 - 3) * CFrame.Angles(0, math.rad(45), 0), Vector3.new(0.5, 0.05, 3), light, Enum.Material.Neon, { CanCollide = false })
+	-- corner landing lights
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			local pc = cf * CFrame.new(sx * edgeX, 0, padZ + sz * (plateL / 2 + 5.5))
+			part(model, pc * CFrame.new(0, 5.4, 0), Vector3.new(1.8, 0.8, 1.8), light, Enum.Material.Neon)
+		end
 	end
 
 	-- hangar consoles where the pad meets the deck
