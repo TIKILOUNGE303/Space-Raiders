@@ -33,6 +33,8 @@ type Drone = {
 	backOff: number,
 	respawn: boolean,
 	dead: boolean,
+	alertPlayer: any?,
+	alertUntil: number?,
 }
 local drones: { Drone } = {}
 local clock = 0
@@ -299,6 +301,15 @@ end
 -- Closest thing to attack: a player on foot within range, or (high-tier shooters only)
 -- a piloted ship within shipRange.
 local function findTarget(d: Drone): (BasePart | Model)?
+	-- woken up by someone opening loot nearby: chase them for a while (on foot)
+	if d.alertPlayer and d.alertUntil and clock < d.alertUntil then
+		local char = d.alertPlayer.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if hrp and hum and hum.Health > 0 and not hum.SeatPart and (hrp.CFrame.Position - d.home).Magnitude < 220 then
+			return hrp
+		end
+	end
 	local shootsShips = d.kind == "gun" and d.tier >= (D.shipMinTier or 1)
 	local leash = if d.kind == "melee" then D.meleeLeash else D.leash
 	local best, bestDist = nil, math.huge
@@ -613,6 +624,20 @@ function DroneService.step(dt: number)
 			end
 		end
 	end
+end
+
+-- Someone opened loot at `pos`: guards whose home is near come after that player for 20 s.
+function DroneService.alert(pos: Vector3, player: any): number
+	local n = 0
+	for _, d in drones do
+		if not d.dead and (d.home - pos).Magnitude < 150 then
+			d.alertPlayer = player
+			d.alertUntil = clock + 20
+			d.nextLook = clock
+			n += 1
+		end
+	end
+	return n
 end
 
 function DroneService.count(): number

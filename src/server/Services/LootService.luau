@@ -203,6 +203,7 @@ local function makeCrate(cf: CFrame, contents: { Content }, opts: CrateOptions?)
 	pp.HoldDuration = o.hold or 0.5
 	pp.MaxActivationDistance = 16
 	pp.RequiresLineOfSight = false
+	pp:SetAttribute("OnFoot", true) -- hidden while you're in your ship (PromptFilter)
 	pp.Parent = box
 
 	model.Parent = workspace:WaitForChild("Loot")
@@ -255,9 +256,28 @@ local function pushViewers(crate: Crate)
 end
 
 -- Opening a loot box shows its items in a grid next to your bag (drag or tap to take).
+-- True while the player sits in a seat (flying). Loot is on foot only (Ryan's live test).
+local function seated(player: Player): boolean
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	return hum ~= nil and hum.SeatPart ~= nil
+end
+LootService.seated = seated
+
 local function onGrab(crate: Crate, player: Player)
 	if not crates[crate.model] or not S.Data.get(player) then
 		return
+	end
+	if seated(player) then
+		Remotes.event("Notify"):FireClient(player, "Get out of your ship to open loot.", "bad")
+		return
+	end
+	-- opening loot at a guarded place wakes up the guards
+	if S.Drones and S.Drones.alert then
+		local box = crate.model.PrimaryPart
+		if box then
+			pcall(S.Drones.alert, box.Position, player)
+		end
 	end
 	crateHold(crate)
 	openFor[player] = crate
@@ -291,6 +311,9 @@ function LootService.openHold(player: Player): (any?, number, string?)
 	local box = crate.model.PrimaryPart
 	if hrp and box and (hrp.Position - box.Position).Magnitude > 30 then
 		return nil, 0, "Get closer to the loot box."
+	end
+	if seated(player) then
+		return nil, 0, "Get out of your ship to take loot."
 	end
 	local hold, rows = crateHold(crate)
 	return hold, rows, nil

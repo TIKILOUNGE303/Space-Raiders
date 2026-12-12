@@ -147,7 +147,7 @@ local BASE: { Base } = {
 	-- shields and weapons mount on any face of hulls, armor, cargo or structure
 	{ type = "utility", kind = "shield_s", name = "Mini Shield", size = { 1, 1, 1 }, mass = 0.6, health = 15, power = -3, shield = 40, price = 0.8, look = "shield", mesh = "Shield_S_SM_T%d" },
 	{ type = "utility", kind = "shield", name = "Shield Emitter", size = { 2, 2, 2 }, mass = 1.5, health = 30, power = -6, shield = 100, price = 1.5, mesh = "Shield_SM_T%d" },
-	{ type = "weapon", kind = "laser", name = "Laser Cannon", size = { 1, 1, 4 }, mass = 1.5, health = 40, power = -4, damage = 10, price = 1.5, mesh = "Gun_L_SM_T%d" },
+	{ type = "weapon", kind = "laser", name = "Laser Cannon", size = { 1, 1, 4 }, mass = 1.5, health = 40, power = -2, damage = 10, price = 1.5, mesh = "Gun_L_SM_T%d" },
 	{ type = "weapon", kind = "laser_twin", name = "Twin Laser", size = { 2, 1, 4 }, mass = 2.8, health = 70, power = -8, damage = 22, price = 2.5, look = "laser_twin", mesh = "Twin_Laser_SM_T%d" },
 	{ type = "weapon", kind = "missile", name = "Missile Pod", size = { 2, 2, 3 }, mass = 3, health = 60, power = -3, damage = 30, price = 3, look = "missile", mesh = "Missile_Pod_SM_T%d" },
 }
@@ -183,6 +183,7 @@ local STARTER = {
 	wing_s = true,
 	wing_s_r = true,
 	nose = true,
+	laser_t1 = true, -- Ryan: a basic ship gun from the start (fires slowly, like the hand blaster)
 }
 
 Parts.byId = {} :: { [string]: PartDef }
@@ -460,6 +461,7 @@ function Parts.starterDesign()
 			{ id = "small_t1", x = 7, y = 0, z = 16, r = 0 },
 			{ id = "small_t1", x = 10, y = 0, z = 16, r = 0 },
 			{ id = "single_t1", x = 8, y = 0, z = 18, r = 0 },
+			{ id = "laser_t1", x = 8, y = 2, z = 10, r = 0 },
 		},
 	}
 end

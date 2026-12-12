@@ -177,7 +177,16 @@ function WeaponService.fire(player: Player, aim: any)
 		return
 	end
 	local now = os.clock()
-	if now - (lastShot[player] or 0) < W.cooldown then
+	local best = 1
+	for _, pm in (info.model :: Model):GetChildren() do
+		local pid = pm:GetAttribute("PartId")
+		local pdef = if type(pid) == "string" then Parts.byId[pid] else nil
+		if pdef and pdef.type == "weapon" then
+			best = math.max(best, pdef.tier)
+		end
+	end
+	local cooldown = if W.cooldownByTier then W.cooldownByTier[math.clamp(best, 1, 6)] else W.cooldown
+	if now - (lastShot[player] or 0) < cooldown then
 		return
 	end
 	lastShot[player] = now

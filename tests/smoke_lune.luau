@@ -173,8 +173,7 @@ print("Ship on pad at", ship2.PrimaryPart.CFrame.Position, "plate at", info.plat
 
 -- weapons: pilot fires, a bolt appears
 local shipsFolder = Instance.new("Folder"); shipsFolder.Name = "Ships"; shipsFolder.Parent = game.Workspace
-local armed = Parts.starterDesign()
-table.insert(armed.parts, { id = "laser_t1", x = 10, y = 1, z = 10, r = 0 })
+local armed = Parts.starterDesign() -- comes with one Laser Cannon on top
 local gunShip, gunSeat = ShipAssembler.assemble(armed, o2)
 gunShip.Parent = shipsFolder
 local hum = Instance.new("Humanoid")
@@ -194,11 +193,14 @@ assert(after - before == 1, "one laser should fire one bolt")
 
 -- missile pod: a burst of rockets (no beam)
 local m2 = Parts.starterDesign()
+for i = #m2.parts, 1, -1 do
+	if m2.parts[i].id == "laser_t1" then table.remove(m2.parts, i) end
+end
 table.insert(m2.parts, { id = "missile_t1", x = 8, y = 2, z = 10, r = 0 })
 local mShip, _ = ShipAssembler.assemble(m2, o2)
 mShip.Parent = shipsFolder
 pcall(Weapon.init, { Ship = { get = function() return { model = mShip, root = mShip.PrimaryPart, seat = fakeSeat } end } })
-task.wait(0.5)
+task.wait(1) -- T1 guns fire slowly
 Weapon.fire(shooter, nil)
 task.wait(0.4)
 local rockets = 0

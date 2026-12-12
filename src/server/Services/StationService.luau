@@ -517,6 +517,11 @@ local function build(player: Player, data: any, slot: number): StationInfo
 	local main = Util.color(st.main, "#2E3A48")
 	local accent = Util.color(st.accent, "#E8EEF5")
 	local light = Util.color(st.light, "#3DE0FF")
+	-- each module can wear its own paint (painted at its pad); otherwise the station's
+	local function modColors(m: any): (Color3, Color3, Color3)
+		local p = if type(m) == "table" and type(m.paint) == "table" then m.paint else {}
+		return Util.color(p.main or st.main, "#2E3A48"), Util.color(p.accent or st.accent, "#E8EEF5"), Util.color(p.light or st.light, "#3DE0FF")
+	end
 	local cf = orbitCFrame(slot)
 
 	local model = Instance.new("Model")
@@ -598,6 +603,7 @@ local function build(player: Player, data: any, slot: number): StationInfo
 	local plate: BasePart? = nil
 	local hangarModule = StationConfig.module(st, "hangar")
 	if hangarModule then
+		local main, accent, light = modColors(hangarModule)
 		local hcf = padRot(cf, hangarModule.snap)
 		local g = Game.GRID
 		local plateW, plateL = g.x * Game.CELL, g.z * Game.CELL
@@ -630,31 +636,25 @@ local function build(player: Player, data: any, slot: number): StationInfo
 		for z = -plateL / 2 + 3, plateL / 2 - 3, 6 do
 			part(model, hcf * CFrame.new(0, 0.24, padZ + z), Vector3.new(0.35, 0.05, 2.6), HAZARD, Enum.Material.Neon, { CanCollide = false, Transparency = 0.2 })
 		end
-		-- two gantry arches over the pad, with work lights underneath
+		-- tall work-light posts beside the pad (nothing overhead: landing stays easy, Ryan Dec 12)
 		for i, zf in { -0.3, 0.3 } do
 			local z = padZ + zf * plateL
 			for _, sx in { -1, 1 } do
-				part(model, hcf * CFrame.new(sx * edgeX, 11, z), Vector3.new(2, 22, 2.4), TRIM, Enum.Material.Metal)
-				part(model, hcf * CFrame.new(sx * edgeX, 11, z - 1.25), Vector3.new(0.3, 18, 0.1), light, Enum.Material.Neon, { CanCollide = false })
+				part(model, hcf * CFrame.new(sx * edgeX, 7, z), Vector3.new(2, 14, 2.4), TRIM, Enum.Material.Metal)
+				part(model, hcf * CFrame.new(sx * edgeX, 7, z - 1.25), Vector3.new(0.3, 11, 0.1), light, Enum.Material.Neon, { CanCollide = false })
 				part(model, hcf * CFrame.new(sx * edgeX, 0.5, z), Vector3.new(3.2, 1, 3.4), accent, Enum.Material.SmoothPlastic)
+				local lamp = part(model, hcf * CFrame.new(sx * (edgeX - 0.6), 14.3, z), Vector3.new(2.4, 0.8, 2.4), light, Enum.Material.Neon, { CanCollide = false })
+				local spot = Instance.new("SpotLight")
+				spot.Face = Enum.NormalId.Bottom
+				spot.Range = 26
+				spot.Angle = 90
+				spot.Brightness = 1.6
+				spot.Color = light:Lerp(Color3.new(1, 1, 1), 0.6)
+				spot.Parent = lamp
 			end
-			local beam = part(model, hcf * CFrame.new(0, 22.5, z), Vector3.new(edgeX * 2 + 2, 2.4, 2.8), main, Enum.Material.Metal)
-			part(model, hcf * CFrame.new(0, 21.15, z), Vector3.new(plateW, 0.3, 0.8), light, Enum.Material.Neon, { CanCollide = false })
-			local spot = Instance.new("SpotLight")
-			spot.Face = Enum.NormalId.Bottom
-			spot.Range = 30
-			spot.Angle = 100
-			spot.Brightness = 2
-			spot.Color = light:Lerp(Color3.new(1, 1, 1), 0.6)
-			spot.Parent = beam
-			if i == 1 then
-				-- crane trolley hanging from the outer arch
-				part(model, hcf * CFrame.new(6, 20.3, z), Vector3.new(4, 2, 3.2), HAZARD, Enum.Material.SmoothPlastic)
-				part(model, hcf * CFrame.new(6, 16, z), Vector3.new(0.2, 7, 0.2), TRIM, Enum.Material.Metal, { CanCollide = false })
-				part(model, hcf * CFrame.new(6, 12.3, z), Vector3.new(1.6, 0.6, 1.6), TRIM, Enum.Material.Metal, { CanCollide = false })
-			else
-				-- HANGAR sign on the inner arch, facing out over the pad
-				local signPart = part(model, hcf * CFrame.new(0, 25.3, z), Vector3.new(18, 3.2, 0.4), TRIM, Enum.Material.Metal)
+			if i == 2 then
+				-- HANGAR sign on a low stand beside the pad (out of the walkway)
+				local signPart = part(model, hcf * CFrame.new(-(edgeX + 9), 3.2, padZ + plateL / 2 - 2), Vector3.new(12, 2.6, 0.4), TRIM, Enum.Material.Metal)
 				local sgui = Instance.new("SurfaceGui")
 				sgui.Face = Enum.NormalId.Front
 				sgui.LightInfluence = 0
@@ -690,8 +690,9 @@ local function build(player: Player, data: any, slot: number): StationInfo
 				end
 			end
 			if ht >= 5 then
+				-- top tier: glowing landing rings on the pad (no roof, so landing stays easy)
 				for k = -1, 1 do
-					part(model, hcf * CFrame.new(0, 26, padZ + k * plateL * 0.3), Vector3.new(edgeX * 2 + 2, 0.6, 1.4), sig, Enum.Material.Neon, { CanCollide = false })
+					part(model, hcf * CFrame.new(0, 0.26, padZ + k * plateL * 0.3), Vector3.new(plateW - 2, 0.05, 1), sig, Enum.Material.Neon, { CanCollide = false })
 				end
 			end
 		end
@@ -711,6 +712,10 @@ local function build(player: Player, data: any, slot: number): StationInfo
 		local launchConsole = console(model, hcf * CFrame.new(plateW / 2 + 1, 0, -(PAD_DIST + 3)) * CFrame.Angles(0, math.rad(30), 0), accent, light)
 		prompt(launchConsole, "Launch", "Launch Ship", "Hangar", player)
 		hologram(launchConsole, "LAUNCH", Color3.fromRGB(76, 255, 122))
+		-- cargo drone dock: unloads the parked ship into the vault (Storage Bay Tier 2+)
+		local droneConsole = console(model, hcf * CFrame.new(plateW / 2 + 6, 0, -(PAD_DIST + 4)) * CFrame.Angles(0, math.rad(30), 0), accent, light)
+		prompt(droneConsole, "UnloadShip", "Unload Ship", "Cargo Drone", player)
+		hologram(droneConsole, "CARGO DRONE", Color3.fromRGB(255, 205, 80))
 	end
 
 	-- station upgrades console at the foot of the command spire
@@ -758,14 +763,15 @@ local function build(player: Player, data: any, slot: number): StationInfo
 	local farmPlots: { CFrame } = {}
 	local turrets: { BasePart } = {}
 	for _, m in st.modules do
+		local mm, ma, ml = modColors(m)
 		if m.id == "storage" then
-			storageTerminal = buildStorage(model, cf, m, main, accent, light, player)
+			storageTerminal = buildStorage(model, cf, m, mm, ma, ml, player)
 		elseif m.id == "workshop" then
-			workshopTerminal = buildWorkshop(model, cf, m, main, accent, light, player)
+			workshopTerminal = buildWorkshop(model, cf, m, mm, ma, ml, player)
 		elseif m.id == "farm" then
-			farmPlots = buildFarm(model, cf, m, main, accent, light)
+			farmPlots = buildFarm(model, cf, m, mm, ma, ml)
 		elseif m.id == "defense" then
-			turrets = buildDefense(model, cf, m, accent, light)
+			turrets = buildDefense(model, cf, m, ma, ml)
 		end
 	end
 
@@ -882,6 +888,11 @@ local function build(player: Player, data: any, slot: number): StationInfo
 	model.PrimaryPart = plate or deck
 	-- special paints: gradients fade out from the centre, prints, rainbow lights cycle
 	pcall(PaintFx.apply, model, { main = st.main, accent = st.accent, light = st.light }, "station")
+	for _, m in st.modules do
+		if type(m.paint) == "table" then
+			pcall(PaintFx.apply, model, { main = m.paint.main, accent = m.paint.accent, light = m.paint.light }, "station")
+		end
+	end
 	model.Parent = workspace:WaitForChild("Stations")
 	for _, pad in buildPads do
 		pcall(function()
@@ -911,8 +922,15 @@ end
 StationService.onRebuilt = nil :: ((Player) -> ())?
 
 function StationService.spawn(player: Player, data: any)
+	-- fill slots far apart first (opposite sides, then the gaps) so players start spread out
 	local slot = 0
+	local order: { number } = if W.orbitSlots == 8 then { 1, 5, 3, 7, 2, 6, 4, 8 } else {}
 	for i = 1, W.orbitSlots do
+		if not table.find(order, i) then
+			table.insert(order, i)
+		end
+	end
+	for _, i in order do
 		if not slotOwner[i] then
 			slot = i
 			break
@@ -940,6 +958,64 @@ function StationService.rebuild(player: Player)
 	if StationService.onRebuilt then
 		task.spawn(StationService.onRebuilt :: (Player) -> (), player)
 	end
+end
+
+-- Cargo drone (Ryan, Dec 12): at the hangar, send everything in the parked ship's hold
+-- (not its safe slots) to the vault. Needs Storage Bay Tier 2. Returns ok, message.
+StationService.UNLOAD_TIER = 2
+function StationService.unloadShip(player: Player): (boolean, string)
+	local data = S.Data.get(player)
+	local info = stations[player]
+	if not data or not info then
+		return false, "Still loading..."
+	end
+	if StationConfig.tier(data.station, "storage") < StationService.UNLOAD_TIER then
+		return false, "Upgrade your Storage Bay to Tier " .. StationService.UNLOAD_TIER .. " to get a Cargo Drone."
+	end
+	local ship = S.Ship and S.Ship.get(player)
+	if not ship or not ship.root or not info.plate or (ship.root.Position - info.plate.Position).Magnitude > 70 then
+		return false, "Park your ship on your hangar pad first."
+	end
+	local rows = S.Data.vaultRows(data)
+	local moved, left = 0, 0
+	for i = #data.cargo.items, 1, -1 do
+		local e = data.cargo.items[i]
+		local got = CargoGrid.add(data.vault, rows, e.id, e.n, e.data)
+		moved += got
+		if got >= e.n then
+			table.remove(data.cargo.items, i)
+		else
+			e.n -= got
+			left += e.n
+		end
+	end
+	if moved == 0 then
+		return false, if left > 0 then "Your vault is full!" else "Your ship hold is empty."
+	end
+	S.Data.push(player)
+	-- a little drone zips from the ship to the storage bay
+	local to = info.storageTerminal
+	if to then
+		pcall(function()
+			local drone = Instance.new("Part")
+			drone.Name = "CargoDrone"
+			drone.Shape = Enum.PartType.Ball
+			drone.Size = Vector3.new(2, 2, 2)
+			drone.Material = Enum.Material.Neon
+			drone.Color = Color3.fromRGB(255, 205, 80)
+			drone.Anchored = true
+			drone.CanCollide = false
+			drone.CanQuery = false
+			drone.CFrame = ship.root.CFrame + Vector3.new(0, 6, 0)
+			drone.Parent = info.model
+			game:GetService("TweenService"):Create(drone, TweenInfo.new(2.5, Enum.EasingStyle.Sine), { CFrame = (to :: BasePart).CFrame + Vector3.new(0, 6, 0) }):Play()
+			game:GetService("Debris"):AddItem(drone, 3)
+		end)
+	end
+	if left > 0 then
+		return true, "Cargo Drone moved " .. moved .. " items. The vault is full, so " .. left .. " stayed in the ship."
+	end
+	return true, "Cargo Drone moved " .. moved .. " items to your vault!"
 end
 
 -- Is the player at a console where they can repaint (UPGRADES console or workshop terminal)?
@@ -1139,7 +1215,7 @@ function StationService.init(services: any)
 	end
 
 	local PAINT_SLOTS = { main = true, accent = true, light = true }
-	Remotes.func("SetStationPaint").OnServerInvoke = function(player: Player, slot: any, hex: any)
+	Remotes.func("SetStationPaint").OnServerInvoke = function(player: Player, slot: any, hex: any, moduleId: any)
 		local data = S.Data.get(player)
 		if not data or type(slot) ~= "string" or not PAINT_SLOTS[slot] or type(hex) ~= "string" then
 			return false, "Bad paint"
@@ -1154,10 +1230,19 @@ function StationService.init(services: any)
 		if not StationService.isAtPaintSpot(player) then
 			return false, "Go to the UPGRADES console or your workshop terminal to paint."
 		end
-		data.station[slot] = hex
+		-- a module's pad paints just that module; the UPGRADES console paints the centre deck
+		-- (and every module that hasn't been painted on its own)
+		local m = if type(moduleId) == "string" and moduleId ~= "command" then StationConfig.module(data.station, moduleId) else nil
+		if m then
+			m.paint = if type(m.paint) == "table" then m.paint else {}
+			m.paint[slot] = hex
+		else
+			data.station[slot] = hex
+		end
 		StationService.rebuild(player)
 		S.Data.push(player)
-		return true, "Station painted!"
+		local def = m and StationConfig.MODULES[m.id]
+		return true, if def then def.name .. " painted!" else "Centre deck painted!"
 	end
 
 	game:GetService("ProximityPromptService").PromptTriggered:Connect(function(pp: ProximityPrompt, player: Player)
@@ -1197,6 +1282,9 @@ function StationService.init(services: any)
 			end
 		elseif action == "OpenCrate" then
 			Remotes.event("OpenUI"):FireClient(player, "crate")
+		elseif action == "UnloadShip" then
+			local ok, msg = StationService.unloadShip(player)
+			Remotes.event("Notify"):FireClient(player, msg, if ok then "good" else "bad")
 		elseif action == "Launch" then
 			local data = S.Data.get(player)
 			if data then

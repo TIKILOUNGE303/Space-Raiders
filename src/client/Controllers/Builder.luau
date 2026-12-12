@@ -24,6 +24,7 @@ local ShipAssembler = require(Shared:WaitForChild("ShipAssembler"))
 local GridMath = require(Shared:WaitForChild("GridMath"))
 local PartVisuals = require(Shared:WaitForChild("PartVisuals"))
 local Util = require(Shared:WaitForChild("Util"))
+local CargoGrid = require(Shared:WaitForChild("CargoGrid"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Kit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Kit"))
 local State = require(script.Parent:WaitForChild("State"))
@@ -215,7 +216,14 @@ local function refreshStats()
 	if not design then
 		return
 	end
-	local stats = ShipStats.compute(design, 0)
+	-- same math as launching: include what's in your ship hold right now
+	local hold = State.profile and State.profile.data and State.profile.data.cargo
+	local cargoMass = 0
+	if type(hold) == "table" and type(hold.items) == "table" then
+		local ok, m = pcall(CargoGrid.mass, hold)
+		cargoMass = if ok then m else 0
+	end
+	local stats = ShipStats.compute(design, cargoMass)
 	speedBar.set(stats.speedFill, LEVEL_COLORS[stats.speedLevel], LEVEL_TEXT[stats.speedLevel])
 	if stats.powerLevel == "none" then
 		powerBar.set(0, T.dim, "No power needed")

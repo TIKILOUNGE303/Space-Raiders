@@ -167,18 +167,26 @@ local function marker(pos: Vector3, text: string, color: Color3, kind: string): 
 	return m
 end
 
--- Where a crate sits on whatever is below `pos` (so it never ends up inside a rock).
--- `from` = how high above `pos` to look down from (inside a cave: just under the roof).
+-- Where a crate sits: on the solid floor just below `pos` (spots are given at floor level).
+-- Looks down from just above the spot, so roofs, hulls and the cave hill never catch it, and
+-- skips art, invisible and non-solid parts so crates don't float (Ryan's live test, Dec 12).
 local function groundSpot(pos: Vector3, within: Instance, from: number?): CFrame
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { within }
-	local up = from or 40
-	local hit = workspace:Raycast(pos + Vector3.new(0, up, 0), Vector3.new(0, -(up + 80), 0), params)
-	if hit then
-		return CFrame.new(hit.Position + Vector3.new(0, 1.3, 0))
+	local start = pos + Vector3.new(0, from or 3, 0)
+	for _ = 1, 8 do
+		local hit = workspace:Raycast(start, Vector3.new(0, -60, 0), params)
+		if not hit then
+			break
+		end
+		local p = hit.Instance
+		if not p or (p:IsA("BasePart") and p.CanCollide and p.Transparency < 1) then
+			return CFrame.new(hit.Position + Vector3.new(0, 1.3, 0))
+		end
+		start = hit.Position - Vector3.new(0, 0.05, 0)
 	end
-	return CFrame.new(pos)
+	return CFrame.new(pos + Vector3.new(0, 1.3, 0))
 end
 
 -- Flat landing disc on top of a round body. Returns the top center (ground level).
@@ -357,11 +365,12 @@ local function wreck(parent: Instance, cf: CFrame, scale: number, burning: boole
 		smoke.Parent = hull
 	end
 	m.Parent = parent
+	-- crates sit around the wreck, outside the imported model's footprint (44 x 48)
 	return {
-		(cf * CFrame.new(-8 * scale, 0, -6 * scale)).Position,
-		(cf * CFrame.new(9 * scale, 0, -2 * scale)).Position,
-		(cf * CFrame.new(-4 * scale, 0, 22 * scale)).Position,
-		(cf * CFrame.new(10 * scale, 0, 18 * scale)).Position,
+		(cf * CFrame.new(-26 * scale, 0, -8 * scale)).Position,
+		(cf * CFrame.new(27 * scale, 0, 0)).Position,
+		(cf * CFrame.new(-24 * scale, 0, 20 * scale)).Position,
+		(cf * CFrame.new(25 * scale, 0, 22 * scale)).Position,
 	}
 end
 
@@ -648,7 +657,7 @@ local function buildCaveMoon()
 	for _, cf in deposits do
 		deposit(m, cf)
 	end
-	areaLoot(crates, m, "cave", Game.Areas.caveRespawn, "Cave Cache", 3)
+	areaLoot(crates, m, "cave", Game.Areas.caveRespawn, "Cave Cache")
 	marker(top, "Crystal Cave", Color3.fromRGB(212, 107, 255), "poi")
 	guards(top, 2, 2)
 end
@@ -714,7 +723,7 @@ local function buildEmber()
 	for _, cf in deposits do
 		deposit(m, cf)
 	end
-	areaLoot(crates, m, "cave", Game.Areas.caveRespawn, "Cave Cache", 3)
+	areaLoot(crates, m, "cave", Game.Areas.caveRespawn, "Cave Cache")
 	marker(top, "Ember", Color3.fromRGB(255, 120, 60), "poi")
 	guards(top, 2, 3)
 end
@@ -781,7 +790,7 @@ local function buildMars()
 	for _, cf in deposits do
 		deposit(m, cf)
 	end
-	areaLoot(crates, m, "cave", Game.Areas.caveRespawn, "Canyon Cache", 3)
+	areaLoot(crates, m, "cave", Game.Areas.caveRespawn, "Canyon Cache")
 	marker(ctop, "Mars Canyon", Color3.fromRGB(255, 120, 80), "poi")
 	guards(ctop, 2, 2)
 end
@@ -870,7 +879,7 @@ function POIService.startCrash(at: Vector3?): Model?
 			crashActive = false
 		end)
 	end
-	legendary = S.Loot.spawnCrate(groundSpot(top, site), S.Loot.roll("crash"), nil, {
+	legendary = S.Loot.spawnCrate(groundSpot(spots[4], site), S.Loot.roll("crash"), nil, {
 		label = "Legendary Cache",
 		hold = Game.Events.cacheHold,
 		legendary = true,

@@ -48,6 +48,14 @@ test("part catalog", function()
 	eq(Parts.byId.wing_r_cc.meshNew, "Wing_CC_4x1x4_R")
 end)
 
+test("a full hold slows a ship but never grounds one that flies empty", function()
+	local d = Parts.starterDesign()
+	local heavy = ShipStats.compute(d, 100000)
+	assert(heavy.canFly, "still flies")
+	eq(heavy.speedLevel, "slow", "slowest with a huge load")
+	assert(string.find(heavy.warnings[1] or "", "cargo"), heavy.warnings[1])
+end)
+
 test("starter design is valid and flies balanced", function()
 	local d = Parts.starterDesign()
 	local starterUnlocks = {}
@@ -88,6 +96,12 @@ end)
 
 test("weapons not on engines", function()
 	local d = Parts.starterDesign()
+	-- (take the starter gun off so the spot is free)
+	for i = #d.parts, 1, -1 do
+		if d.parts[i].id == "laser_t1" then
+			table.remove(d.parts, i)
+		end
+	end
 	-- on top of the main engine only
 	local ok = ShipValidate.canPlace(d, { id = "laser_t1", x = 8, y = 2, z = 18, r = 0 })
 	assert(not ok)
@@ -98,6 +112,12 @@ end)
 
 test("shields and guns mount on hull sides and armor", function()
 	local d = Parts.starterDesign()
+	-- (take the starter gun off so the spot is free)
+	for i = #d.parts, 1, -1 do
+		if d.parts[i].id == "laser_t1" then
+			table.remove(d.parts, i)
+		end
+	end
 	local ok, why = ShipValidate.canPlace(d, { id = "laser_t1", x = 10, y = 1, z = 10, r = 0 })
 	assert(ok, why)
 	table.insert(d.parts, { id = "armor_t1", x = 8, y = 2, z = 10, r = 0 })

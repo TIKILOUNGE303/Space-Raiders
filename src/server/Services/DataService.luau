@@ -141,6 +141,13 @@ function DataService.load(player: Player): any
 		data = template
 	else
 		reconcile(data, template)
+		-- starter parts added later (like the starter Laser Cannon) unlock for old saves too
+		data.unlocked = if type(data.unlocked) == "table" then data.unlocked else {}
+		for _, def in Parts.list do
+			if def.starter then
+				data.unlocked[def.id] = true
+			end
+		end
 	end
 	-- older saves kept the vault as a list of counts: turn it into a grid
 	if type(data.vault) ~= "table" or data.vault.items == nil then

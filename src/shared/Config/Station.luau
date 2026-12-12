@@ -62,7 +62,7 @@ Station.MODULES = {
 		maxTier = 5,
 		cost = { 0, 1500, 6000, 25000, 90000 },
 		snap = true,
-		desc = { "Vault", "Vault +10 slots", "Vault +20 slots", "Vault +30 slots", "Vault +40 slots" },
+		desc = { "Vault", "Vault +10 slots, Cargo Drone (unload your ship at the hangar)", "Vault +20 slots", "Vault +30 slots", "Vault +40 slots" },
 	},
 	workshop = {
 		name = "Workshop",

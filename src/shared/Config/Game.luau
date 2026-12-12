@@ -25,6 +25,9 @@ Game.Flight = {
 -- Ship weapons: pilot-fired, with aim assist toward the nearest target in front.
 Game.Weapons = {
 	cooldown = 0.35, -- seconds between shots (all guns fire together)
+	-- slower with low-tier guns: the starter T1 Laser fires about like the hand blaster's
+	-- slow pace (Ryan); the best gun on the ship sets the pace
+	cooldownByTier = { 0.9, 0.7, 0.55, 0.45, 0.4, 0.35 },
 	range = 400, -- studs
 	assistAngle = 18, -- degrees: targets inside this cone pull your shots onto them
 	freeAimAngle = 35, -- degrees: PC mouse aim allowed this far off your nose
@@ -46,7 +49,7 @@ Game.Jetpack = {
 
 -- World layout
 Game.World = {
-	orbitRadius = 520,
+	orbitRadius = 820, -- stations ~630 studs apart (Ryan: spread players out); was 520
 	orbitHeight = 360,
 	orbitSlots = 8,
 	planetSize = 2048,

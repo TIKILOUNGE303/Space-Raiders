@@ -74,6 +74,14 @@ function ShipStats.compute(design: any, cargoMass: number?): Stats
 	end
 	local effThrust = thrust * powerEff
 	local twr = if mass > 0 then effThrust / mass else 0
+	-- Cargo can make a ship slow, but never grounds a ship that flies empty (Ryan's live test:
+	-- a full hold said "too heavy" while the builder showed yellow). It drops to the slowest speed.
+	local cargoHeavy = false
+	local emptyMass = mass - (cargoMass or 0)
+	if twr < F.minTWR and (cargoMass or 0) > 0 and emptyMass > 0 and effThrust / emptyMass >= F.minTWR then
+		twr = F.minTWR
+		cargoHeavy = true
+	end
 
 	-- speed cap from engine tier (blends between tiers, e.g. half T1 + half T3 engines ~ T2)
 	local engineTier = if thrust > 0 then math.clamp(tierThrust / thrust, 1, 6) else 1
@@ -118,6 +126,8 @@ function ShipStats.compute(design: any, cargoMass: number?): Stats
 		table.insert(warnings, "Add an engine.")
 	elseif speedLevel == "none" then
 		table.insert(warnings, "Too heavy to fly! Add engines or remove parts.")
+	elseif cargoHeavy then
+		table.insert(warnings, "Your cargo is very heavy: the ship flies at its slowest. Unload at your storage.")
 	elseif speedLevel == "slow" then
 		table.insert(warnings, "Heavy ship: it will fly slowly.")
 	end
