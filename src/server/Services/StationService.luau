@@ -97,10 +97,11 @@ end
 -- Floating sign above a console so players can tell them apart.
 local function hologram(parent: BasePart, text: string, color: Color3)
 	local bb = Instance.new("BillboardGui")
-	bb.Size = UDim2.new(0, 220, 0, 50)
+	-- sized in studs (not pixels) so far-away signs shrink instead of piling on top of each other
+	bb.Size = UDim2.new(7, 0, 1.6, 0)
 	bb.StudsOffset = Vector3.new(0, 4.5, 0)
 	bb.AlwaysOnTop = false
-	bb.MaxDistance = 120
+	bb.MaxDistance = 70
 	bb.LightInfluence = 0
 	bb.Parent = parent
 	local label = Instance.new("TextLabel")

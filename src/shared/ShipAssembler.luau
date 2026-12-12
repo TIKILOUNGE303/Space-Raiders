@@ -87,7 +87,7 @@ function ShipAssembler.assemble(design: any, origin: CFrame): (Model, Seat?)
 	lv.Attachment0 = att
 	lv.RelativeTo = Enum.ActuatorRelativeTo.World
 	lv.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
-	lv.MaxForce = 1e8
+	lv.MaxForce = math.huge -- never sags, whatever the ship and its pilot weigh
 	lv.VectorVelocity = Vector3.zero
 	lv.Enabled = false
 	lv.Parent = shipRoot
@@ -96,7 +96,10 @@ function ShipAssembler.assemble(design: any, origin: CFrame): (Model, Seat?)
 	ao.Name = "FlightGyro"
 	ao.Mode = Enum.OrientationAlignmentMode.OneAttachment
 	ao.Attachment0 = att
-	ao.MaxTorque = 1e8
+	ao.MaxTorque = math.huge
+	-- rigid: the ship always holds the angle the pilot gives it and can't tip over (Ryan's
+	-- live test: a ship nose-dived into the pad as soon as he sat down)
+	ao.RigidityEnabled = true
 	ao.Responsiveness = 18
 	ao.CFrame = rootCF.Rotation
 	ao.Enabled = false
