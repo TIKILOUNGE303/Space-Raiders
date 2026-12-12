@@ -248,6 +248,25 @@ actions.fromSafe = function(player, data, slot)
 	return ok, if ok then "Moved back to the hold." else err :: string
 end
 
+-- Use a paint can: unlocks its color for your station and ship (permanent).
+actions.usePaint = function(player, data, cname, index)
+	local hold, _, why = container(player, data, cname)
+	if not hold then
+		return false, why :: string
+	end
+	local e = type(index) == "number" and hold.items[index]
+	if not e or e.id ~= "paint_can" or type(e.data) ~= "string" then
+		return false, "That's not a paint can"
+	end
+	data.paints = data.paints or {}
+	if table.find(data.paints, e.data) then
+		return false, "You already have this color. Sell the can instead."
+	end
+	table.remove(hold.items, index)
+	table.insert(data.paints, e.data)
+	return true, "New paint unlocked! Open Paint Station to use it."
+end
+
 actions.drop = function(player, data, cname, index)
 	local hold, _, why = container(player, data, cname)
 	if not hold then

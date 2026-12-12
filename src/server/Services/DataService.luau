@@ -58,6 +58,8 @@ function DataService.defaults(): any
 		activeDesign = 1,
 		safeSlots = 1,
 		bagSafeSlots = 1, -- personal safe slot(s) in the bag; can't be stolen
+		paints = {}, -- extra paint colors unlocked from paint cans
+		builtShip = false, -- parts of the ship you have built (rebuilding it is free until it's destroyed)
 		cargo = CargoGrid.new(1), -- ship hold (safe slots live here)
 		backpack = CargoGrid.new(0), -- on-person bag
 		vault = CargoGrid.new(0), -- station vault (grid)

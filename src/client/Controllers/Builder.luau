@@ -18,6 +18,7 @@ local Game = require(Config:WaitForChild("Game"))
 local StationConfig = require(Config:WaitForChild("Station"))
 local ShipStats = require(Shared:WaitForChild("ShipStats"))
 local ShipValidate = require(Shared:WaitForChild("ShipValidate"))
+local ShipCost = require(Shared:WaitForChild("ShipCost"))
 local ShipAssembler = require(Shared:WaitForChild("ShipAssembler"))
 local GridMath = require(Shared:WaitForChild("GridMath"))
 local PartVisuals = require(Shared:WaitForChild("PartVisuals"))
@@ -76,6 +77,7 @@ local cargoLabel: TextLabel
 local warningsLabel: TextLabel
 local modelHint: TextLabel? -- explains missing imported 3D models
 local statsPanel: Frame?
+local costLabel: TextLabel?
 local slotRow: Frame
 local nameBox: TextBox
 local deleteBtn: TextButton
@@ -223,6 +225,26 @@ local function refreshStats()
 	starsLabel.Text = string.rep("★", stats.stars) .. string.rep("☆", 5 - stats.stars)
 	cargoLabel.Text = string.format("Top speed: %d   ·   Cargo: %d slots   ·   Parts: %d", math.floor(stats.maxSpeed + 0.5), stats.cargoSlots, stats.partCount)
 	cargoLabel.TextColor3 = T.text
+	if costLabel then
+		local prof = State.profile
+		local pd = prof and prof.data
+		local have = if pd and type(pd.builtShip) == "table" then pd.builtShip else nil
+		local cost = ShipCost.designCost(design, have)
+		if ShipCost.isFree(cost) then
+			costLabel.Text = "Build cost: Free"
+			costLabel.TextColor3 = T.good
+		else
+			local holds = if pd then { pd.vault, pd.backpack, pd.cargo } else {}
+			local missing = ShipCost.missing(cost, holds)
+			if ShipCost.isFree(missing) then
+				costLabel.Text = "Build cost: " .. ShipCost.describe(cost)
+				costLabel.TextColor3 = T.good
+			else
+				costLabel.Text = "Build cost: " .. ShipCost.describe(cost) .. "\nStill need: " .. ShipCost.describe(missing)
+				costLabel.TextColor3 = T.warn
+			end
+		end
+	end
 	local lines = {}
 	for _, w in stats.warnings do
 		table.insert(lines, "⚠ " .. w)
@@ -248,7 +270,7 @@ local function refreshStats()
 		modelHint.Text = text
 		modelHint.Visible = text ~= ""
 		if statsPanel then
-			statsPanel.Size = UDim2.new(0, 290, 0, if text ~= "" then 450 else 360)
+			statsPanel.Size = UDim2.new(0, 290, 0, if text ~= "" then 510 else 420)
 		end
 	end
 end
@@ -1224,7 +1246,7 @@ local function buildUI()
 	}, { Kit.list(Enum.FillDirection.Vertical, 6) })
 
 	-- right: stats
-	local right = Kit.panel({ Size = UDim2.new(0, 290, 0, 360), Position = UDim2.new(1, -302, 0, 12), Parent = gui })
+	local right = Kit.panel({ Size = UDim2.new(0, 290, 0, 420), Position = UDim2.new(1, -302, 0, 12), Parent = gui })
 	statsPanel = right
 	Kit.padding(14).Parent = right
 	Kit.list(Enum.FillDirection.Vertical, 6).Parent = right
@@ -1234,12 +1256,13 @@ local function buildUI()
 	powerBar = Kit.bar("Power", right, 3)
 	toughBar = Kit.bar("Toughness", right, 4)
 	cargoLabel = Kit.label("", { TextSize = 15, Font = T.bold, TextWrapped = true, Size = UDim2.new(1, 0, 0, 38), TextColor3 = T.text, LayoutOrder = 5, Parent = right })
+	costLabel = Kit.label("", { TextSize = 13, Font = T.bold, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Size = UDim2.new(1, 0, 0, 52), TextColor3 = T.good, LayoutOrder = 6, Parent = right })
 	warningsLabel = Kit.label("", {
 		TextSize = 13,
 		TextWrapped = true,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		Size = UDim2.new(1, 0, 0, 80),
-		LayoutOrder = 6,
+		LayoutOrder = 7,
 		Parent = right,
 	})
 	modelHint = Kit.label("", {
@@ -1248,7 +1271,7 @@ local function buildUI()
 		TextYAlignment = Enum.TextYAlignment.Top,
 		Size = UDim2.new(1, 0, 0, 84),
 		TextColor3 = T.gold,
-		LayoutOrder = 7,
+		LayoutOrder = 8,
 		Visible = false,
 		Parent = right,
 	})

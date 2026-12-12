@@ -16,6 +16,7 @@ local Items = require(Config:WaitForChild("Items"))
 local Parts = require(Config:WaitForChild("Parts"))
 local Tiers = require(Config:WaitForChild("Tiers"))
 local CargoGrid = require(Shared:WaitForChild("CargoGrid"))
+local ItemIcons = require(Shared:WaitForChild("ItemIcons"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Util = require(Shared:WaitForChild("Util"))
 local Kit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Kit"))
@@ -28,7 +29,7 @@ local CELL = 44
 local COLS = 5
 local GRID_W = COLS * CELL + 10
 local VISIBLE_ROWS = 6
-local ICONS = { material = "⚙", seed = "🌱", crystal = "💎", blueprint = "📘", plant = "🌿" }
+local ICONS = { material = "⚙", seed = "🌱", crystal = "💎", blueprint = "📘", plant = "🌿", part = "🔧", paint = "🎨" }
 local TITLES = { bag = "Bag (on you)", ship = "Ship Hold", vault = "Vault (safe)" }
 
 type Sel = { kind: string, index: number } -- kind: bag / ship / vault / safe
@@ -280,8 +281,20 @@ local function itemTile(parent: Instance, e: any, pos: UDim2, size: UDim2, isSel
 			stroke.Color = Util.color(Tiers.get(p.tier).glow)
 		end
 	end
-	Kit.label((ICONS[def.category] or "") .. " " .. name, {
-		Size = UDim2.new(1, -6, 1, -16),
+	local icon = ItemIcons.get(e.id)
+	if icon then
+		Kit.new("ImageLabel", {
+			Image = icon,
+			BackgroundTransparency = 1,
+			ScaleType = Enum.ScaleType.Fit,
+			Size = UDim2.new(1, -6, 1, -6),
+			Position = UDim2.new(0, 3, 0, 3),
+			Parent = tile,
+		})
+	end
+	Kit.label(if icon then name else (ICONS[def.category] or "") .. " " .. name, {
+		Visible = icon == nil or def.w * def.h > 1,
+		Size = if icon then UDim2.new(1, -6, 0, 14) else UDim2.new(1, -6, 1, -16),
 		Position = UDim2.new(0, 3, 0, 2),
 		TextWrapped = true,
 		TextScaled = true,
@@ -469,6 +482,11 @@ local function drawInfo(d: any, visible: { [string]: boolean })
 				act("drop", s.kind, s.index)
 			end, Color3.fromRGB(60, 24, 34))
 		end
+	end
+	if def.category == "paint" and not safeOwner(s.kind) then
+		btn("Use Paint (unlock color)", 6, function()
+			act("usePaint", s.kind, s.index)
+		end, Color3.fromRGB(80, 40, 14))
 	end
 	if def.category == "blueprint" then
 		btn(if storageMode then "Learn Blueprint" else "Learn (at your station)", 5, function()

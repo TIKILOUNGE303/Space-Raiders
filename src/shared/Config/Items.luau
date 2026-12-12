@@ -119,6 +119,46 @@ add({
 	vaultable = false,
 })
 
+-- A real ship part found in the world (entry.data = part id). Research it at the workshop to
+-- learn the blueprint, or sell it. Bigger tiers take more room (T6 fills a whole hold).
+local PART_SIZES = { { 1, 2 }, { 2, 2 }, { 2, 3 }, { 2, 4 }, { 3, 4 }, { 4, 5 } }
+for t = 1, 6 do
+	add({
+		id = "part_t" .. t,
+		name = "Found Part",
+		category = "part",
+		tier = t,
+		w = PART_SIZES[t][1],
+		h = PART_SIZES[t][2],
+		stack = 1,
+		value = 30 * (3 ^ (t - 1)),
+		crystals = 0,
+		weight = 0.5 * t,
+		color = "#B8C4D6",
+		vaultable = true,
+	})
+end
+
+function Items.partItemId(tier: number): string
+	return "part_t" .. math.clamp(math.floor(tier), 1, 6)
+end
+
+-- A can of paint (entry.data = color hex). Use it to unlock that color for ship and station.
+add({
+	id = "paint_can",
+	name = "Paint Can",
+	category = "paint",
+	tier = 2,
+	w = 1,
+	h = 1,
+	stack = 1,
+	value = 25,
+	crystals = 0,
+	weight = 0.1,
+	color = "#FF8A3D",
+	vaultable = true,
+})
+
 function Items.get(id: string): ItemDef?
 	return Items.byId[id]
 end
@@ -137,6 +177,10 @@ Items.CRATE_LOOT = {
 	{ id = "seed_starbloom", weight = 2, min = 1, max = 2 },
 	{ id = "crystal_shard", weight = 4, min = 1, max = 3 },
 	{ id = "bp_chip", weight = 3, min = 1, max = 1 },
+	{ id = "paint_can", weight = 2, min = 1, max = 1 },
 }
+
+-- Rare paint colors that only come from loot (paint cans).
+Items.RARE_PAINTS = { "#00E5A8", "#B14DFF", "#FF2E88", "#FFD700", "#00B3FF", "#FF5E00", "#C0C8D0", "#101014", "#8CFF00", "#FF9EC7" }
 
 return Items

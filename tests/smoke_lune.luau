@@ -162,3 +162,14 @@ local rockets = 0
 for _, c in game.Workspace:GetChildren() do if c.Name == "Rocket" then rockets += 1 end end
 print("rockets launched:", rockets, "(flight needs RunService.Heartbeat, which this emulator lacks)")
 assert(rockets == 4, "missile pod should fire a burst of 4 rockets")
+
+-- ship death: the 1 random wreck drop is a found part of the ship (or its paint)
+do
+	local ShipSvc = req(Services.ShipService)
+	local d = Parts.starterDesign()
+	local first = ShipSvc.rollWreckDrop(d, 0)
+	assert(string.find(first.id, "^part_t") and first.data == d.parts[1].id, "roll 0 should drop the first part: " .. tostring(first.id))
+	local last = ShipSvc.rollWreckDrop(d, 0.9999)
+	assert(last.id == "paint_can", "top roll should drop the paint")
+	print("wreck drops:", first.id, first.data, last.id, last.data)
+end

@@ -393,7 +393,7 @@ function StationService.init(services: any)
 		if not data or type(slot) ~= "string" or not PAINT_SLOTS[slot] or type(hex) ~= "string" then
 			return false, "Bad paint"
 		end
-		if not table.find(StationConfig.PAINTS[slot], hex) then
+		if not table.find(StationConfig.PAINTS[slot], hex) and not table.find(data.paints or {}, hex) then
 			return false, "You don't own that paint yet"
 		end
 		data.station[slot] = hex

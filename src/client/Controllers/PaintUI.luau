@@ -15,10 +15,32 @@ local win: Frame
 local rows: { [string]: Frame } = {}
 local T = Kit.Theme
 
+local function paintButton(slot: string, hex: string, row: Frame)
+	local b = Kit.button("", { Size = UDim2.new(0, 52, 0, 40), BackgroundColor3 = Util.color(hex), Parent = row }, function()
+		local ok, msg = Remotes.func("SetStationPaint"):InvokeServer(slot, hex)
+		Toast.show(msg, if ok then "good" else "bad")
+	end)
+	b:SetAttribute("Hex", hex)
+end
+
 local function refresh()
 	local d = State.data()
 	if not d then
 		return
+	end
+	-- paints found in loot (paint cans) join every row
+	for slot, row in rows do
+		for _, hex in (d.paints or {}) :: { string } do
+			local have = false
+			for _, b in row:GetChildren() do
+				if b:GetAttribute("Hex") == hex then
+					have = true
+				end
+			end
+			if not have then
+				paintButton(slot, hex, row)
+			end
+		end
 	end
 	for slot, row in rows do
 		for _, b in row:GetChildren() do
@@ -42,21 +64,27 @@ end
 function PaintUI.init()
 	local gui = Kit.screen("Paint", 10)
 	local content
-	win, content = Kit.window(gui, "Paint Your Station", UDim2.new(0, 440, 0, 300))
+	win, content = Kit.window(gui, "Paint Your Station", UDim2.new(0, 440, 0, 330))
 	Kit.list(Enum.FillDirection.Vertical, 6).Parent = content
 	local titles = { main = "Main color", accent = "Accent color", light = "Lights" }
 	for i, slot in { "main", "accent", "light" } do
 		Kit.label(titles[slot], { Font = T.bold, TextColor3 = T.dim, LayoutOrder = i * 2 - 1, Parent = content })
-		local row = Kit.new("Frame", { Size = UDim2.new(1, 0, 0, 44), BackgroundTransparency = 1, LayoutOrder = i * 2, Parent = content }, {
+		local row = Kit.new("ScrollingFrame", {
+			Size = UDim2.new(1, 0, 0, 52),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			ScrollBarThickness = 4,
+			AutomaticCanvasSize = Enum.AutomaticSize.X,
+			CanvasSize = UDim2.new(0, 0, 0, 0),
+			ScrollingDirection = Enum.ScrollingDirection.X,
+			LayoutOrder = i * 2,
+			Parent = content,
+		}, {
 			Kit.list(Enum.FillDirection.Horizontal, 8),
-		})
+		}) :: any
 		rows[slot] = row
 		for _, hex in StationConfig.PAINTS[slot] do
-			local b = Kit.button("", { Size = UDim2.new(0, 52, 0, 40), BackgroundColor3 = Util.color(hex), Parent = row }, function()
-				local ok, msg = Remotes.func("SetStationPaint"):InvokeServer(slot, hex)
-				Toast.show(msg, if ok then "good" else "bad")
-			end)
-			b:SetAttribute("Hex", hex)
+			paintButton(slot, hex, row)
 		end
 	end
 	State.changed:Connect(refresh)

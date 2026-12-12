@@ -143,7 +143,10 @@ local function step(dt: number)
 	pitch += ((lift * 0.15) - pitch) * math.min(1, dt * 4)
 	ao.CFrame = heading * CFrame.Angles(pitch, 0, bank)
 
-	HUD.setSpeed(string.format("%d studs/s", math.floor(velocity.Magnitude)))
+	local hp = (ship :: Model):GetAttribute("Health") :: number?
+	local maxHp = (ship :: Model):GetAttribute("MaxHealth") :: number?
+	local hull = if hp and maxHp and maxHp > 0 then string.format("   ·   Hull %d%%", math.ceil(hp / maxHp * 100)) else ""
+	HUD.setSpeed(string.format("%d studs/s", math.floor(velocity.Magnitude)) .. hull)
 end
 
 local function buildTouchPad()

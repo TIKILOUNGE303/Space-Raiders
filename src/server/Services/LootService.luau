@@ -61,6 +61,8 @@ local function rollContents(): { Content }
 			if pick <= 0 then
 				if l.id == "bp_chip" then
 					table.insert(out, { id = tostring(l.id), n = 1, data = rollBlueprint() })
+				elseif l.id == "paint_can" then
+					table.insert(out, { id = "paint_can", n = 1, data = Items.RARE_PAINTS[rng:NextInteger(1, #Items.RARE_PAINTS)] })
 				else
 					table.insert(out, { id = l.id, n = rng:NextInteger(l.min, l.max) })
 				end

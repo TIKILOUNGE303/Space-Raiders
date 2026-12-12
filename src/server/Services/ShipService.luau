@@ -13,6 +13,8 @@ local ShipStats = require(Shared:WaitForChild("ShipStats"))
 local ShipValidate = require(Shared:WaitForChild("ShipValidate"))
 local ShipAssembler = require(Shared:WaitForChild("ShipAssembler"))
 local CargoGrid = require(Shared:WaitForChild("CargoGrid"))
+local ShipCost = require(Shared:WaitForChild("ShipCost"))
+local Items = require(Config:WaitForChild("Items"))
 local Util = require(Shared:WaitForChild("Util"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
@@ -22,6 +24,7 @@ type ShipInfo = { model: Model, root: BasePart, seat: Seat?, design: any }
 local ships: { [Player]: ShipInfo } = {}
 local launching: { [Player]: boolean } = {} -- stops double launches (double taps, two prompts)
 local S: any
+local rng = Random.new()
 
 local function notify(player: Player, text: string, kind: string?)
 	Remotes.event("Notify"):FireClient(player, text, kind)
@@ -105,6 +108,107 @@ function ShipService.updateStats(player: Player)
 	end
 	info.model:SetAttribute("Weapons", guns)
 	info.model:SetAttribute("CanFly", stats.canFly)
+end
+
+-- Boom effect where a ship blew up (server side, everyone sees it).
+local function explode(pos: Vector3)
+	local TweenService = game:GetService("TweenService")
+	for i = 1, 3 do
+		local ball = Instance.new("Part")
+		ball.Shape = Enum.PartType.Ball
+		ball.Size = Vector3.new(4, 4, 4)
+		ball.Anchored = true
+		ball.CanCollide = false
+		ball.CanQuery = false
+		ball.CanTouch = false
+		ball.Material = Enum.Material.Neon
+		ball.Color = if i == 1 then Color3.fromRGB(255, 240, 160) elseif i == 2 then Color3.fromRGB(255, 140, 40) else Color3.fromRGB(255, 70, 30)
+		ball.CFrame = CFrame.new(pos + Vector3.new(rng:NextNumber(-3, 3), rng:NextNumber(-2, 2), rng:NextNumber(-3, 3)))
+		ball.Parent = workspace
+		pcall(function()
+			TweenService:Create(ball, TweenInfo.new(0.9 + i * 0.2), { Size = Vector3.new(26, 26, 26) + Vector3.one * i * 6, Transparency = 1 }):Play()
+		end)
+		task.delay(1.6, function()
+			ball:Destroy()
+		end)
+	end
+end
+
+-- Picks the 1 random thing a destroyed ship drops: any part it was built with, or its paint.
+function ShipService.rollWreckDrop(design: any, roll: number?): { id: string, n: number, data: string? }
+	local n = #design.parts
+	local pick = math.floor((roll or rng:NextNumber()) * (n + 1)) + 1
+	if pick > n then
+		local color = (design.colors and design.colors.main) or "#3B4654"
+		return { id = "paint_can", n = 1, data = color }
+	end
+	local def = Parts.byId[design.parts[pick].id]
+	if not def then
+		return { id = "metal_1", n = 2 }
+	end
+	return { id = Items.partItemId(def.tier), n = 1, data = def.id }
+end
+
+-- The ship is destroyed: it vanishes, its cargo floats out as crates (safe slots are kept),
+-- plus 1 random part or paint. The owner rebuilds from a saved design at the hangar.
+function ShipService.destroy(player: Player)
+	local info = ships[player]
+	if not info then
+		return
+	end
+	local data = S.Data.get(player)
+	local pos = info.root.Position
+	local killerId = info.model:GetAttribute("LastHitBy") :: number?
+	-- everyone out
+	for _, d in info.model:GetDescendants() do
+		if d:IsA("Seat") and d.Occupant then
+			local hum = d.Occupant
+			local w = d:FindFirstChild("SeatWeld")
+			if w then
+				w:Destroy()
+			end
+			hum.Sit = false
+			local hrp = hum.Parent and hum.Parent:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if hrp then
+				task.defer(function()
+					hrp.AssemblyLinearVelocity = Vector3.zero
+					hrp.CFrame = CFrame.new(pos + Vector3.new(0, 10, 0))
+				end)
+			end
+		end
+	end
+	explode(pos)
+	-- cargo floats out: a few crates around the wreck
+	local drops: { any } = {}
+	if data then
+		for _, e in data.cargo.items do
+			table.insert(drops, { id = e.id, n = e.n, data = e.data })
+		end
+		data.cargo.items = {}
+		data.builtShip = false
+	end
+	table.insert(drops, ShipService.rollWreckDrop(info.design))
+	local per = 3
+	local crateCount = math.ceil(#drops / per)
+	for c = 1, crateCount do
+		local chunk = {}
+		for i = (c - 1) * per + 1, math.min(#drops, c * per) do
+			table.insert(chunk, drops[i])
+		end
+		local a = (c / crateCount) * math.pi * 2
+		pcall(S.Loot.drop, pos + Vector3.new(math.cos(a) * 6, 0, math.sin(a) * 6), chunk)
+	end
+	ShipService.despawn(player)
+	notify(player, "Your ship was destroyed! Its cargo floated out. Rebuild it at your hangar.", "bad")
+	print(string.format("[Ship] %s's ship was destroyed (%d drops)", player.Name, #drops))
+	local killer = killerId and Players:GetPlayerByUserId(killerId)
+	if killer and killer ~= player then
+		notify(killer, "You destroyed " .. player.DisplayName .. "'s ship! Grab the loot!", "good")
+		pcall(S.Data.addXP, killer, 60)
+	end
+	if data then
+		S.Data.push(player)
+	end
 end
 
 local function board(player: Player, maxDistance: number): (boolean, string)
@@ -200,6 +304,23 @@ function ShipService.launch(player: Player, slot: number): (boolean, string)
 	if launching[player] then
 		return false, "Launching..."
 	end
+	-- materials: pay only for parts your current ship doesn't already have (starter parts free)
+	local have = if type(data.builtShip) == "table" then data.builtShip else nil
+	local cost = ShipCost.designCost(design, have)
+	if not ShipCost.isFree(cost) then
+		local holds = { data.vault, data.backpack, data.cargo }
+		local missing = ShipCost.missing(cost, holds)
+		if not ShipCost.isFree(missing) then
+			return false, "Need materials to build this ship: " .. ShipCost.describe(missing) .. ". Find them in loot crates."
+		end
+		ShipCost.pay(cost, holds)
+		notify(player, "Built with " .. ShipCost.describe(cost) .. ".", "info")
+	end
+	local builtParts = {}
+	for _, p in design.parts do
+		table.insert(builtParts, { id = p.id })
+	end
+	data.builtShip = builtParts
 	launching[player] = true
 	task.delay(1, function()
 		launching[player] = nil
@@ -235,6 +356,12 @@ function ShipService.launch(player: Player, slot: number): (boolean, string)
 	local info: ShipInfo = { model = model, root = model.PrimaryPart :: BasePart, seat = seat, design = Util.deepCopy(design) }
 	ships[player] = info
 	ShipService.updateStats(player)
+	model:GetAttributeChangedSignal("Health"):Connect(function()
+		local hp = model:GetAttribute("Health") :: number?
+		if hp and hp <= 0 and ships[player] == info then
+			ShipService.destroy(player)
+		end
+	end)
 	model.Parent = workspace:WaitForChild("Ships")
 	pcall(function()
 		-- every piece must be welded into one body; a loose group would look like a second ship
