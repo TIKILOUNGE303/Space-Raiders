@@ -244,6 +244,53 @@ end
 local refreshPalette: () -> ()
 local findSpot: (near: any?) -> any?
 
+-- Small 3D picture of a part for the parts list (built once per part, then cloned).
+local thumbCache: { [string]: Model } = {}
+local THUMB_COLORS = { main = "#3B4654", accent = "#E3E8EE" }
+local function partThumb(def: Parts.PartDef, parent: GuiObject, glow: Color3)
+	local vp = Instance.new("ViewportFrame")
+	vp.Name = "Thumb"
+	vp.Size = UDim2.new(0, 50, 0, 50)
+	vp.Position = UDim2.new(0, 16, 0, 6)
+	vp.BackgroundColor3 = Color3.fromRGB(8, 12, 20)
+	vp.BackgroundTransparency = 0.2
+	vp.BorderSizePixel = 0
+	vp.Ambient = Color3.fromRGB(170, 175, 190)
+	vp.LightColor = Color3.new(1, 1, 1)
+	vp.LightDirection = Vector3.new(-1, -2, -1)
+	vp.Active = false
+	vp.Parent = parent
+	Kit.corner(8).Parent = vp
+	Kit.stroke(glow, 1, 0.4).Parent = vp
+	local ok = pcall(function()
+		local template: Model? = thumbCache[def.id]
+		if not template then
+			local colors = table.clone(THUMB_COLORS)
+			if design and design.colors then
+				colors.main = design.colors.main or colors.main
+				colors.accent = design.colors.accent or colors.accent
+			end
+			local made = PartVisuals.create(def, colors, { noSeat = true })
+			anchorAll(made)
+			thumbCache[def.id] = made
+			template = made
+		end
+		local m = (template :: any):Clone() :: Model
+		m:PivotTo(CFrame.new())
+		m.Parent = vp
+		local size = Vector3.new(def.size[1], def.size[2], def.size[3]) * Game.CELL
+		local dist = math.max(size.X, size.Y, size.Z) * 1.55 + 1
+		local cam = Instance.new("Camera")
+		cam.FieldOfView = 40
+		cam.CFrame = CFrame.lookAt(Vector3.new(1, 0.75, -1).Unit * dist, Vector3.zero)
+		cam.Parent = vp
+		vp.CurrentCamera = cam
+	end)
+	if not ok then
+		vp:Destroy()
+	end
+end
+
 local function partButton(def: Parts.PartDef, order: number, unlocked: boolean)
 	local glow = Util.color(Tiers.get(def.tier).glow)
 	local isSel = selectedId == def.id
@@ -254,10 +301,11 @@ local function partButton(def: Parts.PartDef, order: number, unlocked: boolean)
 		Parent = palette,
 	})
 	Kit.new("Frame", { Size = UDim2.new(0, 5, 1, -12), Position = UDim2.new(0, 6, 0, 6), BackgroundColor3 = glow, BorderSizePixel = 0, Parent = b }, { Kit.corner(3) })
-	Kit.label(def.name, { Position = UDim2.new(0, 18, 0, 6), Size = UDim2.new(1, -24, 0, 18), Font = T.bold, TextSize = 15, Parent = b })
+	partThumb(def, b, glow)
+	Kit.label(def.name, { Position = UDim2.new(0, 72, 0, 6), Size = UDim2.new(1, -78, 0, 18), Font = T.bold, TextSize = 15, Parent = b })
 	local sx, sy, sz = def.size[1], def.size[2], def.size[3]
 	local sub = string.format("%s · %dx%dx%d", if def.tier > 0 then Tiers.get(def.tier).name else "Basic", sx, sy, sz)
-	Kit.label(sub, { Position = UDim2.new(0, 18, 0, 24), Size = UDim2.new(1, -24, 0, 16), TextSize = 12, TextColor3 = glow, Parent = b })
+	Kit.label(sub, { Position = UDim2.new(0, 72, 0, 24), Size = UDim2.new(1, -78, 0, 16), TextSize = 12, TextColor3 = glow, Parent = b })
 	local bottom = ROLE_TEXT[def.type] or ""
 	if not unlocked then
 		if def.cost.crystals > 0 then
@@ -266,7 +314,7 @@ local function partButton(def: Parts.PartDef, order: number, unlocked: boolean)
 			bottom = "🔒 Buy: " .. Util.formatNumber(def.cost.coins) .. " coins"
 		end
 	end
-	Kit.label(bottom, { Position = UDim2.new(0, 18, 0, 40), Size = UDim2.new(1, -24, 0, 16), TextSize = 12, TextColor3 = if unlocked then T.dim else T.gold, Parent = b })
+	Kit.label(bottom, { Position = UDim2.new(0, 72, 0, 40), Size = UDim2.new(1, -78, 0, 16), TextSize = 12, TextColor3 = if unlocked then T.dim else T.gold, Parent = b })
 	b.InputBegan:Connect(function(input: InputObject)
 		if unlocked and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
 			selectedId = def.id

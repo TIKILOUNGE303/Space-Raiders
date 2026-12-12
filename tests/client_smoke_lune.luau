@@ -253,3 +253,14 @@ RunService.RenderStepped:Fire(1 / 60)
 task.wait()
 print("builder open after sitting:", Builder.isOpen())
 assert(not Builder.isOpen(), "builder should close when you board your ship")
+
+-- part list shows a 3D thumbnail per part
+local thumbs = 0
+for _, d in playerGui:FindFirstChild("Builder"):GetDescendants() do
+	if d.Name == "Thumb" and d:IsA("ViewportFrame") then
+		thumbs += 1
+		assert(d:FindFirstChildWhichIsA("Model"), "thumbnail should hold a part model")
+	end
+end
+print("part thumbnails:", thumbs)
+assert(thumbs > 0, "parts list should show thumbnails")
