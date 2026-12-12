@@ -294,6 +294,65 @@ do
 end
 
 
+-- station modules: each design line builds a different building, bigger at higher tiers;
+-- an imported Mod_Storage_T2 model replaces the built-in one
+do
+	local counts = {}
+	for design = 1, 5 do
+		local stL = StationCfg.defaultData()
+		stL.modules[3].design = design
+		stL.modules[3].tier = 2
+		table.insert(stL.modules, { id = "workshop", tier = 4, design = design, snap = 2 })
+		local pl = { Name = "L" .. design, DisplayName = "L" .. design, UserId = 900 + design }
+		Station.spawn(pl, { station = stL })
+		local info = Station.get(pl)
+		local shellS = info.model:FindFirstChild("Shell_storage")
+		local shellW = info.model:FindFirstChild("Shell_workshop")
+		assert(shellS and shellW and info.model:FindFirstChild("Shell_command"), "module buildings for design " .. design)
+		table.insert(counts, #shellS:GetChildren())
+		Station.remove(pl)
+	end
+	print("module looks (parts per storage building, SP/RA/NN/CC/SS):", table.concat(counts, " "))
+	local same = true
+	for i = 2, 5 do if counts[i] ~= counts[1] then same = false end end
+	assert(not same, "lines should look different")
+	-- bigger at higher tier
+	local function storageWidth(tier)
+		local stT = StationCfg.defaultData()
+		stT.modules[3].tier = tier
+		local pl = { Name = "W" .. tier, DisplayName = "W", UserId = 950 + tier }
+		Station.spawn(pl, { station = stT })
+		local sh = Station.get(pl).model.Shell_storage
+		local back = sh:GetChildren()[1]
+		local wdt = back.Size.X
+		Station.remove(pl)
+		return wdt
+	end
+	local w1, w5 = storageWidth(1), storageWidth(5)
+	print("storage width T1 vs T5:", w1, w5)
+	assert(w5 > w1 * 1.3, "tier 5 should be much bigger")
+	-- imported art
+	local pm = RS:FindFirstChild("PartModels") or Instance.new("Folder")
+	pm.Name = "PartModels"; pm.Parent = RS
+	local art = Instance.new("Model"); art.Name = "Mod_Storage_T2"
+	local b = Instance.new("Part"); b.Name = "Mod_Storage_T2_Bounds"; b.Size = Vector3.new(20, 14, 18); b.CFrame = roblox.CFrame.new(0, 7, 0); b.Parent = art
+	local mm = Instance.new("Part"); mm.Name = "Mod_Storage_T2_Main"; mm.Size = Vector3.new(20, 14, 18); mm.CFrame = roblox.CFrame.new(0, 7, 0); mm.Parent = art
+	art.Parent = pm
+	pcall(PartVisuals.gatherModels) -- refresh the model index (no change signals in this emulator)
+	task.wait(0.6)
+	local stA = StationCfg.defaultData()
+	stA.modules[3].tier = 2
+	stA.modules[3].design = 3 -- Neon Nova: no Mod_Storage_NN_T2, so it falls back to Mod_Storage_T2
+	local pa = { Name = "Art", DisplayName = "Art", UserId = 990 }
+	Station.spawn(pa, { station = stA })
+	local shA = Station.get(pa).model.Shell_storage
+	print("module art:", shA:GetAttribute("Art"))
+	assert(shA:GetAttribute("Art") == "Mod_Storage_T2", "imported module model should be used")
+	Station.remove(pa)
+	art:Destroy()
+end
+
+
 -- farm: plant a seed, it grows, harvest it into the bag
 do
 	local CG = req(Shared.CargoGrid)

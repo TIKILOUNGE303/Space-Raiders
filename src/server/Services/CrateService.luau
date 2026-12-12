@@ -102,10 +102,11 @@ function CrateService.setup(owner: Player)
 	local accent = Util.color(st.accent, "#E8EEF5")
 	local light = Util.color(st.light, "#3DE0FF")
 	for i, c in data.crates do
-		local angle = StationConfig.CRATE_SPOTS[i] or (i * 40)
+		local spot = StationConfig.CRATE_SPOTS[c.spot or i] or { i * 40, 27 }
+		local angle, dist = spot[1], spot[2]
 		local def = (StationConfig.CRATES :: any)[c.size] or StationConfig.CRATES.S
 		local scale = if c.size == "L" then 1.5 elseif c.size == "M" then 1.2 else 1
-		local cf = info.cframe * CFrame.Angles(0, -math.rad(angle), 0) * CFrame.new(0, 0, -27) * CFrame.new(0, 1.4 * scale, 0)
+		local cf = info.cframe * CFrame.Angles(0, -math.rad(angle), 0) * CFrame.new(0, 0, -dist) * CFrame.new(0, 1.4 * scale, 0)
 		local m = Instance.new("Model")
 		m.Name = "StorageCrate"
 		m:SetAttribute("OwnerId", owner.UserId)
@@ -239,6 +240,30 @@ actions.alarm = function(player, data, index)
 	data.coins -= StationConfig.CRATE_ALARM_COST
 	c.alarm = true
 	return true, "Alarm fitted: you'll be warned when someone tries to open it."
+end
+
+-- Move a crate to the next free spot around the deck.
+actions.move = function(_player, data, index)
+	local c = type(index) == "number" and data.crates and data.crates[index]
+	if not c then
+		return false, "No such crate"
+	end
+	local used: { [number]: boolean } = {}
+	for i, other in data.crates do
+		if other ~= c then
+			used[other.spot or i] = true
+		end
+	end
+	local n = #StationConfig.CRATE_SPOTS
+	local cur = c.spot or index
+	for step = 1, n do
+		local spot = ((cur - 1 + step) % n) + 1
+		if not used[spot] then
+			c.spot = spot
+			return true, "Crate moved."
+		end
+	end
+	return false, "No free spot."
 end
 
 function CrateService.init(services: any)

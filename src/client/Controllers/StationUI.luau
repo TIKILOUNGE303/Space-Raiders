@@ -72,7 +72,8 @@ local function refresh()
 			end)
 		end
 		if tier > 0 and def.designs > 1 then
-			Kit.button("Change Look", { Size = UDim2.new(0, 130, 0, 36), LayoutOrder = 3, Parent = buttons }, function()
+			local m = StationConfig.module(d.station, id)
+			Kit.button("Style: " .. StationConfig.lineOf(m).name, { Size = UDim2.new(0, 190, 0, 36), LayoutOrder = 3, Parent = buttons }, function()
 				act("style", id)
 			end)
 		end
@@ -87,7 +88,11 @@ local function refresh()
 	for ci, c in crates do
 		local def = (StationConfig.CRATES :: any)[c.size]
 		local row = Kit.new("Frame", { Size = UDim2.new(1, -8, 0, 40), BackgroundTransparency = 1, LayoutOrder = base + 1 + ci, Parent = list })
-		Kit.label(string.format("%d. %s%s%s", ci, if def then def.name else "Crate", if c.lock then "  (locked)" else "", if c.alarm then "  (alarm)" else ""), { Size = UDim2.new(0.5, 0, 1, 0), TextSize = 14, Parent = row })
+		Kit.label(string.format("%d. %s%s%s", ci, if def then def.name else "Crate", if c.lock then "  (locked)" else "", if c.alarm then "  (alarm)" else ""), { Size = UDim2.new(0.34, 0, 1, 0), TextSize = 14, TextWrapped = true, Parent = row })
+		Kit.button("Move", { Position = UDim2.new(0.34, 0, 0, 3), Size = UDim2.new(0.15, -4, 0, 34), TextSize = 13, Parent = row }, function()
+			local ok, msg = Remotes.func("CrateAction"):InvokeServer("move", ci)
+			Toast.show(msg, if ok then "good" else "bad")
+		end)
 		if not c.lock then
 			Kit.button("Lock " .. StationConfig.CRATE_LOCK_COST, { Position = UDim2.new(0.5, 0, 0, 3), Size = UDim2.new(0.24, -4, 0, 34), TextSize = 13, Parent = row }, function()
 				local ok, msg = Remotes.func("CrateAction"):InvokeServer("lock", ci)

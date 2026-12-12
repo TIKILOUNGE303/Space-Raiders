@@ -16,12 +16,33 @@ export type ModuleDef = {
 	grid: { { number } }?,
 }
 
+-- Module looks follow the 5 ship design lines. A module's `design` (1-5) picks its line.
+Station.LINES = {
+	{ code = "SP", name = "Star Patrol" },
+	{ code = "RA", name = "Rocket Age" },
+	{ code = "NN", name = "Neon Nova" },
+	{ code = "CC", name = "Cosmic Critter" },
+	{ code = "SS", name = "Space Shark" },
+}
+
+-- The design line of a saved module entry ({ code, name }).
+function Station.lineOf(m: any): { code: string, name: string }
+	local i = if m and type(m.design) == "number" then m.design else 1
+	return Station.LINES[math.clamp(i, 1, #Station.LINES)]
+end
+
+-- How much bigger a module gets per tier (footprint and height).
+function Station.sizeScale(tier: number): (number, number)
+	local t = math.clamp(tier, 1, 5)
+	return 1 + 0.12 * (t - 1), 1 + 0.18 * (t - 1)
+end
+
 Station.ORDER = { "command", "hangar", "storage", "workshop", "farm", "defense" }
 
 Station.MODULES = {
 	command = {
 		name = "Command Center",
-		designs = 1,
+		designs = 5,
 		maxTier = 5,
 		cost = { 0, 5000, 20000, 60000, 200000 },
 		snap = false,
@@ -29,7 +50,7 @@ Station.MODULES = {
 	},
 	hangar = {
 		name = "Hangar",
-		designs = 1,
+		designs = 5,
 		maxTier = 5,
 		cost = { 0, 2000, 8000, 30000, 100000 },
 		snap = false,
@@ -37,7 +58,7 @@ Station.MODULES = {
 	},
 	storage = {
 		name = "Storage Bay",
-		designs = 2,
+		designs = 5,
 		maxTier = 5,
 		cost = { 0, 1500, 6000, 25000, 90000 },
 		snap = true,
@@ -45,7 +66,7 @@ Station.MODULES = {
 	},
 	workshop = {
 		name = "Workshop",
-		designs = 1,
+		designs = 5,
 		maxTier = 5,
 		cost = { 600, 2500, 10000, 35000, 110000 },
 		snap = true,
@@ -53,7 +74,7 @@ Station.MODULES = {
 	},
 	farm = {
 		name = "Farm",
-		designs = 1,
+		designs = 5,
 		maxTier = 5,
 		cost = { 800, 3000, 12000, 40000, 120000 },
 		snap = true,
@@ -62,7 +83,7 @@ Station.MODULES = {
 	},
 	defense = {
 		name = "Defense Turrets",
-		designs = 1,
+		designs = 5,
 		maxTier = 5,
 		cost = { 1000, 4000, 15000, 50000, 150000 },
 		snap = false,
@@ -81,8 +102,12 @@ Station.CRATE_ORDER = { "S", "M", "L" }
 Station.CRATE_LOCK_COST = 400
 Station.CRATE_LOCK_SECONDS = 6
 Station.CRATE_ALARM_COST = 250
--- Where crates sit on the deck (degrees around the core, 0 = hangar side).
-Station.CRATE_SPOTS = { 35, 325, 145, 215, 60, 300, 120, 240 }
+-- Where crates can sit around the deck: { degrees around the core (0 = hangar side), distance }.
+-- Players move each crate between free spots from the Station window.
+Station.CRATE_SPOTS = {
+	{ 35, 27 }, { 325, 27 }, { 145, 27 }, { 215, 27 }, { 60, 31 }, { 300, 31 },
+	{ 120, 31 }, { 240, 31 }, { 20, 18 }, { 340, 18 }, { 160, 18 }, { 200, 18 },
+}
 
 -- How many crates you can place: 2 + command center tier.
 function Station.crateCap(st: any): number

@@ -112,45 +112,230 @@ local function orbitCFrame(slot: number): CFrame
 	return CFrame.lookAt(pos, pos + dir)
 end
 
--- Builds the storage bay module (2 designs) at a snap angle.
+
+----------------------------------------------------------------------------------------
+-- Module buildings: the look follows the module's design line (Star Patrol, Rocket Age,
+-- Neon Nova, Cosmic Critter, Space Shark) and grows bigger and fancier every tier.
+-- If an imported model exists (Mod_<Type>_<LINE>_T#, or Mod_<Type>_T#) it replaces the
+-- built-in building; doors, terminals and props stay.
+----------------------------------------------------------------------------------------
+local LINE_COLOR = {
+	SP = Color3.fromRGB(61, 224, 255),
+	RA = Color3.fromRGB(214, 64, 52),
+	NN = Color3.fromRGB(255, 59, 213),
+	CC = Color3.fromRGB(120, 255, 140),
+	SS = Color3.fromRGB(90, 150, 220),
+}
+
+export type Shell = { model: Model, w: number, d: number, h: number }
+
+-- Builds the building around `out` (floor center, +Z faces the core). The front wall has a
+-- door opening `doorW` wide. Returns the shell (its own Model, so imported art can hide it).
+local function moduleShell(parent: Model, out: CFrame, kind: string, m: any, w0: number, d0: number, h0: number, doorW: number, main: Color3, accent: Color3, light: Color3): Shell
+	local tier = math.clamp(m.tier or 1, 1, 5)
+	local line = StationConfig.lineOf(m).code
+	local fs, hs = StationConfig.sizeScale(tier)
+	local w, d, h = w0 * fs, d0 * fs, h0 * hs
+	local shell = Instance.new("Model")
+	shell.Name = "Shell_" .. kind
+	shell.Parent = parent
+	local sig = LINE_COLOR[line] or light
+	local wallColor = if line == "NN" then main:Lerp(Color3.fromRGB(240, 236, 250), 0.65) else main
+	local wallMat = if line == "NN" then Enum.Material.SmoothPlastic elseif line == "CC" then Enum.Material.Slate else Enum.Material.Metal
+	local dw = math.min(doorW * fs, w - 4)
+	local dh = math.min(h - 2, 9 + tier * 0.6)
+	-- walls: back, sides, front with a door opening
+	part(shell, out * CFrame.new(0, h / 2, -d / 2), Vector3.new(w, h, 1), wallColor, wallMat)
+	for _, sx in { -1, 1 } do
+		part(shell, out * CFrame.new(sx * w / 2, h / 2, 0), Vector3.new(1, h, d), wallColor, wallMat)
+		local sideW = (w - dw) / 2
+		part(shell, out * CFrame.new(sx * (dw / 2 + sideW / 2), h / 2, d / 2), Vector3.new(sideW, h, 1), wallColor, wallMat)
+	end
+	part(shell, out * CFrame.new(0, dh + (h - dh) / 2, d / 2), Vector3.new(dw, h - dh, 1), wallColor, wallMat)
+	-- glowing door frame
+	part(shell, out * CFrame.new(0, dh + 0.2, d / 2 + 0.3), Vector3.new(dw + 0.6, 0.4, 0.4), light, Enum.Material.Neon, { CanCollide = false })
+	for _, sx in { -1, 1 } do
+		part(shell, out * CFrame.new(sx * (dw / 2 + 0.2), dh / 2, d / 2 + 0.3), Vector3.new(0.4, dh, 0.4), light, Enum.Material.Neon, { CanCollide = false })
+	end
+	local top = out * CFrame.new(0, h, 0)
+
+	if line == "RA" then
+		-- Rocket Age: barrel-vault roof, red bands, round portholes, tail fins; T5 rocket tower
+		local roof = cylinder(shell, top * CFrame.Angles(0, math.rad(90), 0) * CFrame.new(0, 0, 0), d + 0.4, w + 0.4, wallColor, Enum.Material.Metal)
+		roof.CFrame = top * CFrame.new(0, -w * 0.25, 0) * CFrame.Angles(0, math.rad(90), 0) * CYL_Y
+		for _, y in { h * 0.3, h * 0.75 } do
+			part(shell, out * CFrame.new(0, y, 0), Vector3.new(w + 0.3, 0.8, d + 0.3), sig, Enum.Material.SmoothPlastic, { CanCollide = false })
+		end
+		for i = 1, tier + 1 do
+			local z = -d / 2 + i * d / (tier + 2)
+			for _, sx in { -1, 1 } do
+				local port = cylinder(shell, out * CFrame.new(sx * (w / 2 + 0.3), h * 0.55, z), 0.4, 2.2, Color3.fromRGB(150, 220, 255), Enum.Material.Glass, { CanCollide = false })
+				port.CFrame = out * CFrame.new(sx * (w / 2 + 0.3), h * 0.55, z)
+			end
+		end
+		if tier >= 2 then
+			for _, sx in { -1, 1 } do
+				part(shell, out * CFrame.new(sx * (w / 2 + 1.2), h * 0.25, -d / 2 + 2) * CFrame.Angles(0, if sx > 0 then 0 else math.pi, 0), Vector3.new(0.6, h * 0.5, 4), sig, Enum.Material.SmoothPlastic, { ClassName = "WedgePart" })
+			end
+		end
+		if tier >= 4 then
+			cylinder(shell, out * CFrame.new(w / 2 - 3, h + 3 + tier, -d / 2 + 3) * CYL_Y, 6 + tier * 2, 4, accent, Enum.Material.SmoothPlastic)
+		end
+		if tier >= 5 then
+			local cone = part(shell, out * CFrame.new(w / 2 - 3, h + 10 + tier * 2, -d / 2 + 3), Vector3.one * 4, sig, Enum.Material.SmoothPlastic)
+			;(cone :: Part).Shape = Enum.PartType.Ball
+		end
+	elseif line == "NN" then
+		-- Neon Nova: pearl walls, glowing edges, floating rings (one more each tier)
+		part(shell, top, Vector3.new(w + 0.6, 0.6, d + 0.6), wallColor, Enum.Material.SmoothPlastic)
+		for _, sx in { -1, 1 } do
+			for _, sz in { -1, 1 } do
+				part(shell, out * CFrame.new(sx * w / 2, h / 2, sz * d / 2), Vector3.new(0.5, h + 0.2, 0.5), sig, Enum.Material.Neon, { CanCollide = false })
+			end
+			part(shell, top * CFrame.new(sx * w / 2, 0.35, 0), Vector3.new(0.4, 0.3, d + 0.6), sig, Enum.Material.Neon, { CanCollide = false })
+		end
+		for i = 1, tier do
+			local ring = cylinder(shell, top * CFrame.new(0, 2 + i * 2.2, 0), 0.35, math.min(w, d) * (0.8 - i * 0.1), sig, Enum.Material.Neon, { CanCollide = false })
+			ring.Transparency = 0.2
+		end
+		if tier >= 3 then
+			for _, sx in { -1, 1 } do
+				part(shell, out * CFrame.new(sx * (w / 2 + 2.5), h * 0.6, 0) * CFrame.Angles(0, 0, math.rad(sx * 12)), Vector3.new(0.3, h * 0.6, d * 0.5), wallColor, Enum.Material.SmoothPlastic, { CanCollide = false })
+			end
+		end
+	elseif line == "CC" then
+		-- Cosmic Critter: segmented carapace roof with glowing seams, chitin ridges; horns later
+		local segs = 2 + tier
+		for i = 1, segs do
+			local z = -d / 2 + (i - 0.5) * d / segs
+			for _, sx in { -1, 1 } do
+				part(shell, top * CFrame.new(sx * w / 4, w * 0.12, z) * CFrame.Angles(0, if sx > 0 then math.pi / 2 else -math.pi / 2, 0), Vector3.new(d / segs + 0.4, w * 0.25, w / 2 + 0.4), wallColor:Lerp(accent, 0.15), Enum.Material.Slate, { ClassName = "WedgePart" })
+			end
+			if i < segs then
+				part(shell, top * CFrame.new(0, w * 0.13, z + d / segs / 2), Vector3.new(w + 0.6, 0.3, 0.3), sig, Enum.Material.Neon, { CanCollide = false })
+			end
+		end
+		part(shell, top * CFrame.new(0, w * 0.25 + 0.3, 0), Vector3.new(0.8, 0.6, d + 0.4), accent, Enum.Material.Slate, { CanCollide = false })
+		for _, sx in { -1, 1 } do
+			for i = 1, 2 do
+				part(shell, out * CFrame.new(sx * (w / 2 + 0.3), h * (0.25 + i * 0.25), 0), Vector3.new(0.5, 0.5, d * 0.9), accent, Enum.Material.Slate, { CanCollide = false })
+			end
+		end
+		if tier >= 4 then
+			for _, sx in { -1, 1 } do
+				part(shell, top * CFrame.new(sx * 2, w * 0.25 + 3, d / 2 - 1) * CFrame.Angles(math.rad(-25), 0, math.rad(sx * -20)), Vector3.new(0.5, 6, 0.5), sig, Enum.Material.Neon, { CanCollide = false })
+			end
+		end
+	elseif line == "SS" then
+		-- Space Shark: sloped jaw front, teeth over the door, gills, dorsal fin that grows
+		part(shell, top, Vector3.new(w + 0.4, 0.8, d + 0.4), wallColor, Enum.Material.Metal)
+		part(shell, out * CFrame.new(0, h + 1.5, d / 2 - 1.5) * CFrame.Angles(0, math.pi, 0), Vector3.new(w + 0.4, 3, 3), wallColor, Enum.Material.Metal, { ClassName = "WedgePart" })
+		local teeth = math.floor(dw / 1.2)
+		for i = 1, teeth do
+			part(shell, out * CFrame.new(-dw / 2 + (i - 0.5) * dw / teeth, dh - 0.5, d / 2 + 0.6) * CFrame.Angles(math.pi, 0, 0), Vector3.new(0.7, 1, 0.3), Color3.fromRGB(240, 240, 240), Enum.Material.SmoothPlastic, { ClassName = "WedgePart", CanCollide = false })
+		end
+		for _, sx in { -1, 1 } do
+			for i = 1, 3 do
+				part(shell, out * CFrame.new(sx * (w / 2 + 0.3), h * 0.55, d / 2 - 2 - i * 1.4), Vector3.new(0.3, h * 0.35, 0.35), TRIM, Enum.Material.Metal, { CanCollide = false })
+			end
+		end
+		local finH = 3 + tier * 1.6
+		part(shell, top * CFrame.new(0, 0.4 + finH / 2, -d * 0.1), Vector3.new(0.6, finH, d * 0.45), sig, Enum.Material.Metal, { ClassName = "WedgePart" })
+		if tier >= 3 then
+			for _, sx in { -1, 1 } do
+				part(shell, out * CFrame.new(sx * (w / 2 + 1.5), h * 0.35, -d * 0.2) * CFrame.Angles(0, 0, math.rad(sx * -70)), Vector3.new(0.4, 3, d * 0.35), sig, Enum.Material.Metal, { ClassName = "WedgePart", CanCollide = false })
+			end
+		end
+	else
+		-- Star Patrol: flat accent roof, vents, light strip; annex, upper deck and mast by tier
+		part(shell, top, Vector3.new(w + 1, 0.8, d + 1), accent, Enum.Material.SmoothPlastic)
+		part(shell, out * CFrame.new(0, h - 1.5, d / 2 + 0.55), Vector3.new(w, 0.4, 0.2), sig, Enum.Material.Neon, { CanCollide = false })
+		for i = 1, tier + 1 do
+			part(shell, top * CFrame.new(-w / 2 + i * w / (tier + 2), 0.9, -d / 4), Vector3.new(2.4, 1.2, 2.4), TRIM, Enum.Material.Metal)
+		end
+		if tier >= 3 then
+			part(shell, out * CFrame.new(-w / 2 - w * 0.17, h * 0.3, -d * 0.15), Vector3.new(w * 0.34, h * 0.6, d * 0.6), wallColor, Enum.Material.Metal)
+			part(shell, out * CFrame.new(-w / 2 - w * 0.17, h * 0.6 + 0.3, -d * 0.15), Vector3.new(w * 0.36, 0.6, d * 0.62), accent, Enum.Material.SmoothPlastic)
+		end
+		if tier >= 4 then
+			part(shell, top * CFrame.new(0, 2.5, -d * 0.1), Vector3.new(w * 0.6, 4, d * 0.5), wallColor, Enum.Material.Metal)
+			part(shell, top * CFrame.new(0, 2.8, d * 0.15 + 0.05), Vector3.new(w * 0.55, 1.6, 0.2), Color3.fromRGB(150, 220, 255), Enum.Material.Glass, { CanCollide = false, Transparency = 0.3 })
+		end
+		if tier >= 5 then
+			part(shell, top * CFrame.new(w * 0.35, 6, -d * 0.3), Vector3.new(0.5, 12, 0.5), TRIM, Enum.Material.Metal)
+			local tip = part(shell, top * CFrame.new(w * 0.35, 12.3, -d * 0.3), Vector3.one * 1.2, sig, Enum.Material.Neon, { CanCollide = false })
+			;(tip :: Part).Shape = Enum.PartType.Ball
+		end
+	end
+	-- tier badge stripes beside the door (1 per tier)
+	for i = 1, tier do
+		part(shell, out * CFrame.new(dw / 2 + 1.2, 1 + i * 0.9, d / 2 + 0.55), Vector3.new(1.2, 0.4, 0.15), sig, Enum.Material.Neon, { CanCollide = false })
+	end
+
+	-- imported building, if Ryan has it: per-line first, then the shared one
+	local typeName = string.upper(kind:sub(1, 1)) .. kind:sub(2)
+	local names = { "Mod_" .. typeName .. "_" .. line .. "_T" .. tier, "Mod_" .. line .. "_" .. typeName .. "_T" .. tier }
+	if line == "SP" then
+		table.insert(names, "Mod_" .. typeName .. "_SM_T" .. tier)
+	end
+	table.insert(names, "Mod_" .. typeName .. "_T" .. tier)
+	for _, name in names do
+		local hide = {}
+		for _, p in shell:GetDescendants() do
+			if p:IsA("BasePart") then
+				table.insert(hide, p)
+			end
+		end
+		local ok, art = pcall(WorldArt.skin, shell, name, out * CFrame.new(0, h / 2, 0) * CFrame.Angles(0, math.pi, 0), Vector3.new(w, h, d), {}, light)
+		if not ok then
+			warn("[Station] model " .. name .. ": " .. tostring(art))
+		end
+		if ok and art then
+			-- keep the walls solid (so you can't walk through) but invisible under the model
+			for _, p in hide do
+				(p :: BasePart).Transparency = 1
+			end
+			for _, dd in (art :: Model):GetDescendants() do
+				if dd:IsA("BasePart") then
+					local n = string.lower(dd.Name)
+					if n:find("_main") then
+						dd.Color = main
+					elseif n:find("_accent") then
+						dd.Color = accent
+					end
+				end
+			end
+			shell:SetAttribute("Art", name)
+			break
+		end
+	end
+	return { model = shell, w = w, d = d, h = h }
+end
+
+-- Builds the storage bay module at its snap point.
 local function buildStorage(model: Model, cf: CFrame, module: any, main: Color3, accent: Color3, light: Color3, owner: Player): BasePart
 	local snapAngle = StationConfig.SNAPS[module.snap] or 90
 	local rot = cf * CFrame.Angles(0, -math.rad(snapAngle), 0) -- rotate around the core
-	local out = rot * CFrame.new(0, 0, -(DECK_RADIUS + 10)) -- module center, outside the deck
-	-- floor
-	part(model, out * CFrame.new(0, -1, 0), Vector3.new(24, 2, 22), main, Enum.Material.Metal)
-	part(model, out * CFrame.new(0, -0.05, 0), Vector3.new(20, 0.2, 18), TRIM, Enum.Material.DiamondPlate)
-	if module.design == 2 then
-		-- dome
-		local dome = part(model, out * CFrame.new(0, 0, -1), Vector3.one * 18, main, Enum.Material.Metal)
-		;(dome :: Part).Shape = Enum.PartType.Ball
-		cylinder(model, out * CFrame.new(0, 1.5, -1), 1.2, 19, accent, Enum.Material.SmoothPlastic)
-		cylinder(model, out * CFrame.new(0, 9.2, -1), 0.6, 4, light, Enum.Material.Neon)
-	else
-		-- box building with accent stripes
-		part(model, out * CFrame.new(0, 6, -1), Vector3.new(18, 12, 16), main, Enum.Material.Metal)
-		part(model, out * CFrame.new(0, 12.3, -1), Vector3.new(19, 0.8, 17), accent, Enum.Material.SmoothPlastic)
-		part(model, out * CFrame.new(0, 4, 7.05), Vector3.new(18.2, 0.4, 0.2), light, Enum.Material.Neon)
-		for _, x in { -6, 0, 6 } do
-			part(model, out * CFrame.new(x, 13, -1), Vector3.new(3, 1.2, 3), TRIM, Enum.Material.Metal)
+	local fs = StationConfig.sizeScale(module.tier or 1)
+	local depth = 18 * fs
+	local out = rot * CFrame.new(0, 0, -(DECK_RADIUS + depth / 2 + 2)) -- module center, outside the deck
+	part(model, out * CFrame.new(0, -1, 0), Vector3.new(20 * fs + 6, 2, depth + 6), main, Enum.Material.Metal)
+	part(model, out * CFrame.new(0, -0.05, 0), Vector3.new(20 * fs + 2, 0.2, depth + 2), TRIM, Enum.Material.DiamondPlate)
+	local sh = moduleShell(model, out, "storage", module, 18, 16, 12, 8, main, accent, light)
+	-- shelves of crates inside (more shelves at higher tiers)
+	for i = 1, 1 + (module.tier or 1) do
+		local x = -sh.w / 2 + 2.5 + (i - 1) * 3.4
+		if x < sh.w / 2 - 2 then
+			part(model, out * CFrame.new(x, 1.5, -sh.d / 2 + 2.5), Vector3.new(3, 3, 3), if i % 2 == 0 then accent else main, Enum.Material.DiamondPlate)
+			part(model, out * CFrame.new(x, 4.5, -sh.d / 2 + 2.5), Vector3.new(3, 3, 3), main:Lerp(accent, 0.4), Enum.Material.DiamondPlate)
 		end
 	end
-	-- big door facing the core, with a glowing frame
-	local doorCF = out * CFrame.new(0, 4, 7.2)
-	part(model, doorCF, Vector3.new(8, 8, 0.4), TRIM, Enum.Material.DiamondPlate)
-	part(model, doorCF * CFrame.new(0, 4.2, 0), Vector3.new(8.6, 0.4, 0.5), light, Enum.Material.Neon)
-	part(model, doorCF * CFrame.new(-4.2, 0, 0), Vector3.new(0.4, 8.4, 0.5), light, Enum.Material.Neon)
-	part(model, doorCF * CFrame.new(4.2, 0, 0), Vector3.new(0.4, 8.4, 0.5), light, Enum.Material.Neon)
 	-- storage terminal on the deck in front of the door
 	local termCF = rot * CFrame.new(5, 0, -(DECK_RADIUS - 6)) * CFrame.Angles(0, math.pi, 0)
 	local terminal = console(model, termCF, accent, light)
 	terminal:SetAttribute("StorageTerminal", true)
 	prompt(terminal, "OpenStorage", "Open Storage", "Storage Bay", owner)
 	hologram(terminal, "STORAGE", Color3.fromRGB(255, 194, 51))
-	-- crates stacked outside (decor)
-	for i, off in { Vector3.new(-7, 1.5, 4), Vector3.new(-7, 1.5, 0.5), Vector3.new(-7, 4.5, 2.2) } do
-		part(model, out * CFrame.new(off) * CFrame.new(0, 0, 9), Vector3.new(3, 3, 3), if i == 3 then accent else main, Enum.Material.DiamondPlate)
-	end
 	return terminal
 end
 
@@ -164,15 +349,12 @@ end
 
 -- Workshop: open-front building with a workbench and a glowing forge.
 local function buildWorkshop(model: Model, cf: CFrame, module: any, main: Color3, accent: Color3, light: Color3, owner: Player): BasePart
-	local rot, out = sideFrame(cf, module.snap, 24)
-	part(model, out * CFrame.new(0, -1, 0), Vector3.new(24, 2, 24), main, Enum.Material.Metal)
-	part(model, out * CFrame.new(0, -0.05, 0), Vector3.new(20, 0.2, 20), TRIM, Enum.Material.DiamondPlate)
-	-- back wall, side walls, roof (open toward the core)
-	part(model, out * CFrame.new(0, 6, -9), Vector3.new(20, 12, 1), main, Enum.Material.Metal)
-	part(model, out * CFrame.new(-10, 6, 0), Vector3.new(1, 12, 19), main, Enum.Material.Metal)
-	part(model, out * CFrame.new(10, 6, 0), Vector3.new(1, 12, 19), main, Enum.Material.Metal)
-	part(model, out * CFrame.new(0, 12.4, -0.5), Vector3.new(22, 0.8, 21), accent, Enum.Material.SmoothPlastic)
-	part(model, out * CFrame.new(0, 11.8, 9.4), Vector3.new(20, 0.4, 0.3), light, Enum.Material.Neon, { CanCollide = false })
+	local fs = StationConfig.sizeScale(module.tier or 1)
+	local rot, out = sideFrame(cf, module.snap, 22 * fs + 2)
+	part(model, out * CFrame.new(0, -1, 0), Vector3.new(22 * fs + 4, 2, 22 * fs + 4), main, Enum.Material.Metal)
+	part(model, out * CFrame.new(0, -0.05, 0), Vector3.new(20 * fs, 0.2, 20 * fs), TRIM, Enum.Material.DiamondPlate)
+	-- building (style + size from the module's line and tier), wide open toward the core
+	moduleShell(model, out, "workshop", module, 20, 19, 12, 14, main, accent, light)
 	-- workbench + forge + tool rack
 	part(model, out * CFrame.new(-4, 1.6, -5), Vector3.new(8, 0.6, 3.5), Color3.fromRGB(120, 90, 60), Enum.Material.WoodPlanks)
 	for _, x in { -7.5, -0.5 } do
@@ -213,8 +395,20 @@ local function buildFarm(model: Model, cf: CFrame, module: any, main: Color3, ac
 	end
 	part(model, out * CFrame.new(0, 4, -d / 2), Vector3.new(w, 8, 0.6), Color3.fromRGB(150, 230, 255), Enum.Material.Glass, { Transparency = 0.7 })
 	part(model, out * CFrame.new(0, 8.2, 0), Vector3.new(w, 0.4, d), Color3.fromRGB(150, 230, 255), Enum.Material.Glass, { Transparency = 0.75 })
+	local farmLine = StationConfig.lineOf(module).code
+	local sig = LINE_COLOR[farmLine] or accent
 	for i = 0, 3 do
-		part(model, out * CFrame.new(-w / 2 + i * w / 3, 8.5, 0), Vector3.new(0.4, 0.4, d), accent, Enum.Material.Metal, { CanCollide = false })
+		part(model, out * CFrame.new(-w / 2 + i * w / 3, 8.5, 0), Vector3.new(0.4, 0.4, d), sig, if farmLine == "NN" then Enum.Material.Neon else Enum.Material.Metal, { CanCollide = false })
+	end
+	-- a little of the line's look on the greenhouse
+	if farmLine == "SS" then
+		part(model, out * CFrame.new(0, 8.4 + 2, -d / 4), Vector3.new(0.5, 4, d / 3), sig, Enum.Material.Metal, { ClassName = "WedgePart" })
+	elseif farmLine == "RA" then
+		part(model, out * CFrame.new(0, 7.2, -d / 2), Vector3.new(w + 0.4, 0.8, 0.8), sig, Enum.Material.SmoothPlastic, { CanCollide = false })
+	elseif farmLine == "CC" then
+		for i = 1, 3 do
+			part(model, out * CFrame.new(0, 8.6, -d / 2 + i * d / 4), Vector3.new(w + 0.4, 0.3, 0.3), sig, Enum.Material.Neon, { CanCollide = false })
+		end
 	end
 	local grow = part(model, out * CFrame.new(0, 7.8, 0), Vector3.new(w - 2, 0.2, 0.6), Color3.fromRGB(255, 120, 220), Enum.Material.Neon, { CanCollide = false })
 	local gl = Instance.new("PointLight")
@@ -283,13 +477,63 @@ local function build(player: Player, data: any, slot: number): StationInfo
 	cylinder(model, cf * CFrame.new(0, -10, 0), 5, 30, TRIM, Enum.Material.Metal)
 	cylinder(model, cf * CFrame.new(0, -14, 0), 3, 12, light, Enum.Material.Neon)
 
-	-- central command spire
-	cylinder(model, cf * CFrame.new(0, 6, 0), 12, 8, main, Enum.Material.Metal)
-	cylinder(model, cf * CFrame.new(0, 12.5, 0), 2, 9.5, Color3.fromRGB(120, 210, 255), Enum.Material.Glass, { Transparency = 0.3 })
-	cylinder(model, cf * CFrame.new(0, 14, 0), 1, 10, accent, Enum.Material.SmoothPlastic)
-	part(model, cf * CFrame.new(0, 19, 0), Vector3.new(0.6, 10, 0.6), TRIM, Enum.Material.Metal)
-	local tip = part(model, cf * CFrame.new(0, 24.5, 0), Vector3.one * 1.4, light, Enum.Material.Neon)
-	;(tip :: Part).Shape = Enum.PartType.Ball
+	-- central command spire: taller with more control rings each tier, styled by its line
+	do
+		local cm = StationConfig.module(st, "command") or { tier = 1, design = 1 }
+		local ct = math.clamp(cm.tier or 1, 1, 5)
+		local line = StationConfig.lineOf(cm).code
+		local sig = LINE_COLOR[line] or light
+		local spire = Instance.new("Model")
+		spire.Name = "Shell_command"
+		spire.Parent = model
+		local hgt = 12 + (ct - 1) * 4
+		local wallColor = if line == "NN" then main:Lerp(Color3.fromRGB(240, 236, 250), 0.65) else main
+		cylinder(spire, cf * CFrame.new(0, hgt / 2, 0), hgt, 8, wallColor, if line == "CC" then Enum.Material.Slate else Enum.Material.Metal)
+		for i = 1, ct do
+			local y = 4 + (i - 1) * (hgt - 4) / math.max(1, ct)
+			cylinder(spire, cf * CFrame.new(0, y, 0), 0.5, 8.6, sig, Enum.Material.Neon, { CanCollide = false })
+		end
+		cylinder(spire, cf * CFrame.new(0, hgt + 0.5, 0), 2, 9.5 + ct * 0.4, Color3.fromRGB(120, 210, 255), Enum.Material.Glass, { Transparency = 0.3 })
+		cylinder(spire, cf * CFrame.new(0, hgt + 2, 0), 1, 10 + ct * 0.4, accent, Enum.Material.SmoothPlastic)
+		local topY = hgt + 2.5
+		if line == "RA" then
+			local nose = part(spire, cf * CFrame.new(0, topY + 3, 0), Vector3.one * 6, sig, Enum.Material.SmoothPlastic)
+			;(nose :: Part).Shape = Enum.PartType.Ball
+			for k = 0, 2 do
+				part(spire, cf * CFrame.Angles(0, k * math.pi * 2 / 3, 0) * CFrame.new(0, 3, 4.5), Vector3.new(0.5, 6, 3), sig, Enum.Material.SmoothPlastic, { ClassName = "WedgePart" })
+			end
+		elseif line == "NN" then
+			for k = 1, ct do
+				cylinder(spire, cf * CFrame.new(0, topY + k * 2, 0), 0.3, 12 - k * 1.5, sig, Enum.Material.Neon, { CanCollide = false })
+			end
+		elseif line == "CC" then
+			for k = 0, 3 do
+				part(spire, cf * CFrame.Angles(0, k * math.pi / 2, 0) * CFrame.new(0, topY + 1.5, 2), Vector3.new(4, 3, 4), wallColor:Lerp(accent, 0.2), Enum.Material.Slate, { ClassName = "WedgePart" })
+			end
+			part(spire, cf * CFrame.new(0, topY + 4, 0) * CFrame.Angles(0, 0, math.rad(15)), Vector3.new(0.5, 5, 0.5), sig, Enum.Material.Neon, { CanCollide = false })
+		elseif line == "SS" then
+			part(spire, cf * CFrame.new(0, topY + 2 + ct * 0.6, 0), Vector3.new(0.7, 4 + ct * 1.2, 7), sig, Enum.Material.Metal, { ClassName = "WedgePart" })
+		else
+			part(spire, cf * CFrame.new(0, topY + 5, 0), Vector3.new(0.6, 10, 0.6), TRIM, Enum.Material.Metal)
+			local tip = part(spire, cf * CFrame.new(0, topY + 10.5, 0), Vector3.one * 1.4, light, Enum.Material.Neon)
+			;(tip :: Part).Shape = Enum.PartType.Ball
+		end
+		-- imported command tower, if there is one (kept narrow so the consoles stay clear)
+		local names = { "Mod_Command_" .. line .. "_T" .. ct, "Mod_" .. line .. "_Command_T" .. ct, "Mod_Command_T" .. ct }
+		for _, name in names do
+			local hide = {}
+			for _, p in spire:GetDescendants() do
+				if p:IsA("BasePart") then
+					table.insert(hide, p)
+				end
+			end
+			local size = Vector3.new(12, hgt + 6, 12)
+			local ok, art = pcall(WorldArt.skin, spire, name, cf * CFrame.new(0, size.Y / 2, 0) * CFrame.Angles(0, math.pi, 0), size, hide, light)
+			if ok and art then
+				break
+			end
+		end
+	end
 
 	-- hangar pad on the outward side (-Z)
 	local g = Game.GRID
@@ -361,6 +605,33 @@ local function build(player: Player, data: any, slot: number): StationInfo
 			sl.Parent = sgui
 		end
 	end
+	-- hangar grows with its tier: more flood lights, then control towers, then a roof canopy
+	do
+		local hm = StationConfig.module(st, "hangar") or { tier = 1, design = 1 }
+		local ht = math.clamp(hm.tier or 1, 1, 5)
+		local sig = LINE_COLOR[StationConfig.lineOf(hm).code] or light
+		for k = 1, ht * 2 do
+			local z = padZ - plateL / 2 + k * plateL / (ht * 2 + 1)
+			for _, sx in { -1, 1 } do
+				part(model, cf * CFrame.new(sx * (edgeX + 1.2), 3, z), Vector3.new(0.6, 6, 0.6), TRIM, Enum.Material.Metal)
+				part(model, cf * CFrame.new(sx * (edgeX + 1.2), 6.3, z), Vector3.new(1, 0.6, 1), sig, Enum.Material.Neon, { CanCollide = false })
+			end
+		end
+		if ht >= 3 then
+			for _, sx in { -1, 1 } do
+				local tcf = cf * CFrame.new(sx * (edgeX + 5), 0, padZ + plateL / 2 - 4)
+				part(model, tcf * CFrame.new(0, 7, 0), Vector3.new(5, 14, 5), main, Enum.Material.Metal)
+				part(model, tcf * CFrame.new(0, 13, 0), Vector3.new(5.4, 2.4, 5.4), Color3.fromRGB(120, 210, 255), Enum.Material.Glass, { Transparency = 0.3 })
+				part(model, tcf * CFrame.new(0, 14.6, 0), Vector3.new(6, 0.8, 6), sig, Enum.Material.SmoothPlastic)
+			end
+		end
+		if ht >= 5 then
+			for k = -1, 1 do
+				part(model, cf * CFrame.new(0, 26, padZ + k * plateL * 0.3), Vector3.new(edgeX * 2 + 2, 0.6, 1.4), sig, Enum.Material.Neon, { CanCollide = false })
+			end
+		end
+	end
+
 	-- corner landing lights
 	for _, sx in { -1, 1 } do
 		for _, sz in { -1, 1 } do
@@ -587,7 +858,7 @@ local function stationAction(player: Player, action: any, id: any): (boolean, st
 		end
 		m.design = (m.design % def.designs) + 1
 		StationService.rebuild(player)
-		return true, "New look!"
+		return true, def.name .. " style: " .. StationConfig.lineOf(m).name .. "!"
 	end
 	return false, "Bad request"
 end

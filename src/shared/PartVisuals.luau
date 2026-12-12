@@ -303,6 +303,8 @@ end
 local meshIndex: { [string]: Instance }? = nil
 local meshVersion = 0
 local watching = false
+local watchOk = true -- false where change signals don't exist (offline test runner)
+local builtAt = 0
 
 local function indexInto(index: { [string]: Instance }, container: Instance, deep: boolean)
 	local list: { Instance } = if deep then container:GetDescendants() else container:GetChildren()
@@ -328,9 +330,10 @@ local function getIndex(): { [string]: Instance }
 	-- models dropped straight into ReplicatedStorage (no folder) still count
 	indexInto(index, ReplicatedStorage, false)
 	meshIndex = index
+	builtAt = os.clock()
 	if not watching then
 		watching = true
-		pcall(function()
+		watchOk = pcall(function()
 			local function dirty()
 				meshIndex = nil
 				meshVersion += 1
@@ -351,7 +354,13 @@ end
 
 -- Any imported model by name (case-insensitive), e.g. "Drone_Guardian_T1". Nil if missing.
 function PartVisuals.findModel(name: string): Instance?
-	return getIndex()[meshKey(name)]
+	local found = getIndex()[meshKey(name)]
+	if not found and not watchOk and os.clock() - builtAt > 0.5 then
+		-- no change signals here: look again now and then
+		meshIndex = nil
+		found = getIndex()[meshKey(name)]
+	end
+	return found
 end
 
 -- Goes up by one every time the imported models change (lets UI caches refresh).
