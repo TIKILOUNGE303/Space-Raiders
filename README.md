@@ -71,7 +71,8 @@ The game draws every part out of Roblox parts until you import the real models. 
 optional and can be done a few at a time: any part without a model keeps the drawn look.
 
 1. Download **`Import_T1_first.zip`** from the project files (ship-parts folder) and unzip it.
-   It has the tier 1 version of every part (51 FBX files). Later tiers are in the other zips
+   It has the tier 1 version of every part. All FBX files are in its `fbx` folder (renders are
+   in `renders`). Later tiers are in the other zips
    (`Parts_SP_roblox.zip`, `Hulls_SM_all_sizes_roblox.zip`, `Engines_SM_all_sizes_roblox.zip`,
    `Cockpits_all_lines_roblox.zip`).
 2. In Studio: **Avatar tab > Import 3D**. Select **all** the FBX files at once (Ctrl+A in the
