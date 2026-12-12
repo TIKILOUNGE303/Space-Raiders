@@ -70,6 +70,28 @@ HUD.onBuilder = function()
 	end
 end
 
+-- Studio's Ctrl+D (Duplicate) copies whatever is selected, even while playing. A copied ship
+-- only exists on this screen and falls away. Remove any copy with the same spawn id.
+task.spawn(pcall, function()
+	local ships = workspace:WaitForChild("Ships", 30)
+	if not ships then
+		return
+	end
+	ships.ChildAdded:Connect(function(m)
+		task.wait(0.2)
+		if not m.Parent or not m:IsA("Model") then
+			return
+		end
+		for _, other in ships:GetChildren() do
+			if other ~= m and other:GetAttribute("OwnerId") == m:GetAttribute("OwnerId") and other:GetAttribute("SpawnId") == m:GetAttribute("SpawnId") then
+				warn("[Ship] removed a copied ship (Studio Ctrl+D duplicates the selected object)")
+				m:Destroy()
+				return
+			end
+		end
+	end)
+end)
+
 Remotes.event("OpenUI").OnClientEvent:Connect(function(name: string)
 	if name == "builder" then
 		Builder.open()

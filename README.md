@@ -81,7 +81,7 @@ Press **Play** (F5) in Studio.
 | **Launch console** (right of the pad) | Launches your active ship |
 | **Builder** | Drag a part from the list onto the pad (or click/tap the pad, or tap the big **PLACE** button). Drag a placed part to move it. **R** rotates, **X** deletes, right-drag (or one-finger drag on a phone) looks around, scroll zooms |
 | **Builder shortcut** | **B** near your hangar |
-| **Flying** | **W/S** thrust, **A/D** turn, **Space/Ctrl** (or **E/Q**) up and down, **F** leaves the seat (near your hangar it docks the ship and puts you on the deck) |
+| **Flying** | **W/S** thrust, **A/D** turn, **Space** or **E** up, **Q** down, **F** leaves the seat (near your hangar it docks the ship and puts you on the deck) |
 | **Getting back in** | Fly over with your booster pack and press **E** at the cockpit |
 | **Booster pack** | Jump, then **hold Space** to fly. Fuel refills when you land |
 | **Loot crates** | Fly or walk up to one and hold **E** |

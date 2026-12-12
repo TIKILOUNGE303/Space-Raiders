@@ -151,8 +151,8 @@ end)
 
 test("cargo grid shapes and stacking", function()
 	local hold = CargoGrid.new(1)
-	eq(CargoGrid.add(hold, 4, "cogs_1", 12), 12)
-	eq(#hold.items, 3, "cogs stack to 5")
+	eq(CargoGrid.add(hold, 4, "cogs_1", 45), 45)
+	eq(#hold.items, 3, "cogs stack to 20")
 	eq(CargoGrid.add(hold, 4, "glass_1", 1), 1)
 	-- fill the rest with metal (2x1)
 	local added = CargoGrid.add(hold, 4, "metal_1", 100)
@@ -174,7 +174,7 @@ test("drag and drop move + merge", function()
 	assert(not CargoGrid.move(hold, 4, 1, 4, 3, 0), "out of bounds")
 	assert(CargoGrid.move(hold, 4, 1, 4, 2, 1), "rotated fits")
 	CargoGrid.add(hold, 4, "cogs_1", 3)
-	CargoGrid.add(hold, 4, "cogs_1", 5) -- tops up to 5 then a new stack of 3
+	CargoGrid.add(hold, 4, "cogs_1", 20) -- tops up to 20 then a new stack of 3
 	local second = #hold.items
 	local first = hold.items[2]
 	first.n = 2
@@ -201,7 +201,7 @@ end)
 
 test("repack into smaller hold reports overflow", function()
 	local hold = CargoGrid.new(1)
-	CargoGrid.add(hold, 6, "glass_1", 12)
+	CargoGrid.add(hold, 6, "glass_1", 40)
 	local overflow = CargoGrid.repack(hold, 4)
 	assert(#overflow > 0)
 end)

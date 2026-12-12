@@ -2,7 +2,7 @@
 -- Flies your ship while you sit in its cockpit. The server gives this client control of
 -- the ship's physics and sets limits (MaxSpeed, TurnRate...) from the ship's parts.
 --   W / S  forward / back      A / D  turn
---   Space / E  up              Ctrl / Q  down
+--   Space / E  up              Q  down   (not Ctrl: in Studio Ctrl+D duplicates whatever is selected)
 --   F  leave the pilot seat
 --   Click (PC) or the big FIRE button (touch): fire your ship's weapons
 local Players = game:GetService("Players")
@@ -84,7 +84,7 @@ local function startPiloting(seat: Seat)
 	end, false, Enum.KeyCode.F, Enum.KeyCode.ButtonB)
 	player.CameraMinZoomDistance = 28
 	local guns = (model:GetAttribute("Weapons") :: number?) or 0
-	HUD.setHint("W/S thrust · A/D turn · Space/Ctrl up/down · F leave seat" .. (if guns > 0 then " · Click to fire" else ""))
+	HUD.setHint("W/S thrust · A/D turn · Space/E up · Q down · F leave seat" .. (if guns > 0 then " · Click to fire" else ""))
 	if touchPad then
 		touchPad.Visible = true
 	end
@@ -120,7 +120,7 @@ local function step(dt: number)
 
 	local throttle = key(Enum.KeyCode.W) - key(Enum.KeyCode.S) + touchInput.throttle
 	local turn = key(Enum.KeyCode.A) - key(Enum.KeyCode.D) + touchInput.turn
-	local lift = math.clamp(key(Enum.KeyCode.Space) + key(Enum.KeyCode.E) - key(Enum.KeyCode.LeftControl) - key(Enum.KeyCode.Q) + touchInput.lift, -1, 1)
+	local lift = math.clamp(key(Enum.KeyCode.Space) + key(Enum.KeyCode.E) - key(Enum.KeyCode.Q) + touchInput.lift, -1, 1)
 	throttle = math.clamp(throttle, -1, 1)
 	turn = math.clamp(turn, -1, 1)
 	if throttle < 0 then
