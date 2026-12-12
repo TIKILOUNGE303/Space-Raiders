@@ -24,6 +24,7 @@ export type PartDef = {
 	damage: number,
 	cost: { coins: number, crystals: number },
 	mesh: string?, -- name of an imported model in ReplicatedStorage.PartModels
+	meshNew: string?, -- newer model (All_Ship_FBX_v4 set); used first when it's imported
 	look: string?, -- which procedural look to use when it differs from kind/type
 	mirror: boolean?, -- right-hand version of a left/right part
 	seats: number?, -- cockpits: pilot + passengers (up to 4)
@@ -318,6 +319,31 @@ local LINE_MESHES: { [string]: { [string]: string } } = {
 	},
 }
 
+-- Newer models (All_Ship_FBX_v4, Dec 12): one naming pattern for all 5 lines
+-- (%s = line id SP/RA/NN/CC/SS, %d = tier). When imported they're used instead of the
+-- older model; otherwise the older model (or the stand-in shape) is used.
+local V4_MESHES: { [string]: string } = {
+	cockpit = "Cockpit_%s_1Seat_T%d", cockpit_duo = "Cockpit_%s_2Seat_T%d", cockpit_crew = "Cockpit_%s_4Seat_T%d",
+	small = "Engine_%s_Small_T%d", single = "Engine_%s_Single_T%d", dual = "Engine_%s_Dual_T%d", quad = "Engine_%s_Quad_T%d",
+	hull_s = "Hull_%s_1x1x1_T%d", hull_m = "Hull_%s_1x1x2_T%d", hull = "Hull_%s_2x2x2_T%d", hull_long = "Hull_%s_2x2x4_T%d",
+	-- not modelled yet in the v4 set (names reserved so they work as soon as they're imported)
+	hull_wide = "Hull_%s_4x2x4_T%d",
+	cargo_s = "Cargo_%s_2x2x2_T%d", cargo = "Cargo_%s_2x2x4_T%d", cargo_big = "Cargo_%s_4x2x4_T%d",
+	wedge_s = "Wedge_%s_1x1x1_T%d", wedge = "Wedge_%s_2x2x2_T%d", wedge_long = "Wedge_%s_2x2x4_T%d",
+	reactor_s = "Reactor_%s_1x1x1_T%d", reactor = "Reactor_%s_2x2x2_T%d", reactor_big = "Reactor_%s_3x3x3_T%d",
+	armor = "Armor_%s_2x1x2_T%d", armor_side = "Armor_%s_1x2x4_T%d", armor_big = "Armor_%s_4x1x4_T%d",
+	shield_s = "Shield_%s_1x1x1_T%d", shield = "Shield_%s_2x2x2_T%d",
+	laser = "Laser_%s_1x1x4_T%d", laser_twin = "TwinLaser_%s_2x1x4_T%d", missile = "Missile_%s_2x2x3_T%d",
+}
+-- Untiered structure pieces in the v4 naming (%s = line id).
+local V4_STRUCTURE: { [string]: string } = {
+	wing_s = "Wing_%s_2x1x2_L", wing_s_r = "Wing_%s_2x1x2_R", wing = "Wing_%s_4x1x4_L", wing_r = "Wing_%s_4x1x4_R",
+	wing_big = "Wing_%s_6x1x6_L", wing_big_r = "Wing_%s_6x1x6_R", nose = "Nose_%s_2x2x2", fin = "Fin_%s_1x2x2",
+	slope = "Slope_%s_2x2x2", slope_long = "SlopeLong_%s_2x2x4", slope_corner = "SlopeCorner_%s_2x2x2", panel = "Panel_%s_2x1x2",
+}
+Parts.V4_STRUCTURE = V4_STRUCTURE
+Parts.V4_MESHES = V4_MESHES
+
 local function addTiered(b: Base, line: string, mesh: string?)
 	local lineName = Parts.lineById[line] and Parts.lineById[line].name or line
 	local suffix = if line == "SP" then "" else "_" .. string.lower(line)
@@ -347,6 +373,7 @@ local function addTiered(b: Base, line: string, mesh: string?)
 				crystals = math.floor(TIER_CRYSTALS[t] * priceMul),
 			},
 			mesh = if mesh then string.format(mesh, t) else nil,
+			meshNew = if V4_MESHES[b.kind] then string.format(V4_MESHES[b.kind], line, t) else nil,
 			look = b.look,
 			seats = b.seats,
 			seatSpots = b.seatSpots,
@@ -377,6 +404,7 @@ local function addStructure(b: Base, line: string, mesh: string?)
 		damage = 0,
 		cost = { coins = b.price or 50, crystals = 0 },
 		mesh = mesh,
+		meshNew = if V4_STRUCTURE[b.kind] then string.format(V4_STRUCTURE[b.kind], line) else nil,
 		look = b.look,
 		mirror = b.mirror,
 		starter = STARTER[id] == true,
@@ -393,7 +421,7 @@ for _, l in Parts.LINES do
 	local meshes = LINE_MESHES[l.id]
 	if meshes then
 		for _, b in BASE do
-			if meshes[b.kind] then
+			if meshes[b.kind] or V4_MESHES[b.kind] then
 				addTiered(b, l.id, meshes[b.kind])
 			end
 		end

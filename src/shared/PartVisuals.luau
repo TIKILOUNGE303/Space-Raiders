@@ -346,10 +346,17 @@ local function getIndex(): { [string]: Instance }
 end
 
 local function findMesh(def: Parts.PartDef): Instance?
+	local index = getIndex()
+	if def.meshNew then
+		local m = index[meshKey(def.meshNew :: string)]
+		if m then
+			return m
+		end
+	end
 	if not def.mesh then
 		return nil
 	end
-	return getIndex()[meshKey(def.mesh :: string)]
+	return index[meshKey(def.mesh :: string)]
 end
 
 -- Any imported model by name (case-insensitive), e.g. "Drone_Guardian_T1". Nil if missing.
@@ -387,16 +394,27 @@ function PartVisuals.meshReport(): MeshReport
 	local index = getIndex()
 	local folder = ReplicatedStorage:FindFirstChild("PartModels")
 	local needed: { [string]: string } = {}
+	local known: { [string]: boolean } = {} -- every model name any part can use
+	local alt: { [string]: string } = {} -- older name -> newer name for the same part
 	for _, def in Parts.list do
 		if def.mesh then
 			needed[meshKey(def.mesh :: string)] = def.mesh :: string
+			known[meshKey(def.mesh :: string)] = true
+			if def.meshNew then
+				alt[meshKey(def.mesh :: string)] = meshKey(def.meshNew :: string)
+			end
+		elseif def.meshNew then
+			needed[meshKey(def.meshNew :: string)] = def.meshNew :: string
+		end
+		if def.meshNew then
+			known[meshKey(def.meshNew :: string)] = true
 		end
 	end
 	local r: MeshReport = { folder = folder ~= nil, inFolder = 0, needed = 0, found = 0 }
 	local firstMissing: string? = nil
 	for key, name in needed do
 		r.needed += 1
-		if index[key] then
+		if index[key] or (alt[key] and index[alt[key]]) then
 			r.found += 1
 		elseif firstMissing == nil or name < firstMissing then
 			firstMissing = name
@@ -407,7 +425,7 @@ function PartVisuals.meshReport(): MeshReport
 		for _, d in folder:GetChildren() do
 			if d:IsA("Model") or d:IsA("BasePart") or d:IsA("Folder") then
 				r.inFolder += 1
-				if not d:IsA("Folder") and needed[meshKey(d.Name)] == nil and r.strayExample == nil then
+				if not d:IsA("Folder") and known[meshKey(d.Name)] == nil and r.strayExample == nil then
 					r.strayExample = d.Name
 				end
 			end
@@ -430,8 +448,8 @@ function PartVisuals.meshHint(def: Parts.PartDef?): string?
 		end
 		return "No matching 3D models found in ReplicatedStorage > PartModels."
 	end
-	if def and def.mesh and not PartVisuals.hasMesh(def) then
-		return "No 3D model for this part yet (showing a stand-in). Import " .. (def.mesh :: string) .. ".fbx into ReplicatedStorage > PartModels."
+	if def and (def.mesh or def.meshNew) and not PartVisuals.hasMesh(def) then
+		return "No 3D model for this part yet (showing a stand-in). Import " .. ((def.meshNew or def.mesh) :: string) .. ".fbx into ReplicatedStorage > PartModels."
 	end
 	return nil
 end
@@ -454,6 +472,9 @@ function PartVisuals.gatherModels()
 	for _, def in Parts.list do
 		if def.mesh then
 			needed[meshKey(def.mesh :: string)] = true
+		end
+		if def.meshNew then
+			needed[meshKey(def.meshNew :: string)] = true
 		end
 	end
 	local folder = ReplicatedStorage:FindFirstChild("PartModels")

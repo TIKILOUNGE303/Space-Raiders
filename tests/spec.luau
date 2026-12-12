@@ -29,6 +29,12 @@ test("part catalog", function()
 	assert(t6.health > t1.health, "T6 tougher")
 	eq(t1.mesh, "Engine_SM_T1")
 	assert(t6.cost.crystals > 0, "T6 costs crystals")
+	-- newer v4 models (one naming pattern for all lines) are tried first
+	eq(Parts.byId.cockpit_t1.meshNew, "Cockpit_SP_1Seat_T1")
+	eq(Parts.byId.single_ra_t3.meshNew, "Engine_RA_Single_T3")
+	eq(Parts.byId.hull_m_ss_t2.meshNew, "Hull_SS_1x1x2_T2")
+	eq(Parts.byId.reactor_big_nn_t4.meshNew, "Reactor_NN_3x3x3_T4")
+	eq(Parts.byId.wing_r_cc.meshNew, "Wing_CC_4x1x4_R")
 end)
 
 test("starter design is valid and flies balanced", function()
