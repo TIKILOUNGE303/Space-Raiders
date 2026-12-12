@@ -5,7 +5,7 @@ A Roblox space game: build a ship from parts, fly out to loot the belt, moons an
 The full design is in [docs/GDD.md](docs/GDD.md).
 
 ## What's in the game
-- Your own **space station** in orbit, saved with your progress. Paint it, and grow it with **station modules** (hangar, storage bay, workshop, farm, defense, command center), each with 5 tiers.
+- Your own **space station** in orbit, saved with your progress. Paint it at the UPGRADES console or workshop terminal ("Paint Station" prompt), and grow it with **station modules** (hangar, storage bay, workshop, farm, defense, command center), each with 5 tiers.
 - A **ship builder** on your hangar pad: snap parts onto a 3D grid with live **Speed / Power / Toughness** bars. Building or rebuilding costs **materials** (the starter ship is free).
 - **Flight and ship weapons** (lasers, missile pods). Ships have health: a destroyed ship explodes, its cargo floats out in crates plus 1 random part of the ship, and you rebuild from your saved design.
 - **Places to loot** with refilling crates: derelict wrecks in the belt, an outpost on the Grey Moon, a **Crystal Cave** on the Red Moon, **Alien Ruins** on the Blue Moon, a mining camp and cave on the planet **Ember**, and a frozen wreck on the Ice Moon. Crystal deposits can be mined.

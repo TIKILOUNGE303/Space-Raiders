@@ -75,6 +75,8 @@ Remotes.event("OpenUI").OnClientEvent:Connect(function(name: string)
 		CargoUI.open(false)
 	elseif name == "workshop" then
 		WorkshopUI.open()
+	elseif name == "paint" then
+		PaintUI.open()
 	elseif name == "market" then
 		MarketUI.open()
 	elseif name == "station" then

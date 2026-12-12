@@ -194,6 +194,7 @@ local function buildWorkshop(model: Model, cf: CFrame, module: any, main: Color3
 	local terminal = console(model, termCF, accent, light)
 	terminal:SetAttribute("WorkshopTerminal", true)
 	prompt(terminal, "OpenWorkshop", "Open Workshop", "Workshop", owner)
+	prompt(terminal, "OpenPaint", "Paint Station", "Workshop", owner, Enum.KeyCode.P)
 	hologram(terminal, "WORKSHOP", Color3.fromRGB(255, 140, 60))
 	return terminal
 end
@@ -379,6 +380,7 @@ local function build(player: Player, data: any, slot: number): StationInfo
 	local coreTerminal = console(model, cf * CFrame.new(0, 0, 7) * CFrame.Angles(0, math.pi, 0), accent, light)
 	prompt(coreTerminal, "OpenStation", "Station Upgrades", "Command Center", player)
 	hologram(coreTerminal, "UPGRADES", Color3.fromRGB(255, 205, 80))
+	prompt(coreTerminal, "OpenPaint", "Paint Station", "Command Center", player, Enum.KeyCode.P)
 	-- Interstellar Market + Trader console beside it
 	local marketTerminal = console(model, cf * CFrame.new(-8, 0, 9) * CFrame.Angles(0, math.rad(150), 0), accent, light)
 	marketTerminal:SetAttribute("MarketTerminal", true)
@@ -493,6 +495,22 @@ function StationService.rebuild(player: Player)
 	if StationService.onRebuilt then
 		task.spawn(StationService.onRebuilt :: (Player) -> (), player)
 	end
+end
+
+-- Is the player at a console where they can repaint (UPGRADES console or workshop terminal)?
+function StationService.isAtPaintSpot(player: Player): boolean
+	local info = stations[player]
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not info or not hrp then
+		return false
+	end
+	for _, t in { info.coreTerminal, info.workshopTerminal } do
+		if t and (hrp.Position - (t :: BasePart).Position).Magnitude < 20 then
+			return true
+		end
+	end
+	return false
 end
 
 -- Is the player standing at their station's MARKET console?
@@ -635,6 +653,9 @@ function StationService.init(services: any)
 		if not table.find(StationConfig.PAINTS[slot], hex) and not table.find(data.paints or {}, hex) then
 			return false, "You don't own that paint yet"
 		end
+		if not StationService.isAtPaintSpot(player) then
+			return false, "Go to the UPGRADES console or your workshop terminal to paint."
+		end
 		data.station[slot] = hex
 		StationService.rebuild(player)
 		S.Data.push(player)
@@ -662,6 +683,8 @@ function StationService.init(services: any)
 			Remotes.event("OpenUI"):FireClient(player, "storage")
 		elseif action == "OpenWorkshop" then
 			Remotes.event("OpenUI"):FireClient(player, "workshop")
+		elseif action == "OpenPaint" then
+			Remotes.event("OpenUI"):FireClient(player, "paint")
 		elseif action == "OpenMarket" then
 			Remotes.event("OpenUI"):FireClient(player, "market")
 		elseif action == "OpenStation" then

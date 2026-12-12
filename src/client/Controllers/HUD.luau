@@ -68,11 +68,6 @@ function HUD.init()
 			(HUD.onBuilder :: () -> ())()
 		end
 	end)
-	Kit.button("Paint Station", { Size = UDim2.new(0, 170, 0, 40), LayoutOrder = 3, Parent = menu }, function()
-		if HUD.onPaint then
-			(HUD.onPaint :: () -> ())()
-		end
-	end)
 	Kit.button("Station Upgrades", { Size = UDim2.new(0, 170, 0, 40), LayoutOrder = 4, Parent = menu }, function()
 		if HUD.onStation then
 			(HUD.onStation :: () -> ())()

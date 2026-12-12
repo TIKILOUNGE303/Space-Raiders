@@ -56,12 +56,47 @@ local function refresh()
 	end
 end
 
-function PaintUI.toggle()
-	win.Visible = not win.Visible
+-- Where the window was opened (it closes when you walk away from the console).
+local openedAt: Vector3? = nil
+
+local function hrpPos(): Vector3?
+	local char = game:GetService("Players").LocalPlayer.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	return if hrp then hrp.Position else nil
+end
+
+-- Opened from the "Paint Station" prompt on the UPGRADES console or workshop terminal.
+function PaintUI.open()
+	win.Visible = true
+	openedAt = hrpPos()
 	refresh()
 end
 
+function PaintUI.toggle()
+	if win.Visible then
+		win.Visible = false
+	else
+		PaintUI.open()
+	end
+end
+
+local function watchDistance()
+	local acc = 0
+	game:GetService("RunService").Heartbeat:Connect(function(dt: number)
+		acc += dt
+		if acc < 0.5 then
+			return
+		end
+		acc = 0
+		local here = hrpPos()
+		if win.Visible and openedAt and here and (here - (openedAt :: Vector3)).Magnitude > 22 then
+			win.Visible = false
+		end
+	end)
+end
+
 function PaintUI.init()
+	pcall(watchDistance)
 	local gui = Kit.screen("Paint", 10)
 	local content
 	win, content = Kit.window(gui, "Paint Your Station", UDim2.new(0, 440, 0, 330))
