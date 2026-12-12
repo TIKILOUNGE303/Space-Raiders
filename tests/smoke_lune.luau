@@ -117,16 +117,46 @@ print("World ok, loot spots:", #World.lootSpots)
 local Station = req(Services.StationService)
 local StationCfg = req(Shared.Config.Station)
 local fakePlayer = { Name = "Tester", DisplayName = "Tester", UserId = 1 }
-Station.spawn(fakePlayer, { station = StationCfg.defaultData() })
+Station.spawn(fakePlayer, { station = StationCfg.starterData() })
 local info = Station.get(fakePlayer)
 local sc = 0
 for _, d in info.model:GetDescendants() do if d:IsA("BasePart") then sc += 1 end end
 print("Station built with " .. sc .. " parts, slot " .. info.slot)
-local st2 = StationCfg.defaultData()
+local st2 = StationCfg.starterData()
 st2.modules[2].design = 2
-st2.modules[2].snap = 3
+st2.modules[3].snap = 3
 Station.spawn({ Name = "T2", DisplayName = "T2", UserId = 2 }, { station = st2 })
 print("Station design 2 ok")
+-- a brand-new station: just the centre deck and 6 green build pads; Hangar first, then Storage
+do
+	local np = { Name = "New", DisplayName = "New", UserId = 77 }
+	local ndata = { station = StationCfg.defaultData(), coins = 5000, level = 1, safeSlots = 1 }
+	local svc = { Data = { get = function() return ndata end, push = function() end } }
+	Station.spawn(np, ndata)
+	local ninfo = Station.get(np)
+	local pads = 0
+	for _, d in ninfo.model:GetDescendants() do if d.Name == "BuildPad" then pads += 1 end end
+	assert(ninfo.plate == nil and pads == 6, "new station: no hangar yet, 6 build pads (got " .. pads .. ")")
+	local okW, msgW = Station._action(svc, np, "build", "workshop", 2)
+	assert(not okW and msgW:find("Hangar"), "hangar must come first: " .. tostring(msgW))
+	assert(Station._action(svc, np, "build", "hangar", 4), "build hangar on pad 4")
+	ninfo = Station.get(np)
+	assert(ninfo.plate ~= nil, "hangar plate exists after building")
+	local okW2, msgW2 = Station._action(svc, np, "build", "workshop", 2)
+	assert(not okW2 and msgW2:find("Storage"), "storage comes second")
+	assert(Station._action(svc, np, "build", "storage", 1), "build storage on pad 1")
+	assert(Station._action(svc, np, "build", "workshop", 2), "then anything anywhere")
+	assert(not Station._action(svc, np, "build", "farm", 2), "pad 2 is taken")
+	pads = 0
+	for _, d in Station.get(np).model:GetDescendants() do if d.Name == "BuildPad" then pads += 1 end end
+	-- the hangar sits on pad 4 (180 degrees), so its plate is on the far side of the deck
+	local c = Station.get(np).cframe
+	local rel = c:PointToObjectSpace(Station.get(np).plate.CFrame.Position)
+	print("new station: pads left", pads, "hangar plate local z", math.floor(rel.Z))
+	assert(pads == 3 and rel.Z > 40, "hangar built where the player chose")
+	assert(Station._action(svc, np, "move", "workshop", 5) and StationCfg.module(ndata.station, "workshop").snap == 5, "move to another pad")
+	Station.remove(np)
+end
 -- ship on the station pad
 local o2 = ShipAssembler.gridOrigin(info.plate)
 local ship2 = ShipAssembler.assemble(Parts.starterDesign(), o2)
@@ -268,9 +298,9 @@ end
 
 -- a full station: workshop, farm and turrets; workshop crafting
 do
-	local st3 = StationCfg.defaultData()
-	table.insert(st3.modules, { id = "workshop", tier = 1, design = 1, snap = 2 })
-	table.insert(st3.modules, { id = "farm", tier = 3, design = 1, snap = 3 })
+	local st3 = StationCfg.starterData()
+	table.insert(st3.modules, { id = "workshop", tier = 1, design = 1, snap = 3 })
+	table.insert(st3.modules, { id = "farm", tier = 3, design = 1, snap = 4 })
 	table.insert(st3.modules, { id = "defense", tier = 4, design = 1, snap = 0 })
 	local p3 = { Name = "T3", DisplayName = "T3", UserId = 33 }
 	Station.spawn(p3, { station = st3 })
@@ -313,10 +343,10 @@ end
 do
 	local counts = {}
 	for design = 1, 5 do
-		local stL = StationCfg.defaultData()
+		local stL = StationCfg.starterData()
 		stL.modules[3].design = design
 		stL.modules[3].tier = 2
-		table.insert(stL.modules, { id = "workshop", tier = 4, design = design, snap = 2 })
+		table.insert(stL.modules, { id = "workshop", tier = 4, design = design, snap = 3 })
 		local pl = { Name = "L" .. design, DisplayName = "L" .. design, UserId = 900 + design }
 		Station.spawn(pl, { station = stL })
 		local info = Station.get(pl)
@@ -332,7 +362,7 @@ do
 	assert(not same, "lines should look different")
 	-- bigger at higher tier
 	local function storageWidth(tier)
-		local stT = StationCfg.defaultData()
+		local stT = StationCfg.starterData()
 		stT.modules[3].tier = tier
 		local pl = { Name = "W" .. tier, DisplayName = "W", UserId = 950 + tier }
 		Station.spawn(pl, { station = stT })
@@ -354,7 +384,7 @@ do
 	art.Parent = pm
 	pcall(PartVisuals.gatherModels) -- refresh the model index (no change signals in this emulator)
 	task.wait(0.6)
-	local stA = StationCfg.defaultData()
+	local stA = StationCfg.starterData()
 	stA.modules[3].tier = 2
 	stA.modules[3].design = 3 -- Neon Nova: no Mod_Storage_NN_T2, so it falls back to Mod_Storage_T2
 	local pa = { Name = "Art", DisplayName = "Art", UserId = 990 }
@@ -371,8 +401,8 @@ end
 do
 	local CG = req(Shared.CargoGrid)
 	local Farm = req(Services.FarmService)
-	local st4 = StationCfg.defaultData()
-	table.insert(st4.modules, { id = "farm", tier = 1, design = 1, snap = 2 })
+	local st4 = StationCfg.starterData()
+	table.insert(st4.modules, { id = "farm", tier = 1, design = 1, snap = 3 })
 	local p4 = { Name = "T4", DisplayName = "T4", UserId = 44 }
 	Station.spawn(p4, { station = st4 })
 	local data = { station = st4, vault = CG.new(0), backpack = CG.new(0), farm = {} }
@@ -513,10 +543,10 @@ do
 	local Raid = req(Services.RaidService)
 	local owner = { Name = "CrO", DisplayName = "CrO", UserId = 601 }
 	local thief = { Name = "CrT", DisplayName = "CrT", UserId = 602 }
-	local st = StationCfg.defaultData()
+	local st = StationCfg.starterData()
 	local dataOf = {
 		[owner] = { level = 5, coins = 5000, station = st, crates = {}, backpack = CG.new(1), cargo = CG.new(1) },
-		[thief] = { level = 5, coins = 0, station = StationCfg.defaultData(), crates = {}, backpack = CG.new(1), cargo = CG.new(1) },
+		[thief] = { level = 5, coins = 0, station = StationCfg.starterData(), crates = {}, backpack = CG.new(1), cargo = CG.new(1) },
 	}
 	local svc = {
 		Station = Station,

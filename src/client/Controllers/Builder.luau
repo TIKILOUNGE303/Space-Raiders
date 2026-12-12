@@ -931,7 +931,14 @@ local function openInner()
 	local p = State.profile
 	plate = findPlate()
 	if not p or not plate then
-		Toast.show("Your station is still loading...", "bad")
+		local st = p and p.data and p.data.station
+		local hasHangar = false
+		for _, m in (st and st.modules or {}) :: { any } do
+			if m.id == "hangar" then
+				hasHangar = true
+			end
+		end
+		Toast.show(if st and not hasHangar then "Build your Hangar first: step on a green build pad." else "Your station is still loading...", "bad")
 		return
 	end
 	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")

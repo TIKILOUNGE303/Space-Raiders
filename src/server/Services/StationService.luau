@@ -18,9 +18,10 @@ local StationService = {}
 type StationInfo = {
 	model: Model,
 	slot: number,
-	plate: BasePart,
+	plate: BasePart?, -- hangar build plate (nil until the Hangar is built)
 	spawn: CFrame,
-	storageTerminal: BasePart,
+	storageTerminal: BasePart?,
+	padSpots: { BasePart }, -- upgrade pads in front of each built module
 	cframe: CFrame,
 	workshopTerminal: BasePart?,
 	farmPlots: { CFrame }, -- ground-level center of each farm plot
@@ -36,6 +37,8 @@ local W = Game.World
 local CYL_Y = CFrame.Angles(0, 0, math.rad(90))
 local TRIM = Color3.fromRGB(28, 29, 32)
 local DECK_RADIUS = 38
+local PAD_DIST = StationConfig.PAD_DIST -- where modules start (walkways bridge the gap)
+local WALK_W = 14 -- walkway width
 
 local function part(parent: Instance, cf: CFrame, size: Vector3, color: Color3, material: Enum.Material, props: { [string]: any }?): BasePart
 	local className = (props and props.ClassName) or "Part"
@@ -313,12 +316,17 @@ local function moduleShell(parent: Model, out: CFrame, kind: string, m: any, w0:
 end
 
 -- Builds the storage bay module at its snap point.
+-- Rotated frame facing out toward pad `pad` (its -Z points away from the deck centre).
+local function padRot(cf: CFrame, pad: number?): CFrame
+	local a = StationConfig.PADS[pad or 1] or 0
+	return cf * CFrame.Angles(0, -math.rad(a), 0)
+end
+
 local function buildStorage(model: Model, cf: CFrame, module: any, main: Color3, accent: Color3, light: Color3, owner: Player): BasePart
-	local snapAngle = StationConfig.SNAPS[module.snap] or 90
-	local rot = cf * CFrame.Angles(0, -math.rad(snapAngle), 0) -- rotate around the core
+	local rot = padRot(cf, module.snap) -- rotate around the core
 	local fs = StationConfig.sizeScale(module.tier or 1)
 	local depth = 18 * fs
-	local out = rot * CFrame.new(0, 0, -(DECK_RADIUS + depth / 2 + 2)) -- module center, outside the deck
+	local out = rot * CFrame.new(0, 0, -(PAD_DIST + depth / 2 + 3)) -- module center, past the walkway
 	part(model, out * CFrame.new(0, -1, 0), Vector3.new(20 * fs + 6, 2, depth + 6), main, Enum.Material.Metal)
 	part(model, out * CFrame.new(0, -0.05, 0), Vector3.new(20 * fs + 2, 0.2, depth + 2), TRIM, Enum.Material.DiamondPlate)
 	local sh = moduleShell(model, out, "storage", module, 18, 16, 12, 8, main, accent, light)
@@ -330,8 +338,8 @@ local function buildStorage(model: Model, cf: CFrame, module: any, main: Color3,
 			part(model, out * CFrame.new(x, 4.5, -sh.d / 2 + 2.5), Vector3.new(3, 3, 3), main:Lerp(accent, 0.4), Enum.Material.DiamondPlate)
 		end
 	end
-	-- storage terminal on the deck in front of the door
-	local termCF = rot * CFrame.new(5, 0, -(DECK_RADIUS - 6)) * CFrame.Angles(0, math.pi, 0)
+	-- storage terminal at the end of the walkway, in front of the door
+	local termCF = rot * CFrame.new(4.5, 0, -(PAD_DIST - 3)) * CFrame.Angles(0, math.pi, 0)
 	local terminal = console(model, termCF, accent, light)
 	terminal:SetAttribute("StorageTerminal", true)
 	prompt(terminal, "OpenStorage", "Open Storage", "Storage Bay", owner)
@@ -342,9 +350,8 @@ end
 -- Frame for a side module on snap point `snapIndex`: rot faces out from the core, out is the
 -- module center just outside the deck.
 local function sideFrame(cf: CFrame, snapIndex: number, depth: number): (CFrame, CFrame)
-	local snapAngle = StationConfig.SNAPS[snapIndex] or 90
-	local rot = cf * CFrame.Angles(0, -math.rad(snapAngle), 0)
-	return rot, rot * CFrame.new(0, 0, -(DECK_RADIUS + depth / 2 - 2))
+	local rot = padRot(cf, snapIndex)
+	return rot, rot * CFrame.new(0, 0, -(PAD_DIST + depth / 2))
 end
 
 -- Workshop: open-front building with a workbench and a glowing forge.
@@ -372,7 +379,7 @@ local function buildWorkshop(model: Model, cf: CFrame, module: any, main: Color3
 		part(model, out * CFrame.new(i * 2.2, 6, -8), Vector3.new(0.3, 2.6, 0.3), accent, Enum.Material.Metal, { CanCollide = false })
 	end
 	-- terminal on the deck edge facing out to the module
-	local termCF = rot * CFrame.new(-5, 0, -(DECK_RADIUS - 6)) * CFrame.Angles(0, math.pi, 0)
+	local termCF = rot * CFrame.new(4.5, 0, -(PAD_DIST - 3)) * CFrame.Angles(0, math.pi, 0)
 	local terminal = console(model, termCF, accent, light)
 	terminal:SetAttribute("WorkshopTerminal", true)
 	prompt(terminal, "OpenWorkshop", "Open Workshop", "Workshop", owner)
@@ -433,7 +440,7 @@ local function buildDefense(model: Model, cf: CFrame, module: any, accent: Color
 	local count = StationConfig.EFFECTS.turrets[math.clamp(module.tier, 1, 5)]
 	local heads = {}
 	for i = 1, count do
-		local a = 45 + (i - 1) * (360 / count)
+		local a = 30 + 60 * math.floor((i - 1) * 6 / count) -- between the walkways
 		local tcf = cf * CFrame.Angles(0, -math.rad(a), 0) * CFrame.new(0, 0, -(DECK_RADIUS - 3))
 		local post = cylinder(model, tcf * CFrame.new(0, 1.5, 0), 3, 3, TRIM, Enum.Material.Metal)
 		local head = part(model, tcf * CFrame.new(0, 3.8, 0), Vector3.new(2.6, 1.8, 2.6), accent, Enum.Material.Metal)
@@ -456,6 +463,33 @@ local function buildDefense(model: Model, cf: CFrame, module: any, accent: Color
 	return heads
 end
 
+-- Stepping on an empty green build pad opens the "what to build here" menu (once per visit).
+local lastPadOpen: { [Player]: number } = {}
+local function openBuildPad(player: Player, pad: number)
+	if lastPadOpen[player] and os.clock() - lastPadOpen[player] < 1.5 then
+		return
+	end
+	lastPadOpen[player] = os.clock()
+	pcall(function()
+		Remotes.event("OpenUI"):FireClient(player, "buildpad", pad)
+	end)
+end
+local function onPadTouched(owner: Player, pad: BasePart, hit: BasePart)
+	local char = hit.Parent
+	local who = char and Players:GetPlayerFromCharacter(char)
+	if who ~= owner then
+		return
+	end
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum and hum.SeatPart then
+		return
+	end
+	local i = pad:GetAttribute("Pad")
+	if type(i) == "number" then
+		openBuildPad(owner, i)
+	end
+end
+
 local function build(player: Player, data: any, slot: number): StationInfo
 	local st = data.station
 	local main = Util.color(st.main, "#2E3A48")
@@ -468,7 +502,7 @@ local function build(player: Player, data: any, slot: number): StationInfo
 	model:SetAttribute("OwnerId", player.UserId)
 
 	-- core deck (top surface at local y = 0)
-	cylinder(model, cf * CFrame.new(0, -1, 0), 2, DECK_RADIUS * 2, main, Enum.Material.Metal)
+	local deck = cylinder(model, cf * CFrame.new(0, -1, 0), 2, DECK_RADIUS * 2, main, Enum.Material.Metal)
 	cylinder(model, cf * CFrame.new(0, 0.02, 0), 0.1, DECK_RADIUS * 2 - 12, main:Lerp(Color3.new(1, 1, 1), 0.35), Enum.Material.DiamondPlate, { CanCollide = false })
 	cylinder(model, cf * CFrame.new(0, 0.05, 0), 0.1, 14, accent, Enum.Material.SmoothPlastic, { CanCollide = false })
 	cylinder(model, cf * CFrame.new(0, -0.8, 0), 0.6, DECK_RADIUS * 2 + 1, light, Enum.Material.Neon, { CanCollide = false })
@@ -535,118 +569,125 @@ local function build(player: Player, data: any, slot: number): StationInfo
 		end
 	end
 
-	-- hangar pad on the outward side (-Z)
-	local g = Game.GRID
-	local plateW, plateL = g.x * Game.CELL, g.z * Game.CELL
-	local padZ = -(DECK_RADIUS + plateL / 2 + 2)
-	part(model, cf * CFrame.new(0, -0.6, padZ), Vector3.new(plateW + 12, 1.2, plateL + 12), main, Enum.Material.Metal)
-	local plate = part(model, cf * CFrame.new(0, 0.1, padZ), Vector3.new(plateW, 0.2, plateL), TRIM, Enum.Material.DiamondPlate)
-	plate.Name = "BuildPlate"
-	-- hangar dressing: landing outline, hazard stripes, side walls and gantry arches
-	local HAZARD = Color3.fromRGB(255, 194, 51)
-	local edgeX = plateW / 2 + 5.5
-	for _, sx in { -1, 1 } do
-		-- glowing outline of the build/landing zone
-		part(model, cf * CFrame.new(sx * (plateW / 2 + 0.2), 0.25, padZ), Vector3.new(0.4, 0.1, plateL + 0.8), light, Enum.Material.Neon, { CanCollide = false })
-		-- low side walls with a light strip
-		part(model, cf * CFrame.new(sx * edgeX, 2, padZ), Vector3.new(1.2, 4, plateL + 12), main, Enum.Material.Metal)
-		part(model, cf * CFrame.new(sx * edgeX, 4.15, padZ), Vector3.new(1.6, 0.3, plateL + 12), accent, Enum.Material.SmoothPlastic)
-		part(model, cf * CFrame.new(sx * (edgeX - 0.65), 2.2, padZ), Vector3.new(0.1, 0.25, plateL + 10), light, Enum.Material.Neon, { CanCollide = false })
-	end
-	for _, sz in { -1, 1 } do
-		part(model, cf * CFrame.new(0, 0.25, padZ + sz * (plateL / 2 + 0.2)), Vector3.new(plateW + 0.8, 0.1, 0.4), light, Enum.Material.Neon, { CanCollide = false })
-	end
-	-- yellow/black hazard stripes along the open launch edge
-	local stripes = math.floor((plateW + 10) / 2)
-	for i = 0, stripes - 1 do
-		local x = -(plateW + 10) / 2 + 1 + i * 2
-		part(model, cf * CFrame.new(x, 0.02, padZ - plateL / 2 - 3.5), Vector3.new(2, 0.1, 4), if i % 2 == 0 then HAZARD else TRIM, Enum.Material.SmoothPlastic, { CanCollide = false })
-	end
-	-- center guide line
-	for z = -plateL / 2 + 3, plateL / 2 - 3, 6 do
-		part(model, cf * CFrame.new(0, 0.24, padZ + z), Vector3.new(0.35, 0.05, 2.6), HAZARD, Enum.Material.Neon, { CanCollide = false, Transparency = 0.2 })
-	end
-	-- two gantry arches over the pad, with work lights underneath
-	for i, zf in { -0.3, 0.3 } do
-		local z = padZ + zf * plateL
+	-- hangar on its build pad (the Hangar is the first thing a new player builds)
+	local plate: BasePart? = nil
+	local hangarModule = StationConfig.module(st, "hangar")
+	if hangarModule then
+		local hcf = padRot(cf, hangarModule.snap)
+		local g = Game.GRID
+		local plateW, plateL = g.x * Game.CELL, g.z * Game.CELL
+		local padZ = -(PAD_DIST + plateL / 2 + 6)
+		part(model, hcf * CFrame.new(0, -0.6, padZ), Vector3.new(plateW + 12, 1.2, plateL + 12), main, Enum.Material.Metal)
+		local thePlate = part(model, hcf * CFrame.new(0, 0.1, padZ), Vector3.new(plateW, 0.2, plateL), TRIM, Enum.Material.DiamondPlate)
+		thePlate.Name = "BuildPlate"
+		plate = thePlate
+		-- hangar dressing: landing outline, hazard stripes, side walls and gantry arches
+		local HAZARD = Color3.fromRGB(255, 194, 51)
+		local edgeX = plateW / 2 + 5.5
 		for _, sx in { -1, 1 } do
-			part(model, cf * CFrame.new(sx * edgeX, 11, z), Vector3.new(2, 22, 2.4), TRIM, Enum.Material.Metal)
-			part(model, cf * CFrame.new(sx * edgeX, 11, z - 1.25), Vector3.new(0.3, 18, 0.1), light, Enum.Material.Neon, { CanCollide = false })
-			part(model, cf * CFrame.new(sx * edgeX, 0.5, z), Vector3.new(3.2, 1, 3.4), accent, Enum.Material.SmoothPlastic)
+			-- glowing outline of the build/landing zone
+			part(model, hcf * CFrame.new(sx * (plateW / 2 + 0.2), 0.25, padZ), Vector3.new(0.4, 0.1, plateL + 0.8), light, Enum.Material.Neon, { CanCollide = false })
+			-- low side walls with a light strip
+			part(model, hcf * CFrame.new(sx * edgeX, 2, padZ), Vector3.new(1.2, 4, plateL + 12), main, Enum.Material.Metal)
+			part(model, hcf * CFrame.new(sx * edgeX, 4.15, padZ), Vector3.new(1.6, 0.3, plateL + 12), accent, Enum.Material.SmoothPlastic)
+			part(model, hcf * CFrame.new(sx * (edgeX - 0.65), 2.2, padZ), Vector3.new(0.1, 0.25, plateL + 10), light, Enum.Material.Neon, { CanCollide = false })
 		end
-		local beam = part(model, cf * CFrame.new(0, 22.5, z), Vector3.new(edgeX * 2 + 2, 2.4, 2.8), main, Enum.Material.Metal)
-		part(model, cf * CFrame.new(0, 21.15, z), Vector3.new(plateW, 0.3, 0.8), light, Enum.Material.Neon, { CanCollide = false })
-		local spot = Instance.new("SpotLight")
-		spot.Face = Enum.NormalId.Bottom
-		spot.Range = 30
-		spot.Angle = 100
-		spot.Brightness = 2
-		spot.Color = light:Lerp(Color3.new(1, 1, 1), 0.6)
-		spot.Parent = beam
-		if i == 1 then
-			-- crane trolley hanging from the outer arch
-			part(model, cf * CFrame.new(6, 20.3, z), Vector3.new(4, 2, 3.2), HAZARD, Enum.Material.SmoothPlastic)
-			part(model, cf * CFrame.new(6, 16, z), Vector3.new(0.2, 7, 0.2), TRIM, Enum.Material.Metal, { CanCollide = false })
-			part(model, cf * CFrame.new(6, 12.3, z), Vector3.new(1.6, 0.6, 1.6), TRIM, Enum.Material.Metal, { CanCollide = false })
-		else
-			-- HANGAR sign on the inner arch, facing out over the pad
-			local signPart = part(model, cf * CFrame.new(0, 25.3, z), Vector3.new(18, 3.2, 0.4), TRIM, Enum.Material.Metal)
-			local sgui = Instance.new("SurfaceGui")
-			sgui.Face = Enum.NormalId.Front
-			sgui.LightInfluence = 0
-			sgui.Parent = signPart
-			local sl = Instance.new("TextLabel")
-			sl.Size = UDim2.fromScale(1, 1)
-			sl.BackgroundTransparency = 1
-			sl.Text = "HANGAR 01"
-			sl.TextScaled = true
-			sl.Font = Enum.Font.GothamBlack
-			sl.TextColor3 = light
-			sl.Parent = sgui
-		end
-	end
-	-- hangar grows with its tier: more flood lights, then control towers, then a roof canopy
-	do
-		local hm = StationConfig.module(st, "hangar") or { tier = 1, design = 1 }
-		local ht = math.clamp(hm.tier or 1, 1, 5)
-		local sig = LINE_COLOR[StationConfig.lineOf(hm).code] or light
-		for k = 1, ht * 2 do
-			local z = padZ - plateL / 2 + k * plateL / (ht * 2 + 1)
-			for _, sx in { -1, 1 } do
-				part(model, cf * CFrame.new(sx * (edgeX + 1.2), 3, z), Vector3.new(0.6, 6, 0.6), TRIM, Enum.Material.Metal)
-				part(model, cf * CFrame.new(sx * (edgeX + 1.2), 6.3, z), Vector3.new(1, 0.6, 1), sig, Enum.Material.Neon, { CanCollide = false })
-			end
-		end
-		if ht >= 3 then
-			for _, sx in { -1, 1 } do
-				local tcf = cf * CFrame.new(sx * (edgeX + 5), 0, padZ + plateL / 2 - 4)
-				part(model, tcf * CFrame.new(0, 7, 0), Vector3.new(5, 14, 5), main, Enum.Material.Metal)
-				part(model, tcf * CFrame.new(0, 13, 0), Vector3.new(5.4, 2.4, 5.4), Color3.fromRGB(120, 210, 255), Enum.Material.Glass, { Transparency = 0.3 })
-				part(model, tcf * CFrame.new(0, 14.6, 0), Vector3.new(6, 0.8, 6), sig, Enum.Material.SmoothPlastic)
-			end
-		end
-		if ht >= 5 then
-			for k = -1, 1 do
-				part(model, cf * CFrame.new(0, 26, padZ + k * plateL * 0.3), Vector3.new(edgeX * 2 + 2, 0.6, 1.4), sig, Enum.Material.Neon, { CanCollide = false })
-			end
-		end
-	end
-
-	-- corner landing lights
-	for _, sx in { -1, 1 } do
 		for _, sz in { -1, 1 } do
-			local pc = cf * CFrame.new(sx * edgeX, 0, padZ + sz * (plateL / 2 + 5.5))
-			part(model, pc * CFrame.new(0, 5.4, 0), Vector3.new(1.8, 0.8, 1.8), light, Enum.Material.Neon)
+			part(model, hcf * CFrame.new(0, 0.25, padZ + sz * (plateL / 2 + 0.2)), Vector3.new(plateW + 0.8, 0.1, 0.4), light, Enum.Material.Neon, { CanCollide = false })
 		end
+		-- yellow/black hazard stripes along the open launch edge
+		local stripes = math.floor((plateW + 10) / 2)
+		for i = 0, stripes - 1 do
+			local x = -(plateW + 10) / 2 + 1 + i * 2
+			part(model, hcf * CFrame.new(x, 0.02, padZ - plateL / 2 - 3.5), Vector3.new(2, 0.1, 4), if i % 2 == 0 then HAZARD else TRIM, Enum.Material.SmoothPlastic, { CanCollide = false })
+		end
+		-- center guide line
+		for z = -plateL / 2 + 3, plateL / 2 - 3, 6 do
+			part(model, hcf * CFrame.new(0, 0.24, padZ + z), Vector3.new(0.35, 0.05, 2.6), HAZARD, Enum.Material.Neon, { CanCollide = false, Transparency = 0.2 })
+		end
+		-- two gantry arches over the pad, with work lights underneath
+		for i, zf in { -0.3, 0.3 } do
+			local z = padZ + zf * plateL
+			for _, sx in { -1, 1 } do
+				part(model, hcf * CFrame.new(sx * edgeX, 11, z), Vector3.new(2, 22, 2.4), TRIM, Enum.Material.Metal)
+				part(model, hcf * CFrame.new(sx * edgeX, 11, z - 1.25), Vector3.new(0.3, 18, 0.1), light, Enum.Material.Neon, { CanCollide = false })
+				part(model, hcf * CFrame.new(sx * edgeX, 0.5, z), Vector3.new(3.2, 1, 3.4), accent, Enum.Material.SmoothPlastic)
+			end
+			local beam = part(model, hcf * CFrame.new(0, 22.5, z), Vector3.new(edgeX * 2 + 2, 2.4, 2.8), main, Enum.Material.Metal)
+			part(model, hcf * CFrame.new(0, 21.15, z), Vector3.new(plateW, 0.3, 0.8), light, Enum.Material.Neon, { CanCollide = false })
+			local spot = Instance.new("SpotLight")
+			spot.Face = Enum.NormalId.Bottom
+			spot.Range = 30
+			spot.Angle = 100
+			spot.Brightness = 2
+			spot.Color = light:Lerp(Color3.new(1, 1, 1), 0.6)
+			spot.Parent = beam
+			if i == 1 then
+				-- crane trolley hanging from the outer arch
+				part(model, hcf * CFrame.new(6, 20.3, z), Vector3.new(4, 2, 3.2), HAZARD, Enum.Material.SmoothPlastic)
+				part(model, hcf * CFrame.new(6, 16, z), Vector3.new(0.2, 7, 0.2), TRIM, Enum.Material.Metal, { CanCollide = false })
+				part(model, hcf * CFrame.new(6, 12.3, z), Vector3.new(1.6, 0.6, 1.6), TRIM, Enum.Material.Metal, { CanCollide = false })
+			else
+				-- HANGAR sign on the inner arch, facing out over the pad
+				local signPart = part(model, hcf * CFrame.new(0, 25.3, z), Vector3.new(18, 3.2, 0.4), TRIM, Enum.Material.Metal)
+				local sgui = Instance.new("SurfaceGui")
+				sgui.Face = Enum.NormalId.Front
+				sgui.LightInfluence = 0
+				sgui.Parent = signPart
+				local sl = Instance.new("TextLabel")
+				sl.Size = UDim2.fromScale(1, 1)
+				sl.BackgroundTransparency = 1
+				sl.Text = "HANGAR 01"
+				sl.TextScaled = true
+				sl.Font = Enum.Font.GothamBlack
+				sl.TextColor3 = light
+				sl.Parent = sgui
+			end
+		end
+		-- hangar grows with its tier: more flood lights, then control towers, then a roof canopy
+		do
+			local hm = StationConfig.module(st, "hangar") or { tier = 1, design = 1 }
+			local ht = math.clamp(hm.tier or 1, 1, 5)
+			local sig = LINE_COLOR[StationConfig.lineOf(hm).code] or light
+			for k = 1, ht * 2 do
+				local z = padZ - plateL / 2 + k * plateL / (ht * 2 + 1)
+				for _, sx in { -1, 1 } do
+					part(model, hcf * CFrame.new(sx * (edgeX + 1.2), 3, z), Vector3.new(0.6, 6, 0.6), TRIM, Enum.Material.Metal)
+					part(model, hcf * CFrame.new(sx * (edgeX + 1.2), 6.3, z), Vector3.new(1, 0.6, 1), sig, Enum.Material.Neon, { CanCollide = false })
+				end
+			end
+			if ht >= 3 then
+				for _, sx in { -1, 1 } do
+					local tcf = hcf * CFrame.new(sx * (edgeX + 5), 0, padZ + plateL / 2 - 4)
+					part(model, tcf * CFrame.new(0, 7, 0), Vector3.new(5, 14, 5), main, Enum.Material.Metal)
+					part(model, tcf * CFrame.new(0, 13, 0), Vector3.new(5.4, 2.4, 5.4), Color3.fromRGB(120, 210, 255), Enum.Material.Glass, { Transparency = 0.3 })
+					part(model, tcf * CFrame.new(0, 14.6, 0), Vector3.new(6, 0.8, 6), sig, Enum.Material.SmoothPlastic)
+				end
+			end
+			if ht >= 5 then
+				for k = -1, 1 do
+					part(model, hcf * CFrame.new(0, 26, padZ + k * plateL * 0.3), Vector3.new(edgeX * 2 + 2, 0.6, 1.4), sig, Enum.Material.Neon, { CanCollide = false })
+				end
+			end
+		end
+
+		-- corner landing lights
+		for _, sx in { -1, 1 } do
+			for _, sz in { -1, 1 } do
+				local pc = hcf * CFrame.new(sx * edgeX, 0, padZ + sz * (plateL / 2 + 5.5))
+				part(model, pc * CFrame.new(0, 5.4, 0), Vector3.new(1.8, 0.8, 1.8), light, Enum.Material.Neon)
+			end
+		end
+
+		-- hangar consoles where the pad meets the deck
+		local bc = console(model, hcf * CFrame.new(-plateW / 2 - 1, 0, -(PAD_DIST + 3)) * CFrame.Angles(0, math.rad(-30), 0), accent, light)
+		prompt(bc, "OpenBuilder", "Ship Builder", "Hangar", player)
+		hologram(bc, "SHIP BUILDER", Color3.fromRGB(61, 224, 255))
+		local launchConsole = console(model, hcf * CFrame.new(plateW / 2 + 1, 0, -(PAD_DIST + 3)) * CFrame.Angles(0, math.rad(30), 0), accent, light)
+		prompt(launchConsole, "Launch", "Launch Ship", "Hangar", player)
+		hologram(launchConsole, "LAUNCH", Color3.fromRGB(76, 255, 122))
 	end
 
-	-- hangar consoles where the pad meets the deck
-	local builderConsole = console(model, cf * CFrame.new(-plateW / 2 - 1, 0, -(DECK_RADIUS - 3)) * CFrame.Angles(0, math.rad(-30), 0), accent, light)
-	prompt(builderConsole, "OpenBuilder", "Ship Builder", "Hangar", player)
-	hologram(builderConsole, "SHIP BUILDER", Color3.fromRGB(61, 224, 255))
-	local launchConsole = console(model, cf * CFrame.new(plateW / 2 + 1, 0, -(DECK_RADIUS - 3)) * CFrame.Angles(0, math.rad(30), 0), accent, light)
-	prompt(launchConsole, "Launch", "Launch Ship", "Hangar", player)
-	hologram(launchConsole, "LAUNCH", Color3.fromRGB(76, 255, 122))
 	-- station upgrades console at the foot of the command spire
 	local coreTerminal = console(model, cf * CFrame.new(0, 0, 7) * CFrame.Angles(0, math.pi, 0), accent, light)
 	prompt(coreTerminal, "OpenStation", "Station Upgrades", "Command Center", player)
@@ -658,20 +699,15 @@ local function build(player: Player, data: any, slot: number): StationInfo
 	prompt(marketTerminal, "OpenMarket", "Market & Trader", "Interstellar Market", player)
 	hologram(marketTerminal, "MARKET", Color3.fromRGB(190, 120, 255))
 
-	-- railings around the deck, open toward the pad and module doors
-	local openAngles = { 0 }
-	for _, m in st.modules do
-		if StationConfig.MODULES[m.id] and StationConfig.MODULES[m.id].snap then
-			table.insert(openAngles, StationConfig.SNAPS[m.snap] or 90)
-		end
-	end
+	-- railings around the deck, open where the walkways to the build pads start
+	local openAngles = table.clone(StationConfig.PADS)
 	local segments = 28
 	for i = 0, segments - 1 do
 		local a = (i + 0.5) / segments * 360
 		local open = false
 		for _, oa in openAngles do
 			local d = math.abs(((a - oa + 180) % 360) - 180)
-			if d < 24 then
+			if d < 12 then
 				open = true
 			end
 		end
@@ -700,6 +736,62 @@ local function build(player: Player, data: any, slot: number): StationInfo
 		end
 	end
 
+	-- walkways out to the build pads; an empty pad glows green (step on it to build there),
+	-- a built module gets a small upgrade pad at the end of its walkway
+	local padSpots: { BasePart } = {}
+	local buildPads: { BasePart } = {}
+	local GREEN = Color3.fromRGB(70, 255, 120)
+	for i = 1, #StationConfig.PADS do
+		local rot = padRot(cf, i)
+		local m = StationConfig.onPad(st, i)
+		local len = PAD_DIST - DECK_RADIUS + 4
+		part(model, rot * CFrame.new(0, -0.6, -(DECK_RADIUS + len / 2 - 2)), Vector3.new(WALK_W, 1.2, len), main, Enum.Material.Metal)
+		part(model, rot * CFrame.new(0, 0.02, -(DECK_RADIUS + len / 2 - 2)), Vector3.new(WALK_W - 3, 0.1, len), main:Lerp(Color3.new(1, 1, 1), 0.25), Enum.Material.DiamondPlate, { CanCollide = false })
+		for _, sx in { -1, 1 } do
+			part(model, rot * CFrame.new(sx * (WALK_W / 2 - 0.3), 0.1, -(DECK_RADIUS + len / 2 - 2)), Vector3.new(0.3, 0.15, len), light, Enum.Material.Neon, { CanCollide = false })
+		end
+		if m then
+			-- upgrade pad: upgrade, style, move or paint this module
+			local def = StationConfig.MODULES[m.id]
+			local spot = cylinder(model, rot * CFrame.new(-4.5, 0.15, -(PAD_DIST - 3)), 0.3, 4, Color3.fromRGB(255, 205, 80), Enum.Material.Neon, { CanCollide = false })
+			spot.Name = "UpgradePad"
+			spot:SetAttribute("Module", m.id)
+			prompt(spot, "OpenStation", "Upgrade " .. def.name, def.name, player)
+			prompt(spot, "OpenPaint", "Paint Station", def.name, player, Enum.KeyCode.P)
+			table.insert(padSpots, spot)
+		else
+			-- empty build pad at the end of the walkway
+			local pcf = rot * CFrame.new(0, 0, -(PAD_DIST + 6))
+			cylinder(model, pcf * CFrame.new(0, -0.6, 0), 1.2, 18, main, Enum.Material.Metal)
+			cylinder(model, pcf * CFrame.new(0, 0.05, 0), 0.1, 18.6, light, Enum.Material.Neon, { CanCollide = false, Transparency = 0.4 })
+			local pad = cylinder(model, pcf * CFrame.new(0, 0.2, 0), 0.4, 11, GREEN, Enum.Material.Neon)
+			pad.Name = "BuildPad"
+			pad:SetAttribute("Pad", i)
+			pad:SetAttribute("OwnerId", player.UserId)
+			local pp = prompt(pad, "OpenBuildPad", "Build Here", "Build Pad " .. i, player)
+			pp:SetAttribute("Pad", i)
+			pp.HoldDuration = 0
+			local first = StationConfig.requiredFirst(st)
+			local bb = Instance.new("BillboardGui")
+			bb.Size = UDim2.fromOffset(200, 50)
+			bb.StudsOffset = Vector3.new(0, 4, 0)
+			bb.AlwaysOnTop = false
+			bb.LightInfluence = 0
+			bb.MaxDistance = 120
+			bb.Parent = pad
+			local t = Instance.new("TextLabel")
+			t.Size = UDim2.fromScale(1, 1)
+			t.BackgroundTransparency = 1
+			t.Text = if first then "BUILD " .. string.upper(StationConfig.MODULES[first].name) else "BUILD"
+			t.TextScaled = true
+			t.Font = Enum.Font.GothamBlack
+			t.TextColor3 = GREEN
+			t.TextStrokeTransparency = 0.3
+			t.Parent = bb
+			table.insert(buildPads, pad)
+		end
+	end
+
 	-- name sign
 	local sign = part(model, cf * CFrame.new(0, 9, 4.2), Vector3.new(8, 2, 0.2), TRIM, Enum.Material.Metal, { CanCollide = false })
 	local gui = Instance.new("SurfaceGui")
@@ -715,15 +807,23 @@ local function build(player: Player, data: any, slot: number): StationInfo
 	label.TextColor3 = light
 	label.Parent = gui
 
-	model.PrimaryPart = plate
+	model.PrimaryPart = plate or deck
 	model.Parent = workspace:WaitForChild("Stations")
+	for _, pad in buildPads do
+		pcall(function()
+			pad.Touched:Connect(function(hit: BasePart)
+				onPadTouched(player, pad, hit)
+			end)
+		end)
+	end
 
 	return {
 		model = model,
 		slot = slot,
 		plate = plate,
 		spawn = cf * CFrame.new(0, 3, 14),
-		storageTerminal = storageTerminal or builderConsole,
+		storageTerminal = storageTerminal,
+		padSpots = padSpots,
 		cframe = cf,
 		workshopTerminal = workshopTerminal,
 		farmPlots = farmPlots,
@@ -776,7 +876,11 @@ function StationService.isAtPaintSpot(player: Player): boolean
 	if not info or not hrp then
 		return false
 	end
-	for _, t in { info.coreTerminal, info.workshopTerminal } do
+	local spots: { BasePart? } = { info.coreTerminal, info.workshopTerminal }
+	for _, p in info.padSpots do
+		table.insert(spots, p)
+	end
+	for _, t in spots do
 		if t and (hrp.Position - (t :: BasePart).Position).Magnitude < 20 then
 			return true
 		end
@@ -807,14 +911,44 @@ function StationService.isAtWorkshop(player: Player, distance: number?): boolean
 end
 
 -- Build or upgrade a module, move it to another snap point, or change its look.
-local function stationAction(player: Player, action: any, id: any): (boolean, string)
+local function stationAction(player: Player, action: any, id: any, extra: any): (boolean, string)
 	local data = S.Data.get(player)
 	if not data or type(id) ~= "string" or not StationConfig.MODULES[id] then
 		return false, "Bad request"
 	end
 	local st = data.station
 	local def = StationConfig.MODULES[id]
-	if action == "upgrade" then
+	if action == "build" then
+		-- build a pad module on the empty build pad `extra`
+		local pad = tonumber(extra)
+		if not def.snap or not pad or not StationConfig.PADS[pad] then
+			return false, "Bad request"
+		end
+		if StationConfig.onPad(st, pad) then
+			return false, "Something is already built there."
+		end
+		if StationConfig.tier(st, id) > 0 then
+			return false, def.name .. " is already built."
+		end
+		local first = StationConfig.requiredFirst(st)
+		if first and first ~= id then
+			return false, "Build your " .. StationConfig.MODULES[first].name .. " first."
+		end
+		local ok, cost, why = StationConfig.nextStep(st, id, data.level, true)
+		if not ok then
+			return false, why
+		end
+		if data.coins < cost then
+			return false, "Not enough coins (" .. cost .. " needed)."
+		end
+		data.coins -= cost
+		table.insert(st.modules, { id = id, tier = 1, design = 1, snap = pad })
+		if id == "hangar" then
+			data.safeSlots = math.max(data.safeSlots or 1, 1)
+		end
+		StationService.rebuild(player)
+		return true, def.name .. " built!"
+	elseif action == "upgrade" then
 		local ok, cost, why = StationConfig.nextStep(st, id, data.level)
 		if not ok then
 			return false, why
@@ -841,12 +975,21 @@ local function stationAction(player: Player, action: any, id: any): (boolean, st
 		if not m or not def.snap then
 			return false, "That can't be moved."
 		end
-		-- next snap point; swap with whatever is there
-		local nextSnap = (m.snap % #StationConfig.SNAPS) + 1
-		for _, other in st.modules do
-			if other ~= m and StationConfig.MODULES[other.id] and StationConfig.MODULES[other.id].snap and other.snap == nextSnap then
-				other.snap = m.snap
+		-- next free build pad (or the pad the player picked, swapping with whatever is there)
+		local nextSnap = tonumber(extra)
+		if not nextSnap or not StationConfig.PADS[nextSnap] then
+			nextSnap = ((m.snap or 1) % #StationConfig.PADS) + 1
+			for k = 1, #StationConfig.PADS do
+				local cand = ((m.snap or 1) - 1 + k) % #StationConfig.PADS + 1
+				if not StationConfig.onPad(st, cand) then
+					nextSnap = cand
+					break
+				end
 			end
+		end
+		local other = StationConfig.onPad(st, nextSnap :: number)
+		if other and other ~= m then
+			other.snap = m.snap
 		end
 		m.snap = nextSnap
 		StationService.rebuild(player)
@@ -861,6 +1004,12 @@ local function stationAction(player: Player, action: any, id: any): (boolean, st
 		return true, def.name .. " style: " .. StationConfig.lineOf(m).name .. "!"
 	end
 	return false, "Bad request"
+end
+
+-- For tests: run a station action with this player's data.
+function StationService._action(services: any, player: Player, action: string, id: string, extra: any): (boolean, string)
+	S = S or services
+	return stationAction(player, action, id, extra)
 end
 
 function StationService.remove(player: Player)
@@ -907,8 +1056,8 @@ end
 
 function StationService.init(services: any)
 	S = services
-	Remotes.func("StationAction").OnServerInvoke = function(player: Player, action: any, id: any)
-		local ok, msg = stationAction(player, action, id)
+	Remotes.func("StationAction").OnServerInvoke = function(player: Player, action: any, id: any, extra: any)
+		local ok, msg = stationAction(player, action, id, extra)
 		if ok then
 			S.Data.push(player)
 		end
@@ -960,6 +1109,12 @@ function StationService.init(services: any)
 			Remotes.event("OpenUI"):FireClient(player, "market")
 		elseif action == "OpenStation" then
 			Remotes.event("OpenUI"):FireClient(player, "station")
+		elseif action == "OpenBuildPad" then
+			local i = pp:GetAttribute("Pad")
+			if type(i) == "number" then
+				lastPadOpen[player] = nil
+				openBuildPad(player, i)
+			end
 		elseif action == "OpenCrate" then
 			Remotes.event("OpenUI"):FireClient(player, "crate")
 		elseif action == "Launch" then

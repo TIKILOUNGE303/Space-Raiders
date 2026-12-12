@@ -11,7 +11,7 @@ export type ModuleDef = {
 	designs: number,
 	maxTier: number,
 	cost: { number }, -- coins to build (tier 1) and to upgrade to each tier
-	snap: boolean, -- sits on a snap point
+	snap: boolean, -- sits on a build pad (hangar, storage, workshop, farm)
 	desc: { string }, -- what each tier gives, in plain words
 	grid: { { number } }?,
 }
@@ -53,7 +53,7 @@ Station.MODULES = {
 		designs = 5,
 		maxTier = 5,
 		cost = { 0, 2000, 8000, 30000, 100000 },
-		snap = false,
+		snap = true,
 		desc = { "1 ship safe slot", "2 ship safe slots", "3 ship safe slots", "4 ship safe slots", "5 ship safe slots" },
 	},
 	storage = {
@@ -127,9 +127,15 @@ Station.EFFECTS = {
 	vaultBonusRows = { 0, 2, 4, 6, 8 },
 }
 
--- Snap points around the core deck where side modules can be placed (angle in degrees,
--- 0 = toward the hangar pad).
-Station.SNAPS = { 90, 180, 270 }
+-- Build pads (Ryan, Dec 12): you spawn on the round centre deck; walkways lead out to green
+-- build pads. Step on a pad and pick what to build there. The Hangar comes first, then the
+-- Storage Bay; after that any module can go on any free pad. Angles in degrees around the
+-- deck (0 = the side facing away from the planet).
+Station.PADS = { 0, 60, 120, 180, 240, 300 }
+Station.PAD_DIST = 50 -- studs from the deck centre to where a module starts
+Station.SNAPS = Station.PADS -- older name
+-- Build order for the first modules.
+Station.FIRST_BUILDS = { "hangar", "storage" }
 
 -- Paint presets. Basic colors are free; rarer paints come from loot (paint cans).
 Station.PAINTS = {
@@ -144,12 +150,19 @@ function Station.defaultData()
 		main = "#2E3A48",
 		accent = "#E8EEF5",
 		light = "#3DE0FF",
+		-- new players start with just the centre deck; they build the Hangar first
 		modules = {
 			{ id = "command", tier = 1, design = 1, snap = 0 },
-			{ id = "hangar", tier = 1, design = 1, snap = 0 },
-			{ id = "storage", tier = 1, design = 1, snap = 1 },
 		},
 	}
+end
+
+-- A station that already has its Hangar (pad 1) and Storage Bay (pad 2). For tests and tools.
+function Station.starterData()
+	local st = Station.defaultData()
+	table.insert(st.modules, { id = "hangar", tier = 1, design = 1, snap = 1 })
+	table.insert(st.modules, { id = "storage", tier = 1, design = 1, snap = 2 })
+	return st
 end
 
 -- The saved entry for a module, or nil if it isn't built.
@@ -168,24 +181,41 @@ function Station.tier(st: any, id: string): number
 	return if m then m.tier else 0
 end
 
--- First snap point nobody uses, or nil.
-function Station.freeSnap(st: any, except: string?): number?
-	local used: { [number]: boolean } = {}
+-- Which module (saved entry) sits on pad `pad`, or nil.
+function Station.onPad(st: any, pad: number): any?
 	for _, m in st.modules do
-		if m.id ~= except and Station.MODULES[m.id] and Station.MODULES[m.id].snap then
-			used[m.snap] = true
+		if Station.MODULES[m.id] and Station.MODULES[m.id].snap and m.snap == pad then
+			return m
 		end
 	end
-	for i = 1, #Station.SNAPS do
-		if not used[i] then
+	return nil
+end
+
+-- First pad nobody uses, or nil.
+function Station.freeSnap(st: any, except: string?): number?
+	for i = 1, #Station.PADS do
+		local m = Station.onPad(st, i)
+		if not m or m.id == except then
 			return i
+		end
+	end
+	return nil
+end
+Station.freePad = Station.freeSnap
+
+-- The module that must be built next before anything else (Hangar, then Storage), or nil.
+function Station.requiredFirst(st: any): string?
+	for _, id in Station.FIRST_BUILDS do
+		if Station.tier(st, id) == 0 then
+			return id
 		end
 	end
 	return nil
 end
 
 -- Can this module be built (tier 0 -> 1) or upgraded? Returns ok, coin cost, reason.
-function Station.nextStep(st: any, id: string, level: number): (boolean, number, string)
+-- `atPad` = building it from a green build pad (pad modules can only be built there).
+function Station.nextStep(st: any, id: string, level: number, atPad: boolean?): (boolean, number, string)
 	local def = Station.MODULES[id]
 	if not def then
 		return false, 0, "Unknown module"
@@ -207,19 +237,64 @@ function Station.nextStep(st: any, id: string, level: number): (boolean, number,
 			return false, cost, "Upgrade the Command Center first"
 		end
 	end
+	if tier == 0 and def.snap and not atPad then
+		return false, cost, "Step on a green build pad to build it"
+	end
 	if tier == 0 and def.snap and not Station.freeSnap(st) then
-		return false, cost, "No free spot on the deck"
+		return false, cost, "No free build pad"
 	end
 	return true, cost, if tier == 0 then "Build" else "Upgrade"
 end
 
--- Makes sure older saves have every always-there module.
+-- Modules that can be built on an empty pad right now: { id, cost, ok, reason }.
+function Station.padChoices(st: any, level: number): { { id: string, cost: number, ok: boolean, reason: string } }
+	local out = {}
+	local first = Station.requiredFirst(st)
+	for _, id in Station.ORDER do
+		local def = Station.MODULES[id]
+		if def.snap and Station.tier(st, id) == 0 then
+			local ok, cost, why = Station.nextStep(st, id, level, true)
+			if ok and first and id ~= first then
+				ok, why = false, "Build your " .. Station.MODULES[first].name .. " first"
+			end
+			table.insert(out, { id = id, cost = cost, ok = ok, reason = why })
+		end
+	end
+	return out
+end
+
+-- Makes sure older saves have the command center, and every pad module sits on its own pad
+-- (older saves: hangar had no pad, side modules used 3 snap points).
 function Station.migrate(st: any)
 	if not Station.module(st, "command") then
 		table.insert(st.modules, 1, { id = "command", tier = 1, design = 1, snap = 0 })
 	end
-	if not Station.module(st, "hangar") then
-		table.insert(st.modules, { id = "hangar", tier = 1, design = 1, snap = 0 })
+	if not st.pads then
+		st.pads = 1 -- pad layout version
+		for _, m in st.modules do
+			if m.id == "hangar" then
+				m.snap = 1
+			elseif Station.MODULES[m.id] and Station.MODULES[m.id].snap then
+				-- old snap points 1/2/3 sat at 90/180/270 degrees: pads 2/4/5 are closest
+				m.snap = ({ 2, 4, 5 })[m.snap or 1] or 2
+			end
+		end
+	end
+	-- fix any clash (two modules on one pad)
+	local used: { [number]: boolean } = {}
+	for _, m in st.modules do
+		if Station.MODULES[m.id] and Station.MODULES[m.id].snap then
+			if type(m.snap) ~= "number" or m.snap < 1 or m.snap > #Station.PADS or used[m.snap] then
+				m.snap = 0
+				for i = 1, #Station.PADS do
+					if not used[i] then
+						m.snap = i
+						break
+					end
+				end
+			end
+			used[m.snap] = true
+		end
 	end
 end
 

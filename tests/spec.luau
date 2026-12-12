@@ -253,24 +253,41 @@ test("ship build cost: starter free, new parts cost tiered materials, only extra
 	print("  T3 engine costs: " .. ShipCost.describe(c))
 end)
 
-test("station modules: build, command cap, level gate, free snaps", function()
+test("station modules: build pads, build order, command cap, level gate", function()
 	local Station = require(Shared.Config.Station)
 	local st = Station.defaultData()
-	local ok, cost = Station.nextStep(st, "workshop", 1)
+	assert(Station.tier(st, "hangar") == 0, "new players start without a hangar")
+	eq(Station.requiredFirst(st), "hangar")
+	local choices = Station.padChoices(st, 1)
+	local okIds = {}
+	for _, c in choices do
+		if c.ok then table.insert(okIds, c.id) end
+	end
+	assert(#okIds == 1 and okIds[1] == "hangar", "only the hangar can be built first")
+	local ok0, _, why0 = Station.nextStep(st, "hangar", 1)
+	assert(not ok0 and why0:find("pad"), "pad modules are built from a build pad")
+	table.insert(st.modules, { id = "hangar", tier = 1, design = 1, snap = 4 })
+	eq(Station.requiredFirst(st), "storage")
+	table.insert(st.modules, { id = "storage", tier = 1, design = 1, snap = 1 })
+	eq(Station.requiredFirst(st), nil)
+	local ok, cost = Station.nextStep(st, "workshop", 1, true)
 	assert(ok and cost == 600, "workshop buildable for 600")
 	table.insert(st.modules, { id = "workshop", tier = 1, design = 1, snap = Station.freeSnap(st) })
+	eq(Station.onPad(st, 2).id, "workshop")
 	local ok2, _, why2 = Station.nextStep(st, "workshop", 1)
 	assert(not ok2 and why2:find("Command"), "workshop tier 2 needs command tier 2")
 	local ok3, _, why3 = Station.nextStep(st, "command", 1)
 	assert(not ok3 and why3:find("level"), "command tier 2 needs a level")
 	assert(Station.nextStep(st, "command", 10), "command tier 2 ok at level 10")
-	table.insert(st.modules, { id = "farm", tier = 1, design = 1, snap = Station.freeSnap(st) })
 	local ok4, _, why4 = Station.nextStep(st, "defense", 1)
-	assert(ok4, "defense needs no snap point: " .. tostring(why4))
-	assert(Station.freeSnap(st) == nil, "3 snap points used by storage, workshop, farm")
-	local old = { modules = { { id = "hangar", tier = 1, design = 1, snap = 0 }, { id = "storage", tier = 1, design = 1, snap = 1 } } }
+	assert(ok4, "defense needs no pad: " .. tostring(why4))
+	-- older saves: hangar onto pad 1, side modules onto pads near their old spots
+	local old = { modules = { { id = "hangar", tier = 1, design = 1, snap = 0 }, { id = "storage", tier = 1, design = 1, snap = 1 }, { id = "farm", tier = 1, design = 1, snap = 2 } } }
 	Station.migrate(old)
 	assert(Station.tier(old, "command") == 1, "old saves get a command center")
+	eq(Station.module(old, "hangar").snap, 1)
+	eq(Station.module(old, "storage").snap, 2)
+	eq(Station.module(old, "farm").snap, 4)
 end)
 
 test("market: 3 different offers, same within a 2h window, change after", function()

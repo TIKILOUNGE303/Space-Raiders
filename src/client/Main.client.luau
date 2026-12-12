@@ -19,6 +19,7 @@ local Toast = require(Controllers:WaitForChild("Toast"))
 local HUD = require(Controllers:WaitForChild("HUD"))
 local CargoUI = require(Controllers:WaitForChild("CargoUI"))
 local PaintUI = require(Controllers:WaitForChild("PaintUI"))
+local BuildPadUI = require(Controllers:WaitForChild("BuildPadUI"))
 local Builder = require(Controllers:WaitForChild("Builder"))
 local Flight = require(Controllers:WaitForChild("Flight"))
 local Jetpack = require(Controllers:WaitForChild("Jetpack"))
@@ -36,6 +37,7 @@ Toast.init()
 HUD.init()
 CargoUI.init()
 PaintUI.init()
+BuildPadUI.init()
 Builder.init()
 Flight.init()
 Jetpack.init()
@@ -114,7 +116,7 @@ task.spawn(function()
 	end
 end)
 
-Remotes.event("OpenUI").OnClientEvent:Connect(function(name: string)
+Remotes.event("OpenUI").OnClientEvent:Connect(function(name: string, arg: any)
 	if name == "builder" then
 		Builder.open()
 	elseif name == "storage" then
@@ -125,6 +127,10 @@ Remotes.event("OpenUI").OnClientEvent:Connect(function(name: string)
 		WorkshopUI.open()
 	elseif name == "paint" then
 		PaintUI.open()
+	elseif name == "buildpad" then
+		if type(arg) == "number" then
+			BuildPadUI.open(arg)
+		end
 	elseif name == "market" then
 		MarketUI.open()
 	elseif name == "station" then

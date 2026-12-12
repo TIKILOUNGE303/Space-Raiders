@@ -17,6 +17,8 @@ local Parts = require(Config:WaitForChild("Parts"))
 local Tiers = require(Config:WaitForChild("Tiers"))
 local CargoGrid = require(Shared:WaitForChild("CargoGrid"))
 local ItemIcons = require(Shared:WaitForChild("ItemIcons"))
+local PartVisuals = require(Shared:WaitForChild("PartVisuals"))
+local Game = require(Config:WaitForChild("Game"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Util = require(Shared:WaitForChild("Util"))
 local Kit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Kit"))
@@ -306,6 +308,50 @@ end
 ----------------------------------------------------------------------------------------
 -- drawing
 ----------------------------------------------------------------------------------------
+-- Same look as the ship builder's part pictures (same colors and camera angle).
+local partPicCache: { [string]: Model } = {}
+local PIC_COLORS = { main = "#3B4654", accent = "#E3E8EE" }
+local function partPicture(p: Parts.PartDef, tile: GuiObject): boolean
+	local vp = Instance.new("ViewportFrame")
+	vp.Name = "PartPicture"
+	vp.Size = UDim2.new(1, -6, 1, -6)
+	vp.Position = UDim2.new(0, 3, 0, 3)
+	vp.BackgroundTransparency = 1
+	vp.Ambient = Color3.fromRGB(170, 175, 190)
+	vp.LightColor = Color3.new(1, 1, 1)
+	vp.LightDirection = Vector3.new(-1, -2, -1)
+	vp.Active = false
+	vp.Parent = tile
+	local ok = pcall(function()
+		local key = p.id .. "#" .. PartVisuals.meshVersion()
+		local template = partPicCache[key]
+		if not template then
+			local made = PartVisuals.create(p, PIC_COLORS, { noSeat = true })
+			for _, d in made:GetDescendants() do
+				if d:IsA("BasePart") then
+					d.Anchored = true
+				end
+			end
+			partPicCache[key] = made
+			template = made
+		end
+		local m = template:Clone()
+		m:PivotTo(CFrame.new())
+		m.Parent = vp
+		local size = Vector3.new(p.size[1], p.size[2], p.size[3]) * Game.CELL
+		local dist = math.max(size.X, size.Y, size.Z) * 1.55 + 1
+		local cam = Instance.new("Camera")
+		cam.FieldOfView = 40
+		cam.CFrame = CFrame.lookAt(Vector3.new(1, 0.75, -1).Unit * dist, Vector3.zero)
+		cam.Parent = vp
+		vp.CurrentCamera = cam
+	end)
+	if not ok then
+		vp:Destroy()
+	end
+	return ok
+end
+
 local function itemTile(parent: Instance, e: any, pos: UDim2, size: UDim2, isSelected: boolean, kind: string, index: number, onClick: () -> ())
 	local def = Items.byId[e.id]
 	if not def then
@@ -331,7 +377,12 @@ local function itemTile(parent: Instance, e: any, pos: UDim2, size: UDim2, isSel
 		end
 	end
 	local icon = ItemIcons.get(e.id)
-	if icon then
+	-- a found ship part shows the same 3D picture as that part in the ship builder
+	if def.category == "part" and e.data and Parts.byId[e.data] then
+		if partPicture(Parts.byId[e.data] :: Parts.PartDef, tile) then
+			icon = "part"
+		end
+	elseif icon then
 		Kit.new("ImageLabel", {
 			Image = icon,
 			BackgroundTransparency = 1,

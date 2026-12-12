@@ -161,7 +161,7 @@ local Station = req(Services.StationService)
 local StationCfg = req(Shared.Config.Station)
 local Parts = req(Shared.Config.Parts)
 local sp = { Name = "Tester", DisplayName = "Tester", UserId = 1 }
-Station.spawn(sp, { station = StationCfg.defaultData() })
+Station.spawn(sp, { station = StationCfg.starterData() })
 local info = Station.get(sp)
 hrp.CFrame = info.plate.CFrame * roblox.CFrame.new(0, 5, 30)
 hrp.Position = hrp.CFrame.Position
@@ -367,8 +367,20 @@ end
 do
 	local State = req(Controllers.State)
 	local d = State.profile.data
+	-- build pad window: a new player can only build the Hangar first
 	d.station = req(Shared.Config.Station).defaultData()
-	table.insert(d.station.modules, { id = "workshop", tier = 1, design = 1, snap = 2 })
+	local BuildPadUI = req(Controllers.BuildPadUI)
+	BuildPadUI.init()
+	BuildPadUI.open(3)
+	local buildBtns, locked = 0, 0
+	for _, f in BuildPadUI._list():GetDescendants() do
+		if f:IsA("TextButton") and f.Text == "Build" then buildBtns += 1 end
+		if f:IsA("TextButton") and f.Text == "Locked" then locked += 1 end
+	end
+	print("build pad: build", buildBtns, "locked", locked)
+	assert(buildBtns == 1 and locked == 3, "only the hangar can be built first")
+	d.station = req(Shared.Config.Station).starterData()
+	table.insert(d.station.modules, { id = "workshop", tier = 1, design = 1, snap = 3 })
 	d.research = { { part = "single_t2", start = 0, dur = 10 } }
 	table.insert(d.backpack.items, { id = "part_t2", n = 1, x = 0, y = 0, r = 0, data = "single_t2" })
 	local StationUI = req(Controllers.StationUI)

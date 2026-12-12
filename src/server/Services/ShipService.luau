@@ -285,6 +285,9 @@ function ShipService.launch(player: Player, slot: number): (boolean, string)
 	if not data or not station then
 		return false, "Still loading..."
 	end
+	if not station.plate then
+		return false, "Build your Hangar first: step on a green build pad."
+	end
 	local design = data.designs[slot]
 	if not design then
 		return false, "That design slot is empty."
@@ -346,7 +349,7 @@ function ShipService.launch(player: Player, slot: number): (boolean, string)
 		notify(player, "Some cargo didn't fit this ship and went to your vault.", "info")
 	end
 
-	local origin = ShipAssembler.gridOrigin(station.plate)
+	local origin = ShipAssembler.gridOrigin(station.plate :: BasePart)
 	local model, seat = ShipAssembler.assemble(design, origin)
 	model.Name = "Ship_" .. player.Name
 	-- stream the whole ship as one piece so it can't show up half-loaded or twice
@@ -556,7 +559,8 @@ function ShipService.init(services: any)
 		-- close to home? dock the ship on the hangar pad and step out onto the deck
 		local station = S.Station.get(player)
 		local docked = false
-		if station and (info.root.Position - station.plate.Position).Magnitude < 90 then
+		local homePlate: BasePart? = station and station.plate
+		if homePlate and (info.root.Position - homePlate.Position).Magnitude < 90 then
 			docked = true
 		end
 		task.defer(function()
@@ -565,7 +569,7 @@ function ShipService.init(services: any)
 				-- wait for the seat handler to park (anchor) the ship, then line it up on the pad
 				task.wait(0.1)
 				info.root.Anchored = true
-				info.model:PivotTo(ShipAssembler.gridCenter(ShipAssembler.gridOrigin(station.plate)))
+				info.model:PivotTo(ShipAssembler.gridCenter(ShipAssembler.gridOrigin(station.plate :: BasePart)))
 				if character then
 					character:PivotTo(station.spawn)
 				end
