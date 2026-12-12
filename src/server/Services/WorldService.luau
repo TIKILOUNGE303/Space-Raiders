@@ -157,12 +157,24 @@ local function buildAsteroids(folder: Folder)
 				Color = cc,
 				Material = Enum.Material.Neon,
 				CanCollide = false,
+				CanQuery = false,
 			})
 		end
 		rock.Parent = belt
-		table.insert(WorldService.lootSpots, top.CFrame * CFrame.new(0, 1 + 1.3, 0))
+		-- drop loot spots onto the real rock surface (raycast down) so crates never end up inside
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Include
+		params.FilterDescendantsInstances = { rock }
+		local offsets = { Vector3.zero }
 		if size > 32 then
-			table.insert(WorldService.lootSpots, top.CFrame * CFrame.new(size * 0.18, 2.3, size * 0.12))
+			table.insert(offsets, Vector3.new(size * 0.18, 0, size * 0.12))
+		end
+		for _, off in offsets do
+			local from = center + off + Vector3.new(0, size * 2, 0)
+			local hit = workspace:Raycast(from, Vector3.new(0, -size * 4, 0), params)
+			if hit then
+				table.insert(WorldService.lootSpots, CFrame.new(hit.Position + Vector3.new(0, 1.3, 0)))
+			end
 		end
 	end
 end

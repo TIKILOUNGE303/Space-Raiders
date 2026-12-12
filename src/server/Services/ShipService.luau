@@ -82,8 +82,6 @@ function ShipService.updateStats(player: Player)
 	info.model:SetAttribute("CanFly", stats.canFly)
 end
 
-local BOARD_RANGE = 150 -- studs, for the G key
-
 local function board(player: Player, maxDistance: number): (boolean, string)
 	local info = ships[player]
 	local character = player.Character
@@ -99,7 +97,7 @@ local function board(player: Player, maxDistance: number): (boolean, string)
 		return false, "Someone is already in the seat."
 	end
 	if (hrp.Position - info.seat.Position).Magnitude > maxDistance then
-		return false, "Your ship is too far away. Get closer (G works within " .. BOARD_RANGE .. " studs)."
+		return false, "Get closer to your ship (use your booster pack: jump + hold Space)."
 	end
 	info.seat:Sit(humanoid)
 	return true, "Welcome back, pilot."
@@ -229,7 +227,7 @@ function ShipService.launch(player: Player, slot: number): (boolean, string)
 		end)
 	end
 	S.Data.push(player)
-	return true, "Launched " .. design.name .. "! W/S thrust, A/D turn, Space/Ctrl up/down, F to exit, G to hop back in."
+	return true, "Launched " .. design.name .. "! W/S thrust, A/D turn, Space/Ctrl up/down, F to exit."
 end
 
 function ShipService.init(services: any)
@@ -265,11 +263,6 @@ function ShipService.init(services: any)
 		end
 		return ShipService.launch(player, slot)
 	end
-
-	Remotes.event("BoardShip").OnServerEvent:Connect(function(player: Player)
-		local ok, msg = board(player, BOARD_RANGE)
-		notify(player, msg, if ok then "good" else "bad")
-	end)
 
 	Remotes.event("ExitShip").OnServerEvent:Connect(function(player: Player)
 		local info = ships[player]

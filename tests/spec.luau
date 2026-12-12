@@ -45,8 +45,8 @@ test("starter design is valid and flies balanced", function()
 	eq(s.speedLevel, "balanced", "starter speed")
 	assert(s.powerLevel ~= "over", "starter power")
 	assert(s.canFly)
-	eq(s.cargoSlots, 30)
-	eq(s.cargoRows, 6)
+	eq(s.cargoSlots, 20, "starter hold is 20")
+	eq(s.cargoRows, 4)
 	-- a full load of metal makes it slow
 	local heavy = ShipStats.compute(d, 9)
 	eq(heavy.speedLevel, "slow", "loaded")
@@ -119,6 +119,22 @@ test("cargo grid shapes and stacking", function()
 	local okBig = CargoGrid.toSafe(hold, 1, 1)
 	assert(not okBig)
 	assert(CargoGrid.mass(hold) > 0)
+end)
+
+test("drag and drop move + merge", function()
+	local hold = CargoGrid.new(1)
+	CargoGrid.add(hold, 4, "metal_1", 1)
+	assert(CargoGrid.move(hold, 4, 1, 3, 3, 0), "move to corner")
+	eq(hold.items[1].x, 3)
+	assert(not CargoGrid.move(hold, 4, 1, 4, 3, 0), "out of bounds")
+	assert(CargoGrid.move(hold, 4, 1, 4, 2, 1), "rotated fits")
+	CargoGrid.add(hold, 4, "cogs_1", 3)
+	CargoGrid.add(hold, 4, "cogs_1", 5) -- tops up to 5 then a new stack of 3
+	local second = #hold.items
+	local first = hold.items[2]
+	first.n = 2
+	assert(CargoGrid.move(hold, 4, second, first.x, first.y, 0), "merge")
+	eq(first.n, 5)
 end)
 
 test("repack into smaller hold reports overflow", function()

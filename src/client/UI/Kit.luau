@@ -1,6 +1,7 @@
 --!strict
 -- Tiny UI toolkit so every window shares one sci-fi look (dark glass + neon edges).
 local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
 
 local Kit = {}
 
@@ -183,6 +184,19 @@ function Kit.screen(name: string, order: number?): ScreenGui
 	})
 	local playerGui = player:WaitForChild("PlayerGui")
 	gui.Parent = playerGui
+	-- scale every window to the screen so phones and tablets fit
+	local scale = Instance.new("UIScale")
+	scale.Parent = gui
+	local function fit()
+		local cam = workspace.CurrentCamera
+		local vp = if cam then cam.ViewportSize else Vector2.new(1280, 760)
+		local base = if UserInputService.TouchEnabled then Vector2.new(1000, 560) else Vector2.new(1280, 760)
+		scale.Scale = math.clamp(math.min(vp.X / base.X, vp.Y / base.Y), 0.55, 1)
+	end
+	pcall(fit)
+	pcall(function()
+		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+	end)
 	-- if the PlayerGui gets cleared on respawn, put it back
 	gui.AncestryChanged:Connect(function()
 		if gui.Parent == nil then

@@ -2,6 +2,8 @@
 -- The cargo hold window: a 5-wide shape grid, safe slots, and (at your storage bay)
 -- selling, the vault and learning blueprint chips.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local Players = game:GetService("Players")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
@@ -32,13 +34,115 @@ local selected: { kind: string, index: number }? = nil
 
 local function act(action: string, a: any?, b: any?)
 	local ok, msg = Remotes.func("CargoAction"):InvokeServer(action, a, b)
-	Toast.show(msg, if ok then "good" else "bad")
+	if msg and msg ~= "" then
+		Toast.show(msg, if ok then "good" else "bad")
+	end
 	if ok then
 		selected = nil
 	end
 end
 
-local function itemTile(parent: Instance, e: any, pos: UDim2, size: UDim2, isSelected: boolean, onClick: () -> ())
+----------------------------------------------------------------------------------------
+-- drag and drop (mouse and touch): drag items around the hold or onto a safe slot
+----------------------------------------------------------------------------------------
+type Drag = { kind: string, index: number, entry: any, tile: GuiObject, ghost: Frame, start: Vector2, grab: Vector2, moved: boolean, r: number, onClick: () -> () }
+local drag: Drag? = nil
+local overlay: ScreenGui
+
+local function cellPixels(): number
+	-- CELL scaled by any UIScale on the window
+	return gridFrame.AbsoluteSize.X / (5 * CELL + 12) * CELL
+end
+
+local function inside(gui: GuiObject, p: Vector2): boolean
+	local a, sz = gui.AbsolutePosition, gui.AbsoluteSize
+	return p.X >= a.X and p.Y >= a.Y and p.X <= a.X + sz.X and p.Y <= a.Y + sz.Y
+end
+
+local function finishDrag(pos: Vector2)
+	local d = drag
+	drag = nil
+	if not d then
+		return
+	end
+	d.ghost:Destroy()
+	d.tile.Visible = true
+	if not d.moved then
+		d.onClick()
+		return
+	end
+	-- dropped on a safe slot?
+	for _, slot in safeFrame:GetChildren() do
+		if slot:IsA("Frame") and inside(slot, pos) then
+			if d.kind == "hold" then
+				act("toSafe", d.index, slot.LayoutOrder)
+			end
+			return
+		end
+	end
+	-- dropped on the hold grid?
+	if inside(gridFrame, pos) then
+		if d.kind == "safe" then
+			act("fromSafe", d.index)
+			return
+		end
+		local px = cellPixels()
+		local rel = pos - gridFrame.AbsolutePosition + gridFrame.CanvasPosition - d.grab
+		local x = math.floor(rel.X / px + 0.5)
+		local y = math.floor(rel.Y / px + 0.5)
+		act("move", d.index, { x = x, y = y, r = d.r })
+		return
+	end
+	CargoUI.refresh() -- dropped somewhere else: snap back
+end
+
+local function startDrag(kind: string, index: number, e: any, tile: GuiObject, input: InputObject, onClick: () -> ())
+	if drag then
+		return
+	end
+	local pos = Vector2.new(input.Position.X, input.Position.Y)
+	local ghost = tile:Clone() :: Frame
+	for _, c in ghost:GetDescendants() do
+		if c:IsA("GuiButton") then
+			c.Active = false
+		end
+	end
+	ghost.Size = UDim2.fromOffset(tile.AbsoluteSize.X, tile.AbsoluteSize.Y)
+	ghost.Position = UDim2.fromOffset(tile.AbsolutePosition.X, tile.AbsolutePosition.Y)
+	ghost.BackgroundTransparency = 0.2
+	ghost.Visible = false
+	ghost.Parent = overlay
+	drag = {
+		kind = kind,
+		index = index,
+		entry = e,
+		tile = tile,
+		ghost = ghost,
+		start = pos,
+		grab = pos - tile.AbsolutePosition,
+		moved = false,
+		r = e.r or 0,
+		onClick = onClick,
+	}
+end
+
+local function rotateDrag()
+	local d = drag
+	if not d then
+		return
+	end
+	local def = Items.byId[d.entry.id]
+	if not def or def.w == def.h then
+		return
+	end
+	d.r = 1 - d.r
+	local px = cellPixels()
+	local w, h = CargoGrid.size(def, d.r)
+	d.ghost.Size = UDim2.fromOffset(w * px - 4, h * px - 4)
+	d.grab = Vector2.new(math.min(d.grab.X, w * px - 8), math.min(d.grab.Y, h * px - 8))
+end
+
+local function itemTile(parent: Instance, e: any, pos: UDim2, size: UDim2, isSelected: boolean, onClick: () -> (), kind: string?, index: number?)
 	local def = Items.byId[e.id]
 	if not def then
 		return
@@ -84,7 +188,15 @@ local function itemTile(parent: Instance, e: any, pos: UDim2, size: UDim2, isSel
 			Parent = tile,
 		})
 	end
-	tile.Activated:Connect(onClick)
+	if kind and index then
+		tile.InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				startDrag(kind, index, e, tile, input, onClick)
+			end
+		end)
+	else
+		tile.Activated:Connect(onClick)
+	end
 end
 
 local function selectedEntry(): any
@@ -138,7 +250,7 @@ function CargoUI.refresh()
 			itemTile(gridFrame, e, UDim2.new(0, e.x * CELL, 0, e.y * CELL), UDim2.new(0, w * CELL - 4, 0, h * CELL - 4), isSel, function()
 				selected = { kind = "hold", index = i }
 				CargoUI.refresh()
-			end)
+			end, "hold", i)
 		end
 	end
 
@@ -157,7 +269,7 @@ function CargoUI.refresh()
 			itemTile(slot, e, UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), isSel, function()
 				selected = { kind = "safe", index = i }
 				CargoUI.refresh()
-			end)
+			end, "safe", i)
 		else
 			Kit.label("🔒", { Size = UDim2.new(1, 0, 1, 0), TextXAlignment = Enum.TextXAlignment.Center, TextSize = 18, Parent = slot })
 		end
@@ -167,7 +279,7 @@ function CargoUI.refresh()
 	clear(infoFrame)
 	local e = selectedEntry()
 	if not e then
-		Kit.label("Click an item to see what you can do with it.", { TextWrapped = true, Size = UDim2.new(1, 0, 0, 40), TextColor3 = T.dim, Parent = infoFrame })
+		Kit.label("Drag items to move them. Drag onto a gold safe slot to lock them. Tap an item for more.", { TextWrapped = true, Size = UDim2.new(1, 0, 0, 40), TextColor3 = T.dim, Parent = infoFrame })
 		Kit.label("Heavier cargo makes your ship slower.", { TextWrapped = true, Size = UDim2.new(1, 0, 0, 40), TextColor3 = T.dim, LayoutOrder = 2, Parent = infoFrame })
 		Kit.label("Safe slots keep 1x1 items safe from raiders.", { TextWrapped = true, Size = UDim2.new(1, 0, 0, 40), TextColor3 = T.gold, LayoutOrder = 3, Parent = infoFrame })
 	else
@@ -204,6 +316,15 @@ function CargoUI.refresh()
 					end
 					act("toSafe", s.index, slot)
 				end, Color3.fromRGB(60, 50, 14))
+			end
+			if def.w ~= def.h then
+				btn("Rotate", 11, function()
+					local cur = d.cargo.items[s.index]
+					if cur then
+						act("move", s.index, { x = cur.x, y = cur.y, r = 1 - cur.r })
+						selected = s
+					end
+				end)
 			end
 			btn("Drop in Space", 12, function()
 				act("drop", s.index)
@@ -316,6 +437,39 @@ function CargoUI.init()
 		ScrollBarThickness = 6,
 		Parent = stationFrame,
 	}, { Kit.corner(8), Kit.padding(6), Kit.list(Enum.FillDirection.Vertical, 4) })
+
+	overlay = Instance.new("ScreenGui")
+	overlay.Name = "CargoDrag"
+	overlay.ResetOnSpawn = false
+	overlay.DisplayOrder = 60
+	overlay.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+	UserInputService.InputChanged:Connect(function(input)
+		local d = drag
+		if not d then
+			return
+		end
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+			local pos = Vector2.new(input.Position.X, input.Position.Y)
+			if not d.moved and (pos - d.start).Magnitude > 6 then
+				d.moved = true
+				d.ghost.Visible = true
+				d.tile.Visible = false
+			end
+			local p = pos - d.grab
+			d.ghost.Position = UDim2.fromOffset(p.X, p.Y)
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if drag and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+			finishDrag(Vector2.new(input.Position.X, input.Position.Y))
+		end
+	end)
+	UserInputService.InputBegan:Connect(function(input)
+		if drag and (input.KeyCode == Enum.KeyCode.R or input.UserInputType == Enum.UserInputType.MouseButton2) then
+			rotateDrag()
+		end
+	end)
 
 	State.changed:Connect(function()
 		if win.Visible then

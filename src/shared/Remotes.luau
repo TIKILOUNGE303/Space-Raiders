@@ -7,7 +7,6 @@ local EVENTS = {
 	"Profile", -- server -> client: your saved data changed (full snapshot)
 	"Notify", -- server -> client: show a toast message
 	"ExitShip", -- client -> server: leave the pilot seat
-	"BoardShip", -- client -> server: jump back into your ship's pilot seat (G key)
 	"OpenUI", -- server -> client: open a window ("builder", "storage")
 }
 local FUNCTIONS = {

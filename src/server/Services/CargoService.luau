@@ -31,6 +31,18 @@ actions.toSafe = function(player, data, index, slot)
 	return ok, if ok then "Locked in your safe slot. It can't be stolen." else err :: string
 end
 
+actions.move = function(player, data, index, pos)
+	if type(index) ~= "number" or type(pos) ~= "table" then
+		return false, "Bad request"
+	end
+	local x, y, r = tonumber(pos.x), tonumber(pos.y), tonumber(pos.r)
+	if not x or not y or not r or x % 1 ~= 0 or y % 1 ~= 0 then
+		return false, "Bad request"
+	end
+	local ok, err = CargoGrid.move(data.cargo, S.Data.cargoRows(data), index, x, y, r)
+	return ok, if ok then "" else err :: string
+end
+
 actions.fromSafe = function(player, data, slot)
 	if type(slot) ~= "number" then
 		return false, "Bad request"

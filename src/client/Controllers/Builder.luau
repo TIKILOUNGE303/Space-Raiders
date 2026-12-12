@@ -46,6 +46,11 @@ local ghostKey = ""
 local hiddenShipParts: { [BasePart]: number } = {}
 local camYaw, camPitch, camDist = math.rad(200), math.rad(28), 70
 local rightDown = false
+local cursor: any = nil -- where the ghost is: {id, x, y, z, r}
+local pointer: Vector2? = nil -- last mouse/touch position over the world
+local pointerMoved = false
+local debugLabel: TextLabel
+local debugInfo = { hit = "-", clicks = 0 }
 local renderConn: RBXScriptConnection? = nil
 local inputConns: { RBXScriptConnection } = {}
 local currentType = "hull"
@@ -223,6 +228,7 @@ end
 -- palette
 ----------------------------------------------------------------------------------------
 local refreshPalette: () -> ()
+local findSpot: (near: any?) -> any?
 
 local function partButton(def: Parts.PartDef, order: number, unlocked: boolean)
 	local glow = Util.color(Tiers.get(def.tier).glow)
@@ -250,7 +256,8 @@ local function partButton(def: Parts.PartDef, order: number, unlocked: boolean)
 	b.Activated:Connect(function()
 		if unlocked then
 			selectedId = def.id
-			Toast.show("Selected " .. def.name .. ". Now left-click on your ship to place it.", "info")
+			cursor = findSpot(cursor)
+			Toast.show("Selected " .. def.name .. ". Click the pad next to your ship, or tap PLACE.", "info")
 			deleteMode = false
 			deleteBtn.Text = "Delete: Off  [X]"
 			clearGhost()
@@ -364,7 +371,7 @@ end
 -- placing
 ----------------------------------------------------------------------------------------
 local function mouseRay(): RaycastResult?
-	local pos = UserInputService:GetMouseLocation()
+	local pos = pointer or UserInputService:GetMouseLocation()
 	local ray = workspace.CurrentCamera:ViewportPointToRay(pos.X, pos.Y)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
@@ -427,26 +434,39 @@ local function setStatus(text: string, color: Color3?)
 	statusLabel.TextColor3 = color or T.text
 end
 
-local function updateGhost()
-	if not isOpen then
-		return
+-- Finds the free, connected spot closest to `near` for the selected part.
+findSpot = function(near: any?): any?
+	if not selectedId then
+		return nil
 	end
-	local result = mouseRay()
-	if deleteMode or not result or not selectedId then
+	local def = Parts.byId[selectedId :: string]
+	if not def then
+		return nil
+	end
+	local g = Game.GRID
+	local best, bestD = nil, math.huge
+	local cx = if near then near.x else g.x / 2
+	local cy = if near then near.y else 0
+	local cz = if near then near.z else g.z / 2
+	for x = 0, g.x - 1 do
+		for z = 0, g.z - 1 do
+			for y = 0, g.y - 1 do
+				local p = { id = def.id, x = x, y = y, z = z, r = rotation }
+				local d = (x - cx) ^ 2 + (y - cy) ^ 2 * 1.5 + (z - cz) ^ 2
+				if d < bestD and ShipValidate.canPlace(design, p) then
+					best, bestD = p, d
+				end
+			end
+		end
+	end
+	return best
+end
+
+local function showGhost(p: any?)
+	if not p then
 		if ghost then
 			ghost.Parent = nil
 		end
-		if deleteMode then
-			setStatus("Delete mode: click a part to remove it", T.bad)
-		elseif not selectedId then
-			setStatus("Pick a part on the left", T.dim)
-		else
-			setStatus("Point your mouse at the glowing pad or your ship", T.dim)
-		end
-		return
-	end
-	local p = targetPlacement(result)
-	if not p then
 		return
 	end
 	local def = Parts.byId[p.id] :: Parts.PartDef
@@ -469,9 +489,9 @@ local function updateGhost()
 	g.Parent = workspace
 	local ok, why = ShipValidate.canPlace(design, p)
 	if ok then
-		setStatus("Left-click to place " .. def.name .. "   ·   R to rotate", T.good)
+		setStatus("Click or tap PLACE to add " .. def.name, T.good)
 	else
-		setStatus((why or "Can't place here") .. "   (parts must touch your ship)", T.bad)
+		setStatus((why or "Can't place here") .. " (parts must touch your ship)", T.bad)
 	end
 	if ghostHighlight then
 		ghostHighlight.FillColor = if ok then T.good else T.bad
@@ -479,22 +499,55 @@ local function updateGhost()
 	end
 end
 
-local function placeAtMouse()
+local function updateGhost()
+	if not isOpen then
+		return
+	end
 	local result = mouseRay()
-	if not result then
-		return
-	end
+	debugInfo.hit = if result then result.Instance.Name else "nothing"
+	debugLabel.Text = string.format(
+		"pad: %s  ·  parts: %d  ·  pointing at: %s  ·  clicks: %d",
+		if plate then "ok" else "MISSING",
+		#design.parts,
+		debugInfo.hit,
+		debugInfo.clicks
+	)
 	if deleteMode then
-		local i = partIndexFromHit(result.Instance)
-		if i then
-			Builder.removeIndex(i)
+		showGhost(nil)
+		setStatus("Delete mode: click a part to remove it", T.bad)
+		return
+	end
+	if not selectedId then
+		showGhost(nil)
+		setStatus("Pick a part on the left", T.dim)
+		return
+	end
+	-- the mouse moves the cursor when it points at the pad or the ship
+	if result and pointerMoved then
+		local p = targetPlacement(result)
+		if p then
+			cursor = p
 		end
+	end
+	pointerMoved = false
+	if cursor and cursor.id ~= selectedId then
+		cursor = nil
+	end
+	if cursor then
+		cursor.r = rotation
+	end
+	showGhost(cursor)
+	if not cursor then
+		setStatus("Point at the pad next to your ship, or use the arrow buttons", T.dim)
+	end
+end
+
+local function placeCursor()
+	if not cursor then
+		Toast.show("Pick a part first, then point at the pad next to your ship.", "bad")
 		return
 	end
-	local p = targetPlacement(result)
-	if not p then
-		return
-	end
+	local p = { id = cursor.id, x = cursor.x, y = cursor.y, z = cursor.z, r = cursor.r }
 	local ok, why = ShipValidate.canPlace(design, p)
 	if not ok then
 		Toast.show(why or "Can't place there", "bad")
@@ -503,6 +556,42 @@ local function placeAtMouse()
 	table.insert(design.parts, p)
 	table.insert(models, makeModel(p) :: Model)
 	refreshStats()
+	-- jump the cursor to the next free spot so you can keep tapping PLACE
+	cursor = findSpot(p) or cursor
+end
+
+-- Arrow buttons / keys: nudge the cursor one cell.
+local function nudge(dx: number, dy: number, dz: number)
+	if not selectedId then
+		return
+	end
+	if not cursor then
+		cursor = findSpot(nil)
+		return
+	end
+	local g = Game.GRID
+	cursor.x = math.clamp(cursor.x + dx, 0, g.x - 1)
+	cursor.y = math.clamp(cursor.y + dy, 0, g.y - 1)
+	cursor.z = math.clamp(cursor.z + dz, 0, g.z - 1)
+end
+
+local function placeAtMouse()
+	debugInfo.clicks += 1
+	local result = mouseRay()
+	if deleteMode then
+		local i = result and partIndexFromHit(result.Instance)
+		if i then
+			Builder.removeIndex(i)
+		end
+		return
+	end
+	if result then
+		local p = targetPlacement(result)
+		if p then
+			cursor = p
+		end
+	end
+	placeCursor()
 end
 
 function Builder.removeIndex(i: number)
@@ -675,12 +764,33 @@ local function openInner()
 			return
 		end
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			if input.UserInputType == Enum.UserInputType.Touch then
+				-- touch positions don't include the top bar inset; GetMouseLocation does
+				pointer = Vector2.new(input.Position.X, input.Position.Y) + game:GetService("GuiService"):GetGuiInset()
+			else
+				pointer = UserInputService:GetMouseLocation()
+			end
+			pointerMoved = true
 			local ok, err = pcall(placeAtMouse)
 			if not ok then
 				report("place", err)
 			end
 		elseif input.KeyCode == Enum.KeyCode.R then
 			rotation = (rotation + 1) % 4
+		elseif input.KeyCode == Enum.KeyCode.Left then
+			nudge(-1, 0, 0)
+		elseif input.KeyCode == Enum.KeyCode.Right then
+			nudge(1, 0, 0)
+		elseif input.KeyCode == Enum.KeyCode.Up then
+			nudge(0, 0, -1)
+		elseif input.KeyCode == Enum.KeyCode.Down then
+			nudge(0, 0, 1)
+		elseif input.KeyCode == Enum.KeyCode.PageUp or input.KeyCode == Enum.KeyCode.E then
+			nudge(0, 1, 0)
+		elseif input.KeyCode == Enum.KeyCode.PageDown or input.KeyCode == Enum.KeyCode.Q then
+			nudge(0, -1, 0)
+		elseif input.KeyCode == Enum.KeyCode.Return or input.KeyCode == Enum.KeyCode.Space then
+			pcall(placeCursor)
 		elseif input.KeyCode == Enum.KeyCode.X or input.KeyCode == Enum.KeyCode.Delete then
 			local result = mouseRay()
 			local i = result and partIndexFromHit(result.Instance)
@@ -698,6 +808,10 @@ local function openInner()
 		end
 	end))
 	table.insert(inputConns, UserInputService.InputChanged:Connect(function(input: InputObject, processed: boolean)
+		if input.UserInputType == Enum.UserInputType.MouseMovement then
+			pointer = UserInputService:GetMouseLocation()
+			pointerMoved = true
+		end
 		if input.UserInputType == Enum.UserInputType.MouseMovement and rightDown then
 			camYaw -= input.Delta.X * 0.008
 			camPitch = math.clamp(camPitch + input.Delta.Y * 0.006, math.rad(5), math.rad(80))
@@ -789,10 +903,57 @@ local function buildUI()
 		Parent = gui,
 	})
 
+	debugLabel = Kit.label("", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 44),
+		Size = UDim2.new(0, 560, 0, 18),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextSize = 12,
+		TextColor3 = T.dim,
+		TextStrokeTransparency = 0.5,
+		Parent = gui,
+	})
+
+	-- placement pad: works with touch, mouse or keys (arrows, E/Q, Enter)
+	local pad = Kit.panel({ Size = UDim2.new(0, 230, 0, 200), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -312, 1, -142), Parent = gui })
+	local function padBtn(text: string, x: number, y: number, w: number, fn: () -> (), color: Color3?)
+		Kit.button(text, { Size = UDim2.new(0, w, 0, 52), Position = UDim2.new(0, x, 0, y), TextSize = 20, BackgroundColor3 = color or T.panel2, Parent = pad }, function()
+			local ok, err = pcall(fn)
+			if not ok then
+				report("button", err)
+			end
+		end)
+	end
+	padBtn("▲", 64, 8, 52, function() nudge(0, 0, -1) end)
+	padBtn("◀", 8, 66, 52, function() nudge(-1, 0, 0) end)
+	padBtn("▶", 120, 66, 52, function() nudge(1, 0, 0) end)
+	padBtn("▼", 64, 124, 52, function() nudge(0, 0, 1) end)
+	padBtn("Up", 176, 8, 46, function() nudge(0, 1, 0) end)
+	padBtn("Dn", 176, 66, 46, function() nudge(0, -1, 0) end)
+	padBtn("⟳", 176, 124, 46, function() rotation = (rotation + 1) % 4 end)
+	padBtn("PLACE", 8, 124, 52, function() placeCursor() end, Color3.fromRGB(20, 80, 50))
+
+	-- camera buttons (for touch screens)
+	local camPad = Kit.new("Frame", { Size = UDim2.new(0, 230, 0, 44), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -312, 1, -348), BackgroundTransparency = 1, Parent = gui }, {
+		Kit.list(Enum.FillDirection.Horizontal, 6),
+	})
+	local camButtons: { { text: string, yaw: number, zoom: number } } = {
+		{ text = "⟲", yaw = -0.4, zoom = 0 },
+		{ text = "⟳", yaw = 0.4, zoom = 0 },
+		{ text = "+", yaw = 0, zoom = -15 },
+		{ text = "-", yaw = 0, zoom = 15 },
+	}
+	for _, b in camButtons do
+		Kit.button(b.text, { Size = UDim2.new(0, 52, 0, 40), TextSize = 20, Parent = camPad }, function()
+			camYaw += b.yaw
+			camDist = math.clamp(camDist + b.zoom, 20, 160)
+		end)
+	end
+
 	-- help (under stats)
 	local help = Kit.panel({ Size = UDim2.new(0, 290, 0, 96), Position = UDim2.new(1, -302, 0, 382), Parent = gui })
 	Kit.padding(10).Parent = help
-	Kit.label("Left-click: place   ·   R: rotate\nX: delete part under mouse\nRight-drag: look around   ·   Scroll: zoom\nParts must connect to the cockpit.\nKeep engine exhausts (the back) clear.", {
+	Kit.label("Click the pad next to your ship to place  ·  R rotate\nArrows / E / Q move the ghost  ·  Enter places\nX deletes  ·  Right-drag looks around  ·  Scroll zooms\nParts must connect to the cockpit; keep engine backs clear.", {
 		Size = UDim2.new(1, 0, 1, 0),
 		TextSize = 12,
 		TextColor3 = T.dim,

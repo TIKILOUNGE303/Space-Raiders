@@ -86,12 +86,33 @@ function Jetpack.init()
 	})
 	bar = Kit.bar("Booster", barFrame)
 	if UserInputService.TouchEnabled then
-		-- the jump button doubles as boost on touch screens
-		UserInputService.JumpRequest:Connect(function()
-			touchHeld = true
-			task.delay(0.25, function()
-				touchHeld = false
-			end)
+		-- touch screens: jump with the normal jump button, then hold BOOST
+		local boostBtn = Kit.button("BOOST", {
+			Size = UDim2.new(0, 96, 0, 96),
+			AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.new(1, -150, 1, -40),
+			TextSize = 20,
+			BackgroundColor3 = Color3.fromRGB(20, 60, 90),
+			Parent = gui,
+		})
+		boostBtn.InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+				touchHeld = true
+				-- give a little hop if you're standing, so one button is enough
+				local character = player.Character
+				local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+				if humanoid and humanoid.FloorMaterial ~= Enum.Material.Air and not humanoid.Sit then
+					humanoid.Jump = true
+				end
+			end
+		end)
+		boostBtn.InputEnded:Connect(function()
+			touchHeld = false
+		end)
+		RunService.Heartbeat:Connect(function()
+			local character = player.Character
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			boostBtn.Visible = humanoid ~= nil and not humanoid.Sit
 		end)
 	end
 	RunService.Heartbeat:Connect(step)

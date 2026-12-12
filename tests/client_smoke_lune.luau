@@ -80,7 +80,7 @@ function camera:ViewportPointToRay(x, y) return { Origin = roblox.Vector3.new(58
 
 local workspace = place:GetService("Workspace")
 local mouse = roblox.Vector2.new(400, 300)
-local UIS = { MouseBehavior = nil, TouchEnabled = false, InputBegan = signal(), InputEnded = signal(), InputChanged = signal() }
+local UIS = { GetFocusedTextBox = function() return nil end, MouseBehavior = nil, TouchEnabled = false, InputBegan = signal(), InputEnded = signal(), InputChanged = signal() }
 function UIS:GetMouseLocation() return mouse end
 function UIS:IsKeyDown() return false end
 local RunService = { RenderStepped = signal(), Heartbeat = signal() }
@@ -90,6 +90,7 @@ local stubs = {
 	UserInputService = UIS,
 	RunService = RunService,
 	TweenService = { Create = function() return { Play = function() end } end },
+	GuiService = { GetGuiInset = function() return roblox.Vector2.new(0, 36) end },
 	ContextActionService = { BindAction = function() end, BindActionAtPriority = function() end, UnbindAction = function() end },
 }
 local game = setmetatable({}, { __index = function(_, k)
@@ -180,7 +181,9 @@ local function hitAt(cx, cz)
 end
 hitAt(8, 2) -- in front of the nose
 RunService.RenderStepped:Fire(1 / 60)
-UIS.InputBegan:Fire({ UserInputType = Enum and nil or roblox.Enum.UserInputType.MouseButton1, KeyCode = roblox.Enum.KeyCode.Unknown }, false)
+UIS.InputBegan:Fire({ UserInputType = roblox.Enum.UserInputType.MouseButton1, KeyCode = roblox.Enum.KeyCode.Unknown, Position = roblox.Vector3.new(400, 300, 0) }, false)
+print("after click:", #Builder._design().parts)
+-- keyboard: Enter places at the auto-found next spot
+UIS.InputBegan:Fire({ UserInputType = roblox.Enum.UserInputType.Keyboard, KeyCode = roblox.Enum.KeyCode.Return, Position = roblox.Vector3.new(0, 0, 0) }, false)
 
-local d = State.profile.data
-print("parts in design after click:", #(Builder._design and Builder._design().parts or {}))
+print("after keyboard place:", #Builder._design().parts)

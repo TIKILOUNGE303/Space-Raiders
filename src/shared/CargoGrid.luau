@@ -144,6 +144,42 @@ function CargoGrid.mass(hold: Hold): number
 	return m
 end
 
+-- Drag-and-drop: move a hold item to a new spot/rotation. Dropping onto the same kind of
+-- item merges stacks.
+function CargoGrid.move(hold: Hold, rows: number, index: number, x: number, y: number, r: number): (boolean, string?)
+	local e = hold.items[index]
+	if not e then
+		return false, "Nothing there"
+	end
+	if r ~= 0 and r ~= 1 then
+		return false, "Bad rotation"
+	end
+	local def = Items.byId[e.id]
+	if not def then
+		return false, "Unknown item"
+	end
+	-- merge into a matching stack under the drop point
+	for i, other in hold.items do
+		if i ~= index and other.id == e.id and other.data == nil and e.data == nil and other.n < def.stack then
+			local w, h = CargoGrid.size(def, other.r)
+			if x >= other.x and x < other.x + w and y >= other.y and y < other.y + h then
+				local add = math.min(def.stack - other.n, e.n)
+				other.n += add
+				e.n -= add
+				if e.n <= 0 then
+					table.remove(hold.items, index)
+				end
+				return true, nil
+			end
+		end
+	end
+	if not CargoGrid.fits(hold, rows, e.id, x, y, r, index) then
+		return false, "Doesn't fit there"
+	end
+	e.x, e.y, e.r = x, y, r
+	return true, nil
+end
+
 -- Move a hold item into a safe slot. Only 1x1 items fit in safe slots.
 function CargoGrid.toSafe(hold: Hold, index: number, slot: number): (boolean, string?)
 	local e = hold.items[index]

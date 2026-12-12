@@ -17,6 +17,9 @@ roblox.implementMethod("Instance", "WaitForChild", function(self, name)
 	assert(c, "WaitForChild: missing " .. name .. " in " .. self:GetFullName())
 	return c
 end)
+roblox.implementMethod("Workspace", "Raycast", function(self, from, dir)
+	return { Position = from + dir * 0.5, Normal = roblox.Vector3.new(0, 1, 0) }
+end)
 roblox.implementMethod("RunService", "IsServer", function() return true end)
 roblox.implementMethod("Model", "GetPivot", function(self)
 	if self.PrimaryPart then
@@ -63,8 +66,9 @@ function RandomShim.new(seed) return setmetatable({}, RandomShim) end
 function RandomShim:NextNumber(a, b) a = a or 0; b = b or 1; return a + math.random() * (b - a) end
 function RandomShim:NextInteger(a, b) return math.random(a, b) end
 env.Random = RandomShim
+env.RaycastParams = { new = function() return {} end }
 -- expose standard globals
-for _, k in { "Vector3", "Vector2", "CFrame", "Color3", "UDim", "UDim2", "Enum", "NumberRange", "BrickColor", "Ray", "RaycastParams" } do
+for _, k in { "Vector3", "Vector2", "CFrame", "Color3", "UDim", "UDim2", "Enum", "NumberRange", "BrickColor", "Ray" } do
 	env[k] = roblox[k]
 end
 for k, v in { print = print, warn = print, pcall = pcall, error = error, assert = assert, type = type, typeof = typeof, tostring = tostring, tonumber = tonumber, pairs = pairs, ipairs = ipairs, table = table, string = string, math = math, setmetatable = setmetatable, select = select, next = next, os = os } do
