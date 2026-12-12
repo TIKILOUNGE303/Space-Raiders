@@ -356,6 +356,10 @@ do
 	Compass._update()
 	print("compass base marker:", Compass._markers.base.Visible, Compass._markers.base.Text)
 	assert(Compass._markers.base.Visible and Compass._markers.base.Text:find("BASE"), "compass should point to base")
+	local V = roblox.Vector3
+	local up, down, level = Compass._lift(V.new(0, 0, 0), V.new(100, 80, 0)), Compass._lift(V.new(0, 0, 0), V.new(100, -80, 0)), Compass._lift(V.new(0, 0, 0), V.new(100, 5, 0))
+	print("compass lift up/down/level:", up, down, level)
+	assert(up > 0 and down < 0 and level == 0, "compass should show above/below")
 end
 
 

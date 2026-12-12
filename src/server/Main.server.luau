@@ -190,22 +190,34 @@ local function onPlayerAdded(player: Player)
 	pcall(S.Data.push, player)
 end
 
--- Rescue drone: if you fall off your station down to the planet, you're brought home.
--- (Planet landing spots come later.)
+-- Rescue drone: if you fall off your station (a long, fast fall) or end up inside the
+-- planet, you're brought home. Walking around on Mars is fine.
 local Game = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Game"))
+local planetCenter = Vector3.new(0, Game.World.planetCenterY, 0)
+local planetRadius = Game.World.planetSize / 2
+local function needsRescue(hrp: BasePart): boolean
+	local pos = hrp.CFrame.Position
+	if (pos - planetCenter).Magnitude < planetRadius - 20 or pos.Y < Game.World.planetCenterY - planetRadius - 200 then
+		return true -- stuck inside the planet, or fell past it
+	end
+	-- falling fast (dropped well over 30 studs) and already far below the stations
+	return pos.Y < Game.World.orbitHeight - 120 and hrp.AssemblyLinearVelocity.Y < -110
+end
 task.spawn(function()
 	while true do
-		task.wait(1)
+		task.wait(0.25)
 		for _, player in Players:GetPlayers() do
 			local character = player.Character
 			local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-			if hrp and humanoid and not humanoid.Sit and hrp.Position.Y < Game.World.orbitHeight - 180 then
+			if hrp and humanoid and not humanoid.Sit and needsRescue(hrp) then
 				local spawnCF = S.Station.spawnCFrame(player)
 				if spawnCF and character then
 					character:PivotTo(spawnCF)
 					hrp.AssemblyLinearVelocity = Vector3.zero
-					Remotes.event("Notify"):FireClient(player, "A rescue drone flew you home.", "info")
+					pcall(function()
+						Remotes.event("Notify"):FireClient(player, "A rescue drone flew you home.", "info")
+					end)
 				end
 			end
 		end

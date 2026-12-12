@@ -66,25 +66,73 @@ local function buildPlanet(folder: Folder)
 		Shape = Enum.PartType.Ball,
 		Size = Vector3.one * W.planetSize,
 		Position = center,
-		Color = Color3.fromRGB(38, 92, 150),
+		Color = Color3.fromRGB(176, 88, 52),
 		Material = Enum.Material.Sand,
 	})
 	;(p :: Part).Shape = Enum.PartType.Ball
-	-- continents: flat low-poly discs hugging the surface
-	local rng = Random.new(7)
-	for i = 1, 10 do
-		local dir = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(0.35, 1), rng:NextNumber(-1, 1)).Unit
-		local s = rng:NextNumber(260, 480)
-		local pos = center + dir * (W.planetSize / 2 - 12)
-		local cont = part(planet, {
-			Name = "Land",
-			Size = Vector3.new(30, s, s),
-			CFrame = CFrame.lookAt(pos, pos + dir) * CFrame.Angles(0, math.rad(90), 0),
-			Color = if i % 3 == 0 then Color3.fromRGB(196, 140, 84) else Color3.fromRGB(70, 150, 92),
-			Material = Enum.Material.Grass,
-		})
-		;(cont :: Part).Shape = Enum.PartType.Cylinder
+	-- Mars look: dusty red ground, darker plains, craters with raised rims.
+	-- No water. The top (around the outpost) is kept clear for loot places.
+	local R = W.planetSize / 2
+	local function onSurface(dir: Vector3, lift: number): CFrame
+		local pos = center + dir * (R + lift)
+		-- cylinder axis is X, so point X along the surface normal
+		return CFrame.lookAt(pos, pos + dir) * CFrame.Angles(0, math.rad(90), 0)
 	end
+	local rng = Random.new(7)
+	for i = 1, 8 do -- darker basalt plains
+		local dir = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(0.1, 0.8), rng:NextNumber(-1, 1)).Unit
+		local s = rng:NextNumber(300, 520)
+		local plain = part(planet, {
+			Name = "Plain",
+			Size = Vector3.new(30, s, s * rng:NextNumber(0.7, 1)),
+			CFrame = onSurface(dir, -12),
+			Color = if i % 2 == 0 then Color3.fromRGB(138, 66, 42) else Color3.fromRGB(196, 118, 70),
+			Material = Enum.Material.Ground,
+		})
+		;(plain :: Part).Shape = Enum.PartType.Cylinder
+	end
+	local made = 0
+	local tries = 0
+	while made < 26 and tries < 200 do
+		tries += 1
+		local dir = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(0.05, 1), rng:NextNumber(-1, 1)).Unit
+		local d = rng:NextNumber(40, 170)
+		local spot = center + dir * R
+		local clear = true
+		for _, site in W.marsSites do -- keep the outpost, wreck and canyon plateaus clear
+			if Vector2.new(spot.X - site[1], spot.Z - site[2]).Magnitude < site[3] / 2 + d * 0.7 + 20 then
+				clear = false
+			end
+		end
+		if clear then
+			made += 1
+			local rim = part(planet, {
+				Name = "CraterRim",
+				Size = Vector3.new(10 + d * 0.08, d * 1.25, d * 1.25),
+				CFrame = onSurface(dir, 0),
+				Color = Color3.fromRGB(190, 104, 62),
+				Material = Enum.Material.Ground,
+			})
+			;(rim :: Part).Shape = Enum.PartType.Cylinder
+			local floor = part(planet, {
+				Name = "CraterFloor",
+				Size = Vector3.new(6 + d * 0.06, d, d),
+				CFrame = onSurface(dir, 0),
+				Color = Color3.fromRGB(112, 52, 34),
+				Material = Enum.Material.Basalt,
+			})
+			;(floor :: Part).Shape = Enum.PartType.Cylinder
+		end
+	end
+	-- white polar cap at the bottom (dry ice, not water)
+	local cap = part(planet, {
+		Name = "PolarCap",
+		Size = Vector3.new(30, 520, 520),
+		CFrame = onSurface(Vector3.new(0, -1, 0), -12),
+		Color = Color3.fromRGB(236, 226, 220),
+		Material = Enum.Material.Snow,
+	})
+	;(cap :: Part).Shape = Enum.PartType.Cylinder
 	planet.Parent = folder
 
 	-- moons, the second planet and the places on them are built by POIService

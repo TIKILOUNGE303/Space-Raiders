@@ -53,6 +53,8 @@ Game.World = {
 	planetCenterY = -900,
 	asteroidInner = 1150,
 	asteroidOuter = 1550,
+	-- level plateaus on the home planet (Mars) for its places: { x, z, diameter }
+	marsSites = { { -170, 110, 130 }, { 230, -150, 110 }, { 70, 300, 120 } },
 	asteroidCount = 46,
 	maxCrates = 28,
 	crateRespawn = 15,
@@ -66,6 +68,7 @@ Game.Events = {
 	crashEveryMax = 720,
 	crashLifetime = 300, -- the site disappears after this if nobody empties the cache
 	cacheHold = 3, -- seconds to hold Grab on the legendary cache (so others can fight for it)
+	crashMarsChance = 0.4, -- share of crash events that land on the home planet (Mars)
 }
 
 -- Loot areas: how long until an emptied crate refills, and crystal deposits regrow.

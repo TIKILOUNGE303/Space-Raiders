@@ -208,7 +208,21 @@ do
 	local Drones = req(Services.DroneService)
 	pcall(Drones.init, { POI = POI, Loot = Loot, Data = { addXP = function() end } })
 	print("guardian drones:", Drones.count(), "groups", #POI.guards)
-	assert(#POI.guards == 7 and Drones.count() == 13, "every place should have guards")
+	assert(#POI.guards == 10 and Drones.count() == 19, "every place should have guards")
+	-- Mars: three places on level plateaus at the planet surface, on the compass
+	local mars = game.Workspace:FindFirstChild("MarsSurface", true)
+	assert(mars, "Mars places should exist")
+	local marsMarks = 0
+	for _, m in markersF:GetChildren() do
+		local t = tostring(m:GetAttribute("MarkerText"))
+		if t:find("Mars") then
+			marsMarks += 1
+			local p = (m :: any).Position
+			assert(p.Y - POI.marsY(p.X, p.Z) > 0 and p.Y - POI.marsY(p.X, p.Z) < 20, "Mars place should sit at the surface: " .. t)
+		end
+	end
+	print("mars places:", marsMarks)
+	assert(marsMarks == 3, "Mars outpost, wreck and canyon on the compass")
 	local d1 = Drones._drones[1]
 	local vchar = Instance.new("Model")
 	local vhum = Instance.new("Humanoid"); pcall(function() vhum.Health = 100 end); vhum.Parent = vchar
@@ -246,7 +260,7 @@ do
 	print("gear hit:", hitWhat, "drone hp", hp0, "->", d1.model:GetAttribute("Health"))
 	assert(hitWhat == "drone" and d1.model:GetAttribute("Health") == hp0 - 16, "gear should hurt drones")
 	Drones._die(d1)
-	assert(Drones.count() == 12, "dead drone is removed (and respawns later)")
+	assert(Drones.count() == 18, "dead drone is removed (and respawns later)")
 	Drones._players = nil
 	vchar:Destroy()
 end

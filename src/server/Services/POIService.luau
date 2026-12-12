@@ -329,6 +329,44 @@ local function cave(parent: Instance, cf: CFrame): ({ Vector3 }, { CFrame })
 	return crates, deposits
 end
 
+
+-- Height of the home planet (Mars) surface straight below horizontal spot (x, z).
+local function marsY(x: number, z: number): number
+	local W = Game.World
+	local R = W.planetSize / 2
+	local r2 = math.min(x * x + z * z, (R - 1) * (R - 1))
+	return W.planetCenterY + math.sqrt(R * R - r2)
+end
+POIService.marsY = marsY
+
+-- Flat-topped red rock plateau on the curved planet so places sit level.
+-- Returns the top center (ground level).
+local function mesa(parent: Instance, x: number, z: number, diameter: number, color: Color3): Vector3
+	local r = math.sqrt(x * x + z * z)
+	local high = marsY(math.max(0, r - diameter / 2), 0)
+	local low = marsY(r + diameter / 2, 0)
+	local topY = high + 2
+	local h = topY - low + 12
+	local m = part(parent, {
+		Name = "Mesa",
+		Size = Vector3.new(h, diameter, diameter),
+		CFrame = CFrame.new(x, topY - h / 2, z) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = color,
+		Material = Enum.Material.Sandstone,
+	})
+	;(m :: Part).Shape = Enum.PartType.Cylinder
+	-- a rougher lip so it looks like rock, not a plate
+	local lip = part(parent, {
+		Name = "MesaLip",
+		Size = Vector3.new(h * 0.8, diameter + 10, diameter + 10),
+		CFrame = CFrame.new(x, topY - 4 - h * 0.4, z) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(150, 74, 44),
+		Material = Enum.Material.Rock,
+	})
+	;(lip :: Part).Shape = Enum.PartType.Cylinder
+	return Vector3.new(x, topY, z)
+end
+
 ----------------------------------------------------------------------------------------
 -- The places
 ----------------------------------------------------------------------------------------
@@ -477,6 +515,52 @@ local function buildIceMoon()
 	guards(top, 2, 2)
 end
 
+
+-- Home planet (Mars): a mining outpost, a crashed freighter and a canyon cave,
+-- each on a level red rock plateau just below the stations.
+local MARS_RED = Color3.fromRGB(184, 96, 58)
+local function buildMars()
+	local m = Instance.new("Model")
+	m.Name = "MarsSurface"
+	m.Parent = folder
+	-- Mars Outpost
+	local sites = Game.World.marsSites
+	local top = mesa(m, sites[1][1], sites[1][2], sites[1][3], MARS_RED)
+	local base = CFrame.new(top)
+	local spots = {}
+	for i, off in { Vector3.new(-26, 0, -8), Vector3.new(2, 0, 24), Vector3.new(28, 0, -4) } do
+		local cf = base * CFrame.new(off) * CFrame.Angles(0, math.rad(40 + i * 65), 0)
+		hut(m, cf, 14, 12, if i == 2 then Color3.fromRGB(200, 200, 205) else Color3.fromRGB(120, 92, 74))
+		table.insert(spots, (cf * CFrame.new(0, 0, 2)).Position)
+	end
+	table.insert(spots, (base * CFrame.new(4, 0, -26)).Position)
+	part(m, { Name = "Dish", Size = Vector3.new(1, 14, 14), CFrame = base * CFrame.new(-8, 14, 6) * CFrame.Angles(0, 0, math.rad(60)), Color = Color3.fromRGB(220, 220, 225), Material = Enum.Material.Metal })
+	part(m, { Name = "Mast", Size = Vector3.new(1.5, 14, 1.5), CFrame = base * CFrame.new(-8, 7, 6), Color = DARK, Material = Enum.Material.Metal })
+	areaLoot(spots, m, "outpost", Game.Areas.outpostRespawn, "Mars Supply Crate")
+	marker(top, "Mars Outpost", Color3.fromRGB(255, 150, 90), "poi")
+	guards(top, 1, 2)
+
+	-- Crashed freighter
+	local wtop = mesa(m, sites[2][1], sites[2][2], sites[2][3], MARS_RED)
+	local wspots = wreck(m, CFrame.new(wtop) * CFrame.Angles(0, 2.2, 0), 1.3, false)
+	for _ = 1, 6 do
+		part(m, { Name = "Boulder", Size = Vector3.new(rng:NextNumber(3, 8), rng:NextNumber(2, 5), rng:NextNumber(3, 8)), CFrame = CFrame.new(wtop + Vector3.new(rng:NextNumber(-45, 45), 1, rng:NextNumber(-45, 45))) * CFrame.Angles(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, 6), rng:NextNumber(-0.4, 0.4)), Color = Color3.fromRGB(140, 70, 44), Material = Enum.Material.Rock })
+	end
+	areaLoot(wspots, m, "wreck", Game.Areas.wreckRespawn, "Freighter Crate")
+	marker(wtop, "Mars Wreck", Color3.fromRGB(230, 200, 180), "poi")
+	guards(wtop, 1, 2)
+
+	-- Canyon cave
+	local ctop = mesa(m, sites[3][1], sites[3][2], sites[3][3], Color3.fromRGB(160, 80, 50))
+	local crates, deposits = cave(m, CFrame.new(ctop + Vector3.new(0, 0, -40)))
+	for _, cf in deposits do
+		deposit(m, cf)
+	end
+	areaLoot(crates, m, "cave", Game.Areas.caveRespawn, "Canyon Cache")
+	marker(ctop, "Mars Canyon", Color3.fromRGB(255, 120, 80), "poi")
+	guards(ctop, 2, 2)
+end
+
 ----------------------------------------------------------------------------------------
 -- Crash-site events
 ----------------------------------------------------------------------------------------
@@ -496,13 +580,36 @@ function POIService.startCrash(at: Vector3?): Model?
 	local W = Game.World
 	local angle = rng:NextNumber(0, math.pi * 2)
 	local r = rng:NextNumber(W.asteroidInner - 150, W.asteroidOuter + 100)
+	local onMars = at == nil and rng:NextNumber() < Game.Events.crashMarsChance
 	local center = at or Vector3.new(math.cos(angle) * r, W.orbitHeight + rng:NextNumber(-60, 100), math.sin(angle) * r)
 	local site = Instance.new("Model")
 	site.Name = "CrashSite"
 	site.Parent = folder
-	local top = slab(site, center, 70)
+	local top: Vector3
+	if onMars then
+		-- somewhere on the upper side of the planet, away from the stations' landing ring
+		local x, z = 0, 0
+		for _ = 1, 30 do
+			local a, mr = rng:NextNumber(0, math.pi * 2), rng:NextNumber(120, 420)
+			x, z = math.cos(a) * mr, math.sin(a) * mr
+			local clear = true
+			for _, s in W.marsSites do
+				if Vector2.new(x - s[1], z - s[2]).Magnitude < s[3] / 2 + 70 then
+					clear = false
+				end
+			end
+			if clear then
+				break
+			end
+		end
+		top = mesa(site, x, z, 80, Color3.fromRGB(120, 56, 36))
+	else
+		top = slab(site, center, 70)
+	end
 	local siteMarker = marker(top, "CRASH SITE", Color3.fromRGB(255, 80, 60), "event")
-	announce("A ship is crashing in the asteroid belt! Race to the crash site (red on your compass) for its legendary cache!", "good")
+	announce(if onMars
+		then "A ship is crashing on Mars! Fly down to the crash site (red on your compass) for its legendary cache!"
+		else "A ship is crashing in the asteroid belt! Race to the crash site (red on your compass) for its legendary cache!", "good")
 
 	-- falling fireball
 	local ball = part(site, { Name = "Fireball", Shape = Enum.PartType.Ball, Size = Vector3.new(8, 8, 8), Position = top + Vector3.new(300, 500, 0), Color = Color3.fromRGB(255, 140, 40), Material = Enum.Material.Neon, CanCollide = false, CanQuery = false })
@@ -581,6 +688,7 @@ function POIService.init(services: any)
 	try("ruins", buildRuins)
 	try("ember", buildEmber)
 	try("ice moon", buildIceMoon)
+	try("mars", buildMars)
 
 	-- crash-site timer (Heartbeat-driven, no endless loop)
 	pcall(function()

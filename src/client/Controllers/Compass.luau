@@ -3,6 +3,8 @@
 -- base (station hangar) and, when you're on foot, your parked ship, with distances.
 -- Also: crash-site events, the nearest places, and your party partners (light blue).
 -- A marker that's behind you sticks to the edge of the bar with an arrow.
+-- Up/down (Ryan): a marker sits on the centre line when it's level with you, above the
+-- line when it's above you and below the line when it's below you (further = more).
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
@@ -14,6 +16,11 @@ local Compass = {}
 local player = Players.LocalPlayer
 local BAR_W = 440
 local FOV = math.rad(140) -- how much of the world the bar spans, left to right
+local BAR_H = 104
+local CENTER_Y = 58 -- the centre line (level with you)
+local SPREAD = 36 -- most pixels a marker moves above/below the line
+local LEVEL = 12 -- studs up or down that still count as level
+local LABEL_H = 20
 
 local gui: ScreenGui
 local bar: Frame
@@ -64,7 +71,24 @@ local function bearing(camCF: CFrame, target: Vector3): number
 	return math.atan2(cross, look:Dot(to))
 end
 
-local function placeOnBar(label: TextLabel, angle: number, text: string)
+-- Labels placed this frame, so close ones can be nudged apart.
+local placed: { { x: number, y: number, dir: number } } = {}
+
+-- How far above (+) or below (-) the line a target sits, in pixels.
+local function lift(here: Vector3, target: Vector3): number
+	local dy = target.Y - here.Y
+	if math.abs(dy) < LEVEL then
+		return 0
+	end
+	local flat = Vector2.new(target.X - here.X, target.Z - here.Z).Magnitude
+	local elev = math.atan2(dy, math.max(flat, 1))
+	-- at least 10 px off the line so "above" and "below" are easy to see
+	local px = math.clamp(math.abs(elev) / math.rad(60), 0, 1) * (SPREAD - 10) + 10
+	return if dy > 0 then px else -px
+end
+Compass._lift = lift
+
+local function placeOnBar(label: TextLabel, angle: number, text: string, here: Vector3, target: Vector3)
 	local half = FOV / 2
 	local x = math.clamp(angle / half, -1, 1)
 	if angle < -half then
@@ -74,7 +98,18 @@ local function placeOnBar(label: TextLabel, angle: number, text: string)
 	else
 		label.Text = text
 	end
-	label.Position = UDim2.new(0.5 + x * 0.5, 0, 0, label.Position.Y.Offset)
+	local up = lift(here, target)
+	local px = (0.5 + x * 0.5) * BAR_W
+	local y = CENTER_Y - LABEL_H / 2 - up
+	local dir = if up >= 0 then -1 else 1 -- which way to push when two labels overlap
+	for _, o in placed do
+		if math.abs(o.x - px) < 110 and math.abs(o.y - y) < LABEL_H - 2 then
+			y = o.y + dir * (LABEL_H - 2)
+		end
+	end
+	y = math.clamp(y, 0, BAR_H - LABEL_H)
+	table.insert(placed, { x = px, y = y, dir = dir })
+	label.Position = UDim2.new(0.5 + x * 0.5, 0, 0, y)
 	label.Visible = true
 end
 
@@ -94,6 +129,7 @@ local function update()
 		return
 	end
 	bar.Visible = true
+	table.clear(placed)
 	local camCF = cam.CFrame
 	local here = hrp.Position
 	-- heading letters (world -Z counts as north)
@@ -109,7 +145,7 @@ local function update()
 	-- base
 	local b = basePos()
 	if b then
-		placeOnBar(markers.base, bearing(camCF, b), "BASE " .. fmtDist((b - here).Magnitude))
+		placeOnBar(markers.base, bearing(camCF, b), "BASE " .. fmtDist((b - here).Magnitude), here, b)
 	else
 		markers.base.Visible = false
 	end
@@ -119,7 +155,7 @@ local function update()
 	local seated = hum ~= nil and hum.SeatPart ~= nil and ship ~= nil and hum.SeatPart:IsDescendantOf(ship)
 	if ship and ship.PrimaryPart and not seated then
 		local p = (ship.PrimaryPart :: BasePart).Position
-		placeOnBar(markers.ship, bearing(camCF, p), "SHIP " .. fmtDist((p - here).Magnitude))
+		placeOnBar(markers.ship, bearing(camCF, p), "SHIP " .. fmtDist((p - here).Magnitude), here, p)
 	else
 		markers.ship.Visible = false
 	end
@@ -136,7 +172,6 @@ local function update()
 					event = ev,
 					text = (if ev then "! " else "") .. string.upper(tostring(m:GetAttribute("MarkerText"))),
 					color = (m:GetAttribute("MarkerColor") :: Color3?) or T.text,
-					y = if ev then 19 else 59,
 				})
 			end
 		end
@@ -150,7 +185,7 @@ local function update()
 		for _, other in Players:GetPlayers() do
 			local ohrp = other ~= player and other:GetAttribute("PartyId") == myParty and other.Character and other.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if ohrp then
-				table.insert(list, { pos = ohrp.Position, dist = (ohrp.Position - here).Magnitude, event = true, text = other.DisplayName, color = Color3.fromRGB(110, 220, 255), y = 39 })
+				table.insert(list, { pos = ohrp.Position, dist = (ohrp.Position - here).Magnitude, event = true, text = other.DisplayName, color = Color3.fromRGB(110, 220, 255) })
 			end
 		end
 	end)
@@ -172,7 +207,7 @@ local function update()
 			if not l then
 				l = Kit.label("", {
 					AnchorPoint = Vector2.new(0.5, 0),
-					Size = UDim2.new(0, 130, 0, 20),
+					Size = UDim2.new(0, 130, 0, LABEL_H),
 					TextXAlignment = Enum.TextXAlignment.Center,
 					Font = T.bold,
 					TextSize = 13,
@@ -184,8 +219,7 @@ local function update()
 			end
 			l.TextColor3 = it.color
 			l.TextSize = if it.event then 15 else 13
-			placeOnBar(l, bearing(camCF, it.pos), it.text .. " " .. fmtDist(it.dist))
-			l.Position = UDim2.new(l.Position.X.Scale, 0, 0, it.y)
+			placeOnBar(l, bearing(camCF, it.pos), it.text .. " " .. fmtDist(it.dist), here, it.pos)
 		end
 	end
 	for i = used + 1, #extra do
@@ -196,7 +230,7 @@ end
 local function marker(name: string, color: Color3, y: number): TextLabel
 	local l = Kit.label("", {
 		AnchorPoint = Vector2.new(0.5, 0),
-		Size = UDim2.new(0, 120, 0, 22),
+		Size = UDim2.new(0, 120, 0, LABEL_H),
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Font = T.bold,
 		TextSize = 15,
@@ -218,7 +252,7 @@ function Compass.init()
 		Name = "Bar",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 6),
-		Size = UDim2.new(0, BAR_W, 0, 80),
+		Size = UDim2.new(0, BAR_W, 0, BAR_H),
 		BackgroundColor3 = T.panel,
 		BackgroundTransparency = 0.35,
 		BorderSizePixel = 0,
@@ -231,6 +265,17 @@ function Compass.init()
 		Position = UDim2.new(0.5, 0, 0, 0),
 		Size = UDim2.new(0, 2, 0, 10),
 		BackgroundColor3 = T.edge,
+		BorderSizePixel = 0,
+		Parent = bar,
+	})
+	-- centre line: markers level with you sit on it, higher ones above, lower ones below
+	Kit.new("Frame", {
+		Name = "Level",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0, CENTER_Y),
+		Size = UDim2.new(1, -16, 0, 1),
+		BackgroundColor3 = T.edge,
+		BackgroundTransparency = 0.3,
 		BorderSizePixel = 0,
 		Parent = bar,
 	})
@@ -247,8 +292,8 @@ function Compass.init()
 		l.Position = UDim2.new(0.5, 0, 0, 2)
 		ticks[name] = l
 	end
-	marker("base", T.gold, 19)
-	marker("ship", T.good, 39)
+	marker("base", T.gold, CENTER_Y - LABEL_H / 2)
+	marker("ship", T.good, CENTER_Y - LABEL_H / 2)
 	local acc = 0
 	RunService.RenderStepped:Connect(function(dt: number)
 		acc += dt
