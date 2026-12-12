@@ -48,6 +48,7 @@ Jetpack.init()
 Compass.hidden = Builder.isOpen
 Compass.init()
 StationUI.init()
+StationUI.onPaint = PaintUI.open
 WorkshopUI.init()
 MarketUI.init()
 pcall(GearClient.init)

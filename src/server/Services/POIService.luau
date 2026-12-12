@@ -482,9 +482,9 @@ local function buildOutpost()
 			end
 		end
 	end
-	for _, b in blinkers do
+	for _, bl in blinkers do
 		pcall(function()
-			TweenService:Create(b, TweenInfo.new(0.8, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.8 }):Play()
+			TweenService:Create(bl, TweenInfo.new(0.8, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.8 }):Play()
 		end)
 	end
 	-- fuel tanks

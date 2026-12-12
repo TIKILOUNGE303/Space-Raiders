@@ -210,6 +210,11 @@ function Kit.screen(name: string, order: number?): ScreenGui
 	return gui
 end
 
+-- Only one big window at a time: opening one closes the others (they all sit in the
+-- middle of the screen and would overlap).
+local windows: { Frame } = {}
+Kit._windows = windows
+
 -- Window with a title bar and a close button. Returns the frame and its content area.
 function Kit.window(gui: ScreenGui, title: string, size: UDim2, onClose: (() -> ())?): (Frame, Frame)
 	local win = Kit.panel({
@@ -237,6 +242,18 @@ function Kit.window(gui: ScreenGui, title: string, size: UDim2, onClose: (() -> 
 		if onClose then
 			onClose()
 		end
+	end)
+	table.insert(windows, win)
+	pcall(function()
+		win:GetPropertyChangedSignal("Visible"):Connect(function()
+			if win.Visible then
+				for _, other in windows do
+					if other ~= win and other.Visible then
+						other.Visible = false
+					end
+				end
+			end
+		end)
 	end)
 	local content = Kit.new("Frame", {
 		Size = UDim2.new(1, -24, 1, -56),

@@ -12,6 +12,7 @@ local State = require(script.Parent:WaitForChild("State"))
 local Toast = require(script.Parent:WaitForChild("Toast"))
 
 local StationUI = {}
+StationUI.onPaint = nil :: (() -> ())?
 local T = Kit.Theme
 local win: Frame
 local list: ScrollingFrame
@@ -141,10 +142,16 @@ function StationUI.init()
 	local gui = Kit.screen("StationUI", 10)
 	local content
 	win, content = Kit.window(gui, "Station Upgrades", UDim2.new(0, 560, 0, 520))
-	Kit.label("The Command Center's tier is the highest any other module can reach.", { Size = UDim2.new(1, 0, 0, 20), TextSize = 13, TextColor3 = T.dim, Parent = content })
+	Kit.label("Command Center tier is the top tier for every module.", { Size = UDim2.new(1, -150, 0, 40), TextSize = 13, TextWrapped = true, TextColor3 = T.dim, Parent = content })
+	Kit.button("Paint Station", { Size = UDim2.new(0, 140, 0, 40), Position = UDim2.new(1, -140, 0, 0), Parent = content }, function()
+		win.Visible = false
+		if StationUI.onPaint then
+			StationUI.onPaint()
+		end
+	end)
 	list = Kit.new("ScrollingFrame", {
-		Position = UDim2.new(0, 0, 0, 26),
-		Size = UDim2.new(1, 0, 1, -26),
+		Position = UDim2.new(0, 0, 0, 48),
+		Size = UDim2.new(1, 0, 1, -48),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 6,

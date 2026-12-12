@@ -74,6 +74,10 @@ local function prompt(parent: BasePart, action: string, actionText: string, obje
 	pp.MaxActivationDistance = 12
 	pp.RequiresLineOfSight = false
 	pp.KeyboardKeyCode = key or Enum.KeyCode.E
+	-- only the closest station prompt shows, so nearby consoles and pads don't pile up
+	pcall(function()
+		pp.Exclusivity = Enum.ProximityPromptExclusivity.OneGlobally
+	end)
 	pp:SetAttribute("Action", action)
 	pp:SetAttribute("OwnerId", owner.UserId)
 	pp.Parent = parent
@@ -481,6 +485,9 @@ local function openBuildPad(player: Player, pad: number)
 		Remotes.event("OpenUI"):FireClient(player, "buildpad", pad)
 	end)
 end
+-- Touched fires over and over while you stand on a pad: only open the menu when you step
+-- onto it (no touch for a moment), so closing it doesn't make it pop right back up.
+local lastPadTouch: { [Player]: { [number]: number } } = {}
 local function onPadTouched(owner: Player, pad: BasePart, hit: BasePart)
 	local char = hit.Parent
 	local who = char and Players:GetPlayerFromCharacter(char)
@@ -493,9 +500,16 @@ local function onPadTouched(owner: Player, pad: BasePart, hit: BasePart)
 	end
 	local i = pad:GetAttribute("Pad")
 	if type(i) == "number" then
-		openBuildPad(owner, i)
+		local mine = lastPadTouch[owner] or {}
+		lastPadTouch[owner] = mine
+		local prev = mine[i]
+		mine[i] = os.clock()
+		if prev == nil or os.clock() - prev > 2 then
+			openBuildPad(owner, i)
+		end
 	end
 end
+StationService._padTouched = onPadTouched
 
 local function build(player: Player, data: any, slot: number): StationInfo
 	local st = data.station
@@ -786,8 +800,8 @@ local function build(player: Player, data: any, slot: number): StationInfo
 			local spot = cylinder(model, rot * CFrame.new(-4.5, 0.15, -(PAD_DIST - 3)), 0.3, 4, Color3.fromRGB(255, 205, 80), Enum.Material.Neon, { CanCollide = false })
 			spot.Name = "UpgradePad"
 			spot:SetAttribute("Module", m.id)
+			-- one prompt per pad (paint is a button inside the upgrade window)
 			prompt(spot, "OpenStation", "Upgrade " .. def.name, def.name, player)
-			prompt(spot, "OpenPaint", "Paint Station", def.name, player, Enum.KeyCode.P)
 			table.insert(padSpots, spot)
 		else
 			-- empty build pad at the end of the walkway
@@ -1173,6 +1187,10 @@ function StationService.init(services: any)
 	end)
 
 	Players.PlayerRemoving:Connect(StationService.remove)
+	Players.PlayerRemoving:Connect(function(p: Player)
+		lastPadTouch[p] = nil
+		lastPadOpen[p] = nil
+	end)
 end
 
 return StationService
