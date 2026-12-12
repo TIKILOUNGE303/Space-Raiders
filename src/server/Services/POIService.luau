@@ -25,6 +25,7 @@ local Game = require(Config:WaitForChild("Game"))
 local CargoGrid = require(Shared:WaitForChild("CargoGrid"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local WorldArt = require(Shared:WaitForChild("WorldArt"))
+local Gear = require(Config:WaitForChild("Gear"))
 
 local POIService = {}
 
@@ -74,6 +75,67 @@ POIService.BODIES = {
 	ember = { pos = Vector3.new(3000, 150, 2400), size = 1000, color = Color3.fromRGB(170, 70, 40), name = "Ember" },
 }
 
+-- Every server gets its own map (Ryan, Dec 12): moons sit at a random spot on their orbit,
+-- Mars places land on random plateaus, belt wrecks drift to random angles, and each place is
+-- turned a random way (its crates, deposits and guards turn with it). Crate contents roll
+-- fresh every refill. Runs when this module loads, before the world is built.
+POIService.layoutSeed = rng:NextInteger(1, 2 ^ 30)
+function POIService.shuffleLayout(seed: number)
+	local r = Random.new(seed)
+	-- moons and Ember: same distance and height, random angle, never too close to each other
+	local placed: { any } = {}
+	local order = { "outpostMoon", "caveMoon", "ruinsMoon", "iceMoon", "ember" }
+	for _, key in order do
+		local b = POIService.BODIES[key]
+		local base = b.basePos or b.pos
+		b.basePos = base
+		local radius = Vector2.new(base.X, base.Z).Magnitude
+		local best, bestGap = base, -math.huge
+		for _ = 1, 40 do
+			local a = r:NextNumber(0, math.pi * 2)
+			local pos = Vector3.new(math.cos(a) * radius, base.Y, math.sin(a) * radius)
+			local gap = math.huge
+			for _, o in placed do
+				gap = math.min(gap, (pos - o.pos).Magnitude - (b.size + o.size) / 2)
+			end
+			if gap > 500 then
+				best = pos
+				break
+			elseif gap > bestGap then
+				best, bestGap = pos, gap
+			end
+		end
+		b.pos = best
+		table.insert(placed, b)
+	end
+	-- Mars places: 3 plateaus spread around the planet top, each a random distance out
+	local W = Game.World :: any
+	W.marsSitesBase = W.marsSitesBase or table.clone(W.marsSites)
+	local start = r:NextNumber(0, math.pi * 2)
+	local sites = {}
+	for i, s in W.marsSitesBase do
+		local a = start + (i - 1) * math.pi * 2 / 3 + r:NextNumber(-0.35, 0.35)
+		local d = r:NextNumber(190, 320)
+		sites[i] = { math.floor(math.cos(a) * d), math.floor(math.sin(a) * d), s[3] }
+	end
+	W.marsSites = sites
+	-- belt wrecks: two random angles at least ~90 degrees apart; each place turns a random way
+	local w1 = r:NextNumber(0, math.pi * 2)
+	POIService.beltAngles = { w1, w1 + r:NextNumber(1.6, math.pi * 2 - 1.6) }
+	POIService.yaw = {}
+	for _, k in { "outpost", "cave", "ruins", "ember", "ice", "marsOutpost", "marsWreck", "marsCave" } do
+		POIService.yaw[k] = r:NextNumber(0, math.pi * 2)
+	end
+	-- which 2 of the ruins' 5 crystal spots grow crystals this server
+	POIService.ruinsDeposits = {} :: { number }
+	local pool = { 1, 2, 3, 4, 5 }
+	for _ = 1, 2 do
+		table.insert(POIService.ruinsDeposits, table.remove(pool, r:NextInteger(1, #pool)) :: number)
+	end
+end
+POIService.shuffleLayout(POIService.layoutSeed)
+POIService._world = Game.World
+
 local function part(parent: Instance, props: { [string]: any }): BasePart
 	local className = props.ClassName or "Part"
 	local p = Instance.new(className) :: BasePart
@@ -106,11 +168,13 @@ local function marker(pos: Vector3, text: string, color: Color3, kind: string): 
 end
 
 -- Where a crate sits on whatever is below `pos` (so it never ends up inside a rock).
-local function groundSpot(pos: Vector3, within: Instance): CFrame
+-- `from` = how high above `pos` to look down from (inside a cave: just under the roof).
+local function groundSpot(pos: Vector3, within: Instance, from: number?): CFrame
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { within }
-	local hit = workspace:Raycast(pos + Vector3.new(0, 40, 0), Vector3.new(0, -120, 0), params)
+	local up = from or 40
+	local hit = workspace:Raycast(pos + Vector3.new(0, up, 0), Vector3.new(0, -(up + 80), 0), params)
 	if hit then
 		return CFrame.new(hit.Position + Vector3.new(0, 1.3, 0))
 	end
@@ -183,23 +247,44 @@ local function deposit(parent: Instance, cf: CFrame)
 	local pp = Instance.new("ProximityPrompt")
 	pp.ActionText = "Mine"
 	pp.ObjectText = "Crystal Deposit"
-	pp.HoldDuration = 2
+	local A = Game.Areas
+	pp.HoldDuration = A.depositHold
 	pp.MaxActivationDistance = 12
 	pp.RequiresLineOfSight = false
 	pp.Parent = base
+	local hits, lastHit = 0, 0
+	local function setText()
+		pp.ObjectText = if hits > 0 then "Crystal Deposit (" .. (A.depositHits - hits) .. " more)" else "Crystal Deposit"
+	end
 	pp.Triggered:Connect(function(player: Player)
 		local data = S.Data.get(player)
 		if not data or not pp.Enabled then
 			return
 		end
-		local n = rng:NextInteger(1, 2)
+		if Gear.tier(data.gear, "blaster") < A.depositMinBlaster then
+			Remotes.event("Notify"):FireClient(player, "Too hard! You need a Tier " .. A.depositMinBlaster .. " Blaster. Upgrade it at your Workshop.", "bad")
+			return
+		end
+		if os.clock() - lastHit > A.depositForget then
+			hits = 0
+		end
+		hits += 1
+		lastHit = os.clock()
+		if hits < A.depositHits then
+			setText()
+			Remotes.event("Notify"):FireClient(player, "Crack! Mine it " .. (A.depositHits - hits) .. " more time" .. (if A.depositHits - hits == 1 then "" else "s") .. ".", "info")
+			return
+		end
+		hits = 0
+		setText()
+		local n = if rng:NextNumber() < A.depositBonusChance then 2 else 1
 		local added = CargoGrid.add(data.backpack, S.Data.backpackRows(data), "crystal_shard", n)
 		if added == 0 then
 			Remotes.event("Notify"):FireClient(player, "Your bag is full!", "bad")
 			return
 		end
 		Remotes.event("Notify"):FireClient(player, "+" .. added .. " Crystal Shard", "good")
-		S.Data.addXP(player, 6)
+		S.Data.addXP(player, 15)
 		S.Data.push(player)
 		pp.Enabled = false
 		light.Enabled = false
@@ -209,7 +294,7 @@ local function deposit(parent: Instance, cf: CFrame)
 		for _, c in artGlow do
 			c.Transparency = 1
 		end
-		task.delay(Game.Areas.depositRespawn, function()
+		task.delay(A.depositRespawn, function()
 			pp.Enabled = true
 			light.Enabled = true
 			for _, c in crystals do
@@ -318,6 +403,20 @@ local function hut(parent: Instance, cf: CFrame, w: number, d: number, color: Co
 	skin(parent, { "POI_Hut_" .. v, "POI_Hut_1" }, cf * CFrame.new(0, 5.25, 0), Vector3.new(w + 2, 10.5, d + 2), parts, color)
 end
 
+-- Top of the POI_CaveHill shell (both looks match within 2 studs), rows from the front
+-- (z = 6) to the back (z = 70), columns x = -36 ... 36, heights above the entrance floor.
+local CAVE_HILL_TOP = {
+	{ 13, 23, 25, 26, 26, 26, 26, 25, 23, 13 },
+	{ 15, 27, 30, 31, 31, 31, 31, 29, 27, 16 },
+	{ 15, 28, 32, 33, 34, 34, 33, 32, 28, 16 },
+	{ 15, 28, 32, 34, 34, 34, 34, 32, 28, 16 },
+	{ 15, 27, 32, 34, 34, 34, 34, 32, 29, 16 },
+	{ 15, 27, 32, 34, 34, 34, 34, 32, 28, 16 },
+	{ 15, 27, 31, 32, 32, 32, 32, 31, 28, 16 },
+	{ 15, 25, 29, 28, 28, 28, 28, 28, 25, 17 },
+	{ 0, 10, 10, 10, 10, 10, 10, 10, 10, 0 },
+}
+
 -- Cave: a rocky hill with a narrow tunnel (people fit, ships don't) into a dark chamber.
 -- `cf` = entrance at ground level, tunnel runs toward +Z. Returns inside spots + deposit spots.
 local function cave(parent: Instance, cf: CFrame, mars: boolean?): ({ Vector3 }, { CFrame })
@@ -372,6 +471,33 @@ local function cave(parent: Instance, cf: CFrame, mars: boolean?): ({ Vector3 },
 		for _, h in hills do
 			h.CanCollide = false
 			h.CanQuery = false
+		end
+		-- the shell isn't solid, so invisible blocks follow its outside (sampled from the
+		-- POI_CaveHill models, 8-stud cells): you can stand on the hill and can't walk into it.
+		-- Over the tunnel and room the blocks start on their roofs, so the inside stays open.
+		local shellCF = hillCF * CFrame.new(0, -17, -34) -- back to the entrance, ground level
+		for row, heights in CAVE_HILL_TOP do
+			local z = -2 + row * 8 -- cell centres z = 6 ... 70
+			for col, h in heights do
+				local x = -44 + col * 8 -- cell centres x = -36 ... 36
+				local bottom = 0
+				if z - 4 < L + CL + 6 and math.abs(x) - 4 < CW / 2 + 6 and z + 4 > L then
+					bottom = CH + 6 -- above the room
+				elseif z - 4 < L and math.abs(x) - 4 < W / 2 + 6 then
+					bottom = H + 6 -- above the tunnel
+				end
+				local top = h - 0.6
+				if top - bottom > 1 then
+					part(m, {
+						Name = "HillCollider",
+						Size = Vector3.new(8, top - bottom, 8),
+						CFrame = shellCF * CFrame.new(x, (top + bottom) / 2, z),
+						Transparency = 1,
+						Color = rock,
+						CanTouch = false,
+					})
+				end
+			end
 		end
 	end
 	-- glowing mushrooms along the tunnel so it isn't pitch black
@@ -439,17 +565,17 @@ end
 ----------------------------------------------------------------------------------------
 -- The places
 ----------------------------------------------------------------------------------------
-local function areaLoot(spots: { Vector3 }, within: Instance, tableName: string, respawn: number, label: string)
+local function areaLoot(spots: { Vector3 }, within: Instance, tableName: string, respawn: number, label: string, from: number?)
 	local cfs = {}
 	for _, p in spots do
-		table.insert(cfs, groundSpot(p, within))
+		table.insert(cfs, groundSpot(p, within, from))
 	end
 	S.Loot.addArea(cfs, tableName, respawn, label)
 end
 
 local function buildBeltWrecks()
 	local W = Game.World
-	for i, angle in { 0.9, 3.7 } do
+	for i, angle in POIService.beltAngles do
 		local r = (W.asteroidInner + W.asteroidOuter) / 2
 		local center = Vector3.new(math.cos(angle) * r, W.orbitHeight + 40, math.sin(angle) * r)
 		local m = Instance.new("Model")
@@ -470,10 +596,11 @@ local function buildOutpost()
 	m.Parent = folder
 	body(m, b)
 	local top = pad(m, b, 130, Color3.fromRGB(120, 120, 132))
-	local base = CFrame.new(top)
+	local base = CFrame.new(top) * CFrame.Angles(0, POIService.yaw.outpost, 0)
 	local spots = {}
 	for i, off in { Vector3.new(-26, 0, -10), Vector3.new(0, 0, 22), Vector3.new(28, 0, -6) } do
-		local cf = base * CFrame.new(off) * CFrame.Angles(0, math.rad(i * 70), 0)
+		local jitter = Vector3.new(rng:NextNumber(-4, 4), 0, rng:NextNumber(-4, 4))
+		local cf = base * CFrame.new(off + jitter) * CFrame.Angles(0, math.rad(i * 70) + rng:NextNumber(-0.4, 0.4), 0)
 		hut(m, cf, 14, 12, if i == 2 then Color3.fromRGB(90, 100, 110) else Color3.fromRGB(110, 96, 82))
 		table.insert(spots, (cf * CFrame.new(0, 0, 2)).Position)
 	end
@@ -517,11 +644,11 @@ local function buildCaveMoon()
 	m.Parent = folder
 	body(m, b)
 	local top = pad(m, b, 110, Color3.fromRGB(150, 100, 80))
-	local crates, deposits = cave(m, CFrame.new(top + Vector3.new(0, 0, -36)))
+	local crates, deposits = cave(m, CFrame.new(top) * CFrame.Angles(0, POIService.yaw.cave, 0) * CFrame.new(0, 0, -36))
 	for _, cf in deposits do
 		deposit(m, cf)
 	end
-	areaLoot(crates, m, "cave", Game.Areas.caveRespawn, "Cave Cache")
+	areaLoot(crates, m, "cave", Game.Areas.caveRespawn, "Cave Cache", 3)
 	marker(top, "Crystal Cave", Color3.fromRGB(212, 107, 255), "poi")
 	guards(top, 2, 2)
 end
@@ -533,7 +660,7 @@ local function buildRuins()
 	m.Parent = folder
 	body(m, b)
 	local top = pad(m, b, 120, Color3.fromRGB(90, 100, 140))
-	local base = CFrame.new(top)
+	local base = CFrame.new(top) * CFrame.Angles(0, POIService.yaw.ruins, 0)
 	local stone = Color3.fromRGB(150, 160, 175)
 	local glyph = Color3.fromRGB(80, 255, 210)
 	for i = 1, 10 do
@@ -558,8 +685,10 @@ local function buildRuins()
 	local altar = part(m, { Name = "Altar", Size = Vector3.new(12, 3, 12), CFrame = base * CFrame.new(0, 1.5, 8), Color = stone, Material = Enum.Material.Marble })
 	skin(m, { "POI_Ruins_Altar" }, altar.CFrame, Vector3.new(12, 3, 12), { altar })
 	areaLoot({ (base * CFrame.new(0, 3, 8)).Position, (base * CFrame.new(-22, 0, 10)).Position, (base * CFrame.new(20, 0, -14)).Position }, m, "ruins", Game.Areas.ruinsRespawn, "Ancient Cache")
-	deposit(m, base * CFrame.new(-18, 0.6, -20))
-	deposit(m, base * CFrame.new(24, 0.6, 16))
+	local depositSpots = { Vector3.new(-18, 0.6, -20), Vector3.new(24, 0.6, 16), Vector3.new(-26, 0.6, 2), Vector3.new(14, 0.6, -24), Vector3.new(-6, 0.6, 26) }
+	for _, k in POIService.ruinsDeposits do
+		deposit(m, base * CFrame.new(depositSpots[k] :: Vector3))
+	end
 	marker(top, "Alien Ruins", glyph, "poi")
 	guards(top, 3, 2)
 end
@@ -577,7 +706,7 @@ local function buildEmber()
 		part(m, { Name = "Lava", Size = Vector3.new(2, rng:NextNumber(30, 70), 6), CFrame = CFrame.lookAt(pos, pos + dir) * CFrame.Angles(math.rad(90), 0, rng:NextNumber(0, 6)), Color = Color3.fromRGB(255, 110, 30), Material = Enum.Material.Neon, CanCollide = false })
 	end
 	local top = pad(m, b, 170, Color3.fromRGB(110, 60, 40))
-	local base = CFrame.new(top)
+	local base = CFrame.new(top) * CFrame.Angles(0, POIService.yaw.ember, 0)
 	hut(m, base * CFrame.new(-40, 0, 20), 16, 12, Color3.fromRGB(120, 80, 60))
 	hut(m, base * CFrame.new(-40, 0, -10) * CFrame.Angles(0, math.rad(20), 0), 12, 10, Color3.fromRGB(100, 90, 80))
 	areaLoot({ (base * CFrame.new(-40, 0, 22)).Position, (base * CFrame.new(-40, 0, -8)).Position, (base * CFrame.new(-10, 0, 40)).Position }, m, "outpost", Game.Areas.outpostRespawn, "Mining Crate")
@@ -585,7 +714,7 @@ local function buildEmber()
 	for _, cf in deposits do
 		deposit(m, cf)
 	end
-	areaLoot(crates, m, "cave", Game.Areas.caveRespawn, "Cave Cache")
+	areaLoot(crates, m, "cave", Game.Areas.caveRespawn, "Cave Cache", 3)
 	marker(top, "Ember", Color3.fromRGB(255, 120, 60), "poi")
 	guards(top, 2, 3)
 end
@@ -597,7 +726,7 @@ local function buildIceMoon()
 	m.Parent = folder
 	body(m, b)
 	local top = pad(m, b, 110, Color3.fromRGB(210, 235, 250))
-	local spots = wreck(m, CFrame.new(top) * CFrame.Angles(0, 1.2, 0), 1.2, false, "POI_Wreck_Frozen")
+	local spots = wreck(m, CFrame.new(top) * CFrame.Angles(0, POIService.yaw.ice, 0), 1.2, false, "POI_Wreck_Frozen")
 	for k = 1, 8 do
 		local ih = rng:NextNumber(5, 12)
 		local ice = part(m, { ClassName = "WedgePart", Name = "Ice", Size = Vector3.new(3, ih, 4), CFrame = CFrame.new(top + Vector3.new(rng:NextNumber(-45, 45), 3, rng:NextNumber(-45, 45))) * CFrame.Angles(0, rng:NextNumber(0, 6), 0), Color = Color3.fromRGB(170, 230, 255), Material = Enum.Material.Ice, Transparency = 0.2 })
@@ -619,7 +748,7 @@ local function buildMars()
 	-- Mars Outpost
 	local sites = Game.World.marsSites
 	local top = mesa(m, sites[1][1], sites[1][2], sites[1][3], MARS_RED)
-	local base = CFrame.new(top)
+	local base = CFrame.new(top) * CFrame.Angles(0, POIService.yaw.marsOutpost, 0)
 	local spots = {}
 	for i, off in { Vector3.new(-26, 0, -8), Vector3.new(2, 0, 24), Vector3.new(28, 0, -4) } do
 		local cf = base * CFrame.new(off) * CFrame.Angles(0, math.rad(40 + i * 65), 0)
@@ -636,7 +765,7 @@ local function buildMars()
 
 	-- Crashed freighter
 	local wtop = mesa(m, sites[2][1], sites[2][2], sites[2][3], MARS_RED)
-	local wspots = wreck(m, CFrame.new(wtop) * CFrame.Angles(0, 2.2, 0), 1.3, false, "POI_Wreck_Freighter")
+	local wspots = wreck(m, CFrame.new(wtop) * CFrame.Angles(0, POIService.yaw.marsWreck, 0), 1.3, false, "POI_Wreck_Freighter")
 	for k = 1, 6 do
 		local bcol = Color3.fromRGB(140, 70, 44)
 		local boulder = part(m, { Name = "Boulder", Size = Vector3.new(rng:NextNumber(3, 8), rng:NextNumber(2, 5), rng:NextNumber(3, 8)), CFrame = CFrame.new(wtop + Vector3.new(rng:NextNumber(-45, 45), 1, rng:NextNumber(-45, 45))) * CFrame.Angles(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, 6), rng:NextNumber(-0.4, 0.4)), Color = bcol, Material = Enum.Material.Rock })
@@ -648,11 +777,11 @@ local function buildMars()
 
 	-- Canyon cave
 	local ctop = mesa(m, sites[3][1], sites[3][2], sites[3][3], Color3.fromRGB(160, 80, 50))
-	local crates, deposits = cave(m, CFrame.new(ctop + Vector3.new(0, 0, -40)), true)
+	local crates, deposits = cave(m, CFrame.new(ctop) * CFrame.Angles(0, POIService.yaw.marsCave, 0) * CFrame.new(0, 0, -40), true)
 	for _, cf in deposits do
 		deposit(m, cf)
 	end
-	areaLoot(crates, m, "cave", Game.Areas.caveRespawn, "Canyon Cache")
+	areaLoot(crates, m, "cave", Game.Areas.caveRespawn, "Canyon Cache", 3)
 	marker(ctop, "Mars Canyon", Color3.fromRGB(255, 120, 80), "poi")
 	guards(ctop, 2, 2)
 end

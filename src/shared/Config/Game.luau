@@ -77,7 +77,15 @@ Game.Areas = {
 	outpostRespawn = 90,
 	ruinsRespawn = 120,
 	caveRespawn = 120,
-	depositRespawn = 90,
+	-- Crystal deposits are hard (Ryan, Dec 12: crystals are the rarest loot): you need a
+	-- Tier 2 blaster, it takes 3 long holds (5 s each) to crack one, you get 1 shard (25%
+	-- chance of 2), then it takes 6 minutes to grow back. Progress fades if you walk away.
+	depositRespawn = 360,
+	depositHits = 3,
+	depositHold = 5,
+	depositMinBlaster = 2,
+	depositBonusChance = 0.25,
+	depositForget = 45, -- seconds before a half-mined deposit heals
 }
 
 -- Workshop: research turns a found part into a learned blueprint. Seconds per part tier.

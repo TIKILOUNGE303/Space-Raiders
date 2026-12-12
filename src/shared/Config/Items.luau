@@ -266,7 +266,7 @@ Items.CRATE_LOOT = ({
 	{ id = "metal_2", weight = 3, min = 1, max = 2 },
 	{ id = "seed_glowmoss", weight = 6, min = 1, max = 3 },
 	{ id = "seed_starbloom", weight = 2, min = 1, max = 2 },
-	{ id = "crystal_shard", weight = 4, min = 1, max = 3 },
+	{ id = "crystal_shard", weight = 2, min = 1, max = 1 },
 	{ id = "blueprint", weight = 3, min = 1, max = 1 },
 	{ id = "paint_can", weight = 2, min = 1, max = 1 },
 } :: { LootEntry })
@@ -300,7 +300,7 @@ Items.LOOT_TABLES = {
 		{ id = "part", weight = 2, min = 1, max = 1, tiers = { 2, 3 } },
 	} :: { LootEntry }) },
 	ruins = { rolls = { 2, 3 }, list = ({
-		{ id = "crystal_shard", weight = 14, min = 1, max = 3 },
+		{ id = "crystal_shard", weight = 6, min = 1, max = 2 },
 		{ id = "seed_starbloom", weight = 10, min = 1, max = 2 },
 		{ id = "seed_voidpepper", weight = 5, min = 1, max = 1 },
 		{ id = "glass_2", weight = 6, min = 1, max = 2 },
@@ -311,7 +311,7 @@ Items.LOOT_TABLES = {
 		{ id = "bp_chip", weight = 2, min = 1, max = 1 },
 	} :: { LootEntry }) },
 	cave = { rolls = { 2, 3 }, list = ({
-		{ id = "crystal_shard", weight = 18, min = 2, max = 4 },
+		{ id = "crystal_shard", weight = 6, min = 1, max = 2 },
 		{ id = "metal_2", weight = 8, min = 1, max = 2 },
 		{ id = "cogs_2", weight = 8, min = 2, max = 4 },
 		{ id = "fuel_2", weight = 5, min = 1, max = 2 },
@@ -325,7 +325,7 @@ Items.LOOT_TABLES = {
 		{ id = "blueprint", weight = 10, min = 1, max = 1 },
 		{ id = "salvage_core", weight = 6, min = 1, max = 1 },
 		{ id = "bp_chip", weight = 4, min = 1, max = 1 },
-		{ id = "crystal_shard", weight = 10, min = 3, max = 6 },
+		{ id = "crystal_shard", weight = 8, min = 1, max = 3 },
 		{ id = "fuel_2", weight = 6, min = 2, max = 2 },
 		{ id = "cogs_3", weight = 3, min = 1, max = 3 },
 		{ id = "wires_3", weight = 3, min = 1, max = 3 },

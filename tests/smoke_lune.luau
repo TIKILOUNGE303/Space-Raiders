@@ -241,6 +241,25 @@ do
 	for _, m in markersF:GetChildren() do if m:GetAttribute("MarkerKind") == "event" then ev += 1 end end
 	print("crash site markers:", ev, "legendary contents roll ok")
 	assert(ev == 1, "crash site should be on the compass")
+	-- every server gets its own map: different seeds move the moons and Mars places
+	local G = { World = POI._world }
+	POI.shuffleLayout(11)
+	local moonA, marsA = POI.BODIES.caveMoon.pos, G.World.marsSites[1][1]
+	POI.shuffleLayout(12)
+	local moonB, marsB = POI.BODIES.caveMoon.pos, G.World.marsSites[1][1]
+	local rA = math.sqrt(moonA.X ^ 2 + moonA.Z ^ 2)
+	local rB = math.sqrt(moonB.X ^ 2 + moonB.Z ^ 2)
+	print("layout: cave moon", math.floor(moonA.X), math.floor(moonA.Z), "->", math.floor(moonB.X), math.floor(moonB.Z), "mars site x", marsA, "->", marsB)
+	assert((moonA - moonB).Magnitude > 1 and math.abs(rA - rB) < 0.5, "moons move round their orbit, same distance")
+	assert(marsA ~= marsB, "Mars places move")
+	for _, b1 in POI.BODIES do
+		for _, b2 in POI.BODIES do
+			if b1 ~= b2 then
+				assert((b1.pos - b2.pos).Magnitude > (b1.size + b2.size) / 2 + 100, "moons never overlap")
+			end
+		end
+	end
+	POI.shuffleLayout(POI.layoutSeed)
 
 	-- guardian drones at every place; they shoot a player who comes close, die, drop loot
 	local Drones = req(Services.DroneService)
