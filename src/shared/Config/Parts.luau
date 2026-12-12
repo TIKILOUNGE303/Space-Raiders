@@ -426,7 +426,7 @@ for _, l in Parts.LINES do
 			end
 		end
 		for _, b in STRUCTURE do
-			if meshes[b.kind] then
+			if meshes[b.kind] or V4_STRUCTURE[b.kind] then
 				addStructure(b, l.id, meshes[b.kind])
 			end
 		end
