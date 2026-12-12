@@ -11,7 +11,8 @@ export type PartDef = {
 	type: string, -- cockpit, hull, reactor, engine, cargo, armor, utility, weapon, structure
 	kind: string, -- visual / sub type (e.g. engine size "dual")
 	tier: number, -- 0 = untiered structure, 1..6
-	style: string,
+	style: string, -- design line id (see Parts.LINES)
+	line: string, -- same as style
 	name: string,
 	size: { number },
 	mass: number,
@@ -31,9 +32,22 @@ export type PartDef = {
 
 local Parts = {}
 
-Parts.STYLES = {
-	SM = { name = "Sleek Military", meshPrefix = "SM" },
+-- Design lines (looks only for now; every type and tier can come in every line, and
+-- players mix and match). Expansions can add more lines here.
+-- comingSoon = no parts made for that line yet.
+Parts.LINES = {
+	{ id = "SM", name = "Sleek Military", comingSoon = false },
+	{ id = "RA", name = "Rocket Age", comingSoon = true },
+	{ id = "SP", name = "Star Patrol", comingSoon = true },
+	{ id = "NN", name = "Neon Nova", comingSoon = true },
+	{ id = "CC", name = "Cosmic Critter", comingSoon = true },
+	{ id = "SS", name = "Space Shark", comingSoon = true },
 }
+Parts.lineById = {} :: { [string]: { id: string, name: string, comingSoon: boolean } }
+for _, l in Parts.LINES do
+	Parts.lineById[l.id] = l
+end
+Parts.STYLES = { SM = { name = "Sleek Military", meshPrefix = "SM" } } -- kept for older code
 
 Parts.TYPE_ORDER = { "cockpit", "hull", "reactor", "engine", "cargo", "armor", "utility", "weapon", "structure" }
 Parts.TYPE_NAMES = {
@@ -166,6 +180,7 @@ for _, b in BASE do
 			kind = b.kind,
 			tier = t,
 			style = "SM",
+			line = "SM",
 			name = b.name .. " T" .. t,
 			size = b.size,
 			mass = math.floor(b.mass * lighter(t) * 100 + 0.5) / 100,
@@ -196,6 +211,7 @@ for _, b in STRUCTURE do
 		kind = b.kind,
 		tier = 0,
 		style = "SM",
+		line = "SM",
 		name = b.name,
 		size = b.size,
 		mass = b.mass,

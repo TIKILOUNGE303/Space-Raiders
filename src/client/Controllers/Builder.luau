@@ -60,6 +60,7 @@ local debugInfo = { hit = "-", clicks = 0 }
 local renderConn: RBXScriptConnection? = nil
 local inputConns: { RBXScriptConnection } = {}
 local currentType = "hull"
+local currentLine = "ALL" -- design line filter in the parts list
 
 -- UI refs
 local gui: ScreenGui
@@ -340,7 +341,7 @@ end
 
 refreshPalette = function()
 	for _, c in palette:GetChildren() do
-		if c:IsA("GuiButton") then
+		if c:IsA("GuiButton") or c.Name == "Empty" then
 			c:Destroy()
 		end
 	end
@@ -348,9 +349,19 @@ refreshPalette = function()
 	local unlockedSet = (data and data.unlocked) or {}
 	local list = {}
 	for _, def in Parts.list do
-		if def.type == currentType then
+		if def.type == currentType and (currentLine == "ALL" or def.line == currentLine) then
 			table.insert(list, def)
 		end
+	end
+	if #list == 0 then
+		local l = Parts.lineById[currentLine]
+		Kit.label((if l then l.name else "This line") .. " parts are coming soon!", {
+			Size = UDim2.new(1, -8, 0, 40),
+			TextWrapped = true,
+			TextColor3 = T.dim,
+			Name = "Empty",
+			Parent = palette,
+		})
 	end
 	-- unlocked first, then by tier
 	table.sort(list, function(a, b)
@@ -1137,9 +1148,22 @@ local function buildUI()
 		end)
 		b:SetAttribute("Type", t)
 	end
+	-- design line filter: All, Sleek Military, Rocket Age, ...
+	local lineBtn: TextButton
+	lineBtn = Kit.button("Line: All", { Position = UDim2.new(0, 10, 0, 114), Size = UDim2.new(1, -20, 0, 30), TextSize = 13, Parent = left }, function()
+		local ids = { "ALL" }
+		for _, l in Parts.LINES do
+			table.insert(ids, l.id)
+		end
+		local i = table.find(ids, currentLine) or 1
+		currentLine = ids[i % #ids + 1]
+		local l = Parts.lineById[currentLine]
+		lineBtn.Text = "Line: " .. (if l then l.name else "All")
+		refreshPalette()
+	end)
 	palette = Kit.new("ScrollingFrame", {
-		Position = UDim2.new(0, 10, 0, 116),
-		Size = UDim2.new(1, -14, 1, -124),
+		Position = UDim2.new(0, 10, 0, 150),
+		Size = UDim2.new(1, -14, 1, -158),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 6,
