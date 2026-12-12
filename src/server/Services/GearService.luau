@@ -53,11 +53,11 @@ end
 ----------------------------------------------------------------------------------------
 local ART_SIZE = {
 	blaster = Vector3.new(1.05, 1.65, 4.4) * 0.6,
-	scatter = Vector3.new(1.3, 1.7, 4) * 0.65,
-	sword = Vector3.new(0.6, 0.8, 5),
-	dash = Vector3.new(1, 1, 1),
-	shield = Vector3.new(1, 1, 1),
-	scanner = Vector3.new(1, 1, 1),
+	scatter = Vector3.new(1.35, 1.55, 3.05) * 0.75,
+	sword = Vector3.new(1.9, 0.5, 9.25) * 0.55,
+	dash = Vector3.new(1.2, 0.5, 1.7),
+	shield = Vector3.new(0.9, 0.55, 1.1),
+	scanner = Vector3.new(0.9, 1.0, 1.1),
 }
 
 function GearService.makeTool(id: string, tier: number): Tool?
@@ -100,7 +100,16 @@ function GearService.makeTool(id: string, tier: number): Tool?
 	local art = def.art and WorldArt.clone((def.art :: string) .. "_T" .. tier, { size = ART_SIZE[id], light = glow, anchored = false })
 	if art and art.PrimaryPart then
 		handle.Transparency = 1
-		art:PivotTo(handle.CFrame * CFrame.new(0, 0.35, -(ART_SIZE[id] or Vector3.one).Z * 0.3))
+		local sz = ART_SIZE[id] or Vector3.one
+		if id == "sword" then
+			-- grip end in the hand, blade pointing forward (-Z)
+			art:PivotTo(handle.CFrame * CFrame.new(0, 0, -sz.Z / 2 + 0.4))
+		elseif def.kind == "gadget" then
+			art:PivotTo(handle.CFrame * CFrame.new(0, 0.4, -sz.Z * 0.3))
+		else
+			art:PivotTo(handle.CFrame * CFrame.new(0, 0.35, -sz.Z * 0.3))
+		end
+		tool:SetAttribute("Imported", true)
 		weld(handle, art.PrimaryPart)
 		art.Name = "Model"
 		art.Parent = tool
@@ -131,7 +140,10 @@ function GearService.makeTool(id: string, tier: number): Tool?
 		body.Size = Vector3.one * 0.9
 		piece("Glow", Vector3.new(0.12, 1.0, 1.0), CFrame.new(0, 0.8, -0.2) * CFrame.Angles(0, 0, math.rad(90)), glow, Enum.Material.Neon, Enum.PartType.Cylinder)
 	end
-	tool.Grip = if id == "sword" then CFrame.new(0, -0.3, 0) * CFrame.Angles(math.rad(-90), 0, 0) else CFrame.new(0, -0.1, 0.1)
+	-- the built-in sword blade runs along +Y, so it's held tipped forward; imported swords
+	-- already point forward like the guns
+	local builtInSword = id == "sword" and not tool:GetAttribute("Imported")
+	tool.Grip = if builtInSword then CFrame.new(0, -0.3, 0) * CFrame.Angles(math.rad(-90), 0, 0) else CFrame.new(0, -0.1, 0.1)
 	return tool
 end
 
