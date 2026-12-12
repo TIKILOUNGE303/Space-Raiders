@@ -12,9 +12,12 @@ Game.Flight = {
 	minTWR = 1.0, -- below this the ship cannot lift off
 	slowTWR = 1.5, -- 1.0 - 1.5 = Slow (yellow)
 	fastTWR = 2.5, -- 1.5 - 2.5 = Balanced (green), above = Fast
-	baseSpeed = 30, -- studs/s at TWR 1
-	speedPerTWR = 40, -- extra studs/s per point of TWR above 1
-	maxSpeed = 220,
+	baseSpeed = 20, -- studs/s at TWR 1
+	speedPerTWR = 18, -- extra studs/s per point of TWR above 1
+	-- Top speed is capped by engine tier (thrust-weighted average of your engines, blended
+	-- between tiers), so stacking cheap engines can't beat real upgrades.
+	speedCapByTier = { 55, 75, 100, 130, 165, 210 },
+	maxSpeed = 210, -- hard ceiling
 	baseTurn = 1.6, -- radians/s
 	verticalFactor = 0.6, -- vertical speed as a fraction of max speed
 }
@@ -25,7 +28,7 @@ Game.Jetpack = {
 	burn = 22, -- fuel per second while boosting
 	regen = 30, -- fuel per second when standing on something
 	liftSpeed = 34, -- studs/s upward while holding Space
-	airSpeed = 42, -- studs/s sideways while boosting
+	airSpeed = 32, -- studs/s sideways while boosting (slower than any ship)
 	hoverDrain = 0, -- reserved for later tiers
 }
 

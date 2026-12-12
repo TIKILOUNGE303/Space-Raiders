@@ -20,6 +20,8 @@ export type Stats = {
 	cargoSlots: number,
 	cargoRows: number,
 	maxSpeed: number,
+	speedCap: number, -- top speed allowed by engine tier
+	engineTier: number,
 	accel: number,
 	turnRate: number,
 	speedLevel: string, -- "none" | "slow" | "balanced" | "fast"
@@ -39,6 +41,7 @@ function ShipStats.compute(design: any, cargoMass: number?): Stats
 	local health, shield, damage, extraCargo = 0, 0, 0, 0
 	local count = 0
 	local hasCockpit, hasEngine = false, false
+	local tierThrust = 0 -- sum of engine thrust x tier, for the speed cap
 
 	for _, p in design.parts do
 		local def = Parts.byId[p.id]
@@ -59,6 +62,7 @@ function ShipStats.compute(design: any, cargoMass: number?): Stats
 				hasCockpit = true
 			elseif def.type == "engine" then
 				hasEngine = true
+				tierThrust += def.thrust * def.tier
 			end
 		end
 	end
@@ -71,9 +75,16 @@ function ShipStats.compute(design: any, cargoMass: number?): Stats
 	local effThrust = thrust * powerEff
 	local twr = if mass > 0 then effThrust / mass else 0
 
+	-- speed cap from engine tier (blends between tiers, e.g. half T1 + half T3 engines ~ T2)
+	local engineTier = if thrust > 0 then math.clamp(tierThrust / thrust, 1, 6) else 1
+	local caps = F.speedCapByTier
+	local lo = math.floor(engineTier)
+	local hi = math.min(lo + 1, #caps)
+	local speedCap = caps[lo] + (caps[hi] - caps[lo]) * (engineTier - lo)
+
 	local maxSpeed = 0
 	if twr >= F.minTWR then
-		maxSpeed = math.min(F.maxSpeed, F.baseSpeed + F.speedPerTWR * (twr - F.minTWR))
+		maxSpeed = math.min(F.maxSpeed, speedCap, F.baseSpeed + F.speedPerTWR * (twr - F.minTWR))
 	end
 
 	local speedLevel = "none"
@@ -110,6 +121,9 @@ function ShipStats.compute(design: any, cargoMass: number?): Stats
 	elseif speedLevel == "slow" then
 		table.insert(warnings, "Heavy ship: it will fly slowly.")
 	end
+	if hasEngine and twr >= F.minTWR and F.baseSpeed + F.speedPerTWR * (twr - F.minTWR) > speedCap + 1 then
+		table.insert(warnings, string.format("Top speed limited by T%d engines. Higher-tier engines fly faster.", math.floor(engineTier)))
+	end
 	if draw > 0 and supply == 0 then
 		table.insert(warnings, "No power! Add a reactor.")
 	elseif powerLevel == "over" then
@@ -141,10 +155,12 @@ function ShipStats.compute(design: any, cargoMass: number?): Stats
 		cargoSlots = cargoSlots,
 		cargoRows = math.ceil(cargoSlots / Game.Progress.cargoWidth),
 		maxSpeed = maxSpeed,
+		speedCap = speedCap,
+		engineTier = engineTier,
 		accel = math.max(20, maxSpeed * 0.9),
 		turnRate = F.baseTurn * turnMul,
 		speedLevel = speedLevel,
-		speedFill = math.clamp(twr / 3.5, 0, 1),
+		speedFill = math.clamp(maxSpeed / F.maxSpeed, 0, 1),
 		powerLevel = powerLevel,
 		powerFill = powerFill,
 		stars = stars,

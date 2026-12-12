@@ -103,6 +103,27 @@ test("part sizes, left/right wings and crew cockpits", function()
 	assert(not ShipValidate.canPlace(d, { id = "cockpit_crew_t1", x = 0, y = 0, z = 0, r = 0 }))
 end)
 
+test("speed is capped by engine tier", function()
+	local starter = ShipStats.compute(Parts.starterDesign(), 0)
+	print(string.format("  starter: %.0f studs/s (twr %.2f)", starter.maxSpeed, starter.twr))
+	assert(starter.maxSpeed <= 55, "starter must feel slow")
+	-- an engine-stuffed ship at each tier: cockpit, big reactors, lots of engines
+	local results = {}
+	for t = 1, 6 do
+		local d = { parts = { { id = "cockpit_t" .. t, x = 0, y = 0, z = 0, r = 0 } } }
+		for i = 1, 4 do
+			table.insert(d.parts, { id = "reactor_big_t" .. t, x = 0, y = 0, z = 0, r = 0 })
+		end
+		for i = 1, 8 do
+			table.insert(d.parts, { id = "quad_t" .. t, x = 0, y = 0, z = 0, r = 0 })
+		end
+		local st = ShipStats.compute(d, 0)
+		results[t] = st.maxSpeed
+		print(string.format("  maxed-out T%d: %.0f studs/s", t, st.maxSpeed))
+	end
+	assert(results[1] <= 55 and results[6] > results[5] and results[5] > results[1], "tiers must matter")
+end)
+
 test("no power = too weak to fly", function()
 	local d = { parts = { { id = "cockpit_t1", x = 0, y = 0, z = 0, r = 0 }, { id = "single_t1", x = 0, y = 0, z = 4, r = 0 } } }
 	local s = ShipStats.compute(d, 0)
