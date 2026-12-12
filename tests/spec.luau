@@ -79,6 +79,30 @@ test("weapons not on engines", function()
 	assert(ok2, why)
 end)
 
+test("shields and guns mount on hull sides and armor", function()
+	local d = Parts.starterDesign()
+	local ok, why = ShipValidate.canPlace(d, { id = "laser_t1", x = 10, y = 1, z = 10, r = 0 })
+	assert(ok, why)
+	table.insert(d.parts, { id = "armor_t1", x = 8, y = 2, z = 10, r = 0 })
+	local ok2, why2 = ShipValidate.canPlace(d, { id = "laser_t1", x = 8, y = 3, z = 10, r = 0 })
+	assert(ok2, why2)
+	local ok3, why3 = ShipValidate.canPlace(d, { id = "shield_s_t1", x = 7, y = 2, z = 10, r = 0 })
+	assert(ok3, why3)
+	assert(ShipValidate.check(d))
+end)
+
+test("part sizes, left/right wings and crew cockpits", function()
+	assert(Parts.byId.cargo_s_t1 and Parts.byId.cargo_s_t1.size[1] == 2 and Parts.byId.cargo_s_t1.size[3] == 2, "2x2x2 cargo crate")
+	assert(Parts.byId.wing_r and Parts.byId.wing_r.mirror, "right wing is mirrored")
+	assert(Parts.byId.wing and not Parts.byId.wing.mirror, "left wing")
+	eq(Parts.byId.cockpit_crew_t1.seats, 4, "crew cockpit seats")
+	-- any part can be the first one placed
+	assert(ShipValidate.canPlace({ parts = {} }, { id = "cargo_big_t1", x = 5, y = 0, z = 5, r = 0 }))
+	-- one cockpit only, whatever its size
+	local d = Parts.starterDesign()
+	assert(not ShipValidate.canPlace(d, { id = "cockpit_crew_t1", x = 0, y = 0, z = 0, r = 0 }))
+end)
+
 test("no power = too weak to fly", function()
 	local d = { parts = { { id = "cockpit_t1", x = 0, y = 0, z = 0, r = 0 }, { id = "single_t1", x = 0, y = 0, z = 4, r = 0 } } }
 	local s = ShipStats.compute(d, 0)

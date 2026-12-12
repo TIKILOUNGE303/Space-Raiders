@@ -229,6 +229,47 @@ function ShipService.launch(player: Player, slot: number): (boolean, string)
 			end
 		end)
 	end
+	-- extra cockpit seats: friends can ride along (teams will use this later too)
+	for _, d in model:GetDescendants() do
+		if d:IsA("Seat") and d.Name == "PassengerSeat" then
+			local pseat = d :: Seat
+			pseat.CanTouch = false
+			local rp = Instance.new("ProximityPrompt")
+			rp.Name = "RidePrompt"
+			rp.ActionText = "Ride Along"
+			rp.ObjectText = player.DisplayName .. "'s ship"
+			rp.MaxActivationDistance = 16
+			rp.RequiresLineOfSight = false
+			rp.KeyboardKeyCode = Enum.KeyCode.E
+			rp.Parent = pseat
+			rp.Triggered:Connect(function(who)
+				local hum = who.Character and who.Character:FindFirstChildOfClass("Humanoid")
+				if not hum or hum.Health <= 0 or hum.Sit or pseat.Occupant then
+					return
+				end
+				local friend = who == player
+				if not friend then
+					local ok, isFriend = pcall(function()
+						return (who :: any):IsFriendsWithAsync(player.UserId)
+					end)
+					if not ok then
+						ok, isFriend = pcall(function()
+							return (who :: any).IsFriendsWith(who, player.UserId)
+						end)
+					end
+					friend = ok and isFriend == true
+				end
+				if not friend then
+					notify(who, "Only " .. player.DisplayName .. "'s friends can ride in this ship.", "bad")
+					return
+				end
+				pseat:Sit(hum)
+			end)
+			pseat:GetPropertyChangedSignal("Occupant"):Connect(function()
+				rp.Enabled = pseat.Occupant == nil
+			end)
+		end
+	end
 	S.Data.push(player)
 	return true, "Launched " .. design.name .. "! W/S thrust, A/D turn, Space/Ctrl up/down, F to exit."
 end
@@ -279,6 +320,21 @@ function ShipService.init(services: any)
 		local info = ships[player]
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		-- passengers just hop out next to the ship
+		local seatPart = humanoid and humanoid.SeatPart
+		if humanoid and seatPart and seatPart.Name == "PassengerSeat" then
+			local pw = seatPart:FindFirstChild("SeatWeld")
+			if pw then
+				pw:Destroy()
+			end
+			humanoid.Sit = false
+			local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if hrp then
+				hrp.AssemblyLinearVelocity = Vector3.zero
+				hrp.CFrame = seatPart.CFrame * CFrame.new(0, 4, 0)
+			end
+			return
+		end
 		if not (info and humanoid and info.seat and info.seat.Occupant == humanoid) then
 			return
 		end

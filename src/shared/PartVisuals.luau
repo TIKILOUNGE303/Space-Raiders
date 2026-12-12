@@ -118,21 +118,37 @@ builders.cockpit = function(k, def, opts)
 	k.add("Part", Vector3.new(S.X * 0.4, 0.2, 0.2), CFrame.new(0, bodyY - bodyH * 0.2, -S.Z * 0.5 + 0.1), k.glow, NEON)
 
 	if not opts.noSeat and not k.ghost then
-		local seat = Instance.new("Seat")
-		seat.Name = "PilotSeat"
-		seat.Size = Vector3.new(2, 0.4, 2)
-		seat.CFrame = CFrame.new(0, topY + 0.5, S.Z * 0.25)
-		seat.Color = TRIM
-		seat.Material = Enum.Material.Fabric
-		seat.Anchored = false
-		seat.Massless = true
-		seat.CanCollide = false
-		seat.TopSurface = Enum.SurfaceType.Smooth
-		local w = Instance.new("WeldConstraint")
-		w.Part0 = k.root
-		w.Part1 = seat
-		w.Parent = seat
-		seat.Parent = k.model
+		-- pilot first, then passenger seats (crew cockpits seat up to 4)
+		local count = math.clamp(def.seats or 1, 1, 4)
+		local spots: { Vector3 } = { Vector3.new(0, 0, S.Z * 0.25) }
+		if count == 2 then
+			spots = { Vector3.new(-S.X * 0.22, 0, S.Z * 0.2), Vector3.new(S.X * 0.22, 0, S.Z * 0.2) }
+		elseif count >= 3 then
+			spots = {
+				Vector3.new(-S.X * 0.22, 0, S.Z * 0.02),
+				Vector3.new(S.X * 0.22, 0, S.Z * 0.02),
+				Vector3.new(-S.X * 0.22, 0, S.Z * 0.32),
+				Vector3.new(S.X * 0.22, 0, S.Z * 0.32),
+			}
+		end
+		for i = 1, count do
+			local seat = Instance.new("Seat")
+			seat.Name = if i == 1 then "PilotSeat" else "PassengerSeat"
+			seat.Size = Vector3.new(2, 0.4, 2)
+			seat.CFrame = CFrame.new(spots[i].X, topY + 0.5, spots[i].Z)
+			seat.Color = if i == 1 then TRIM else k.accent
+			seat.Material = Enum.Material.Fabric
+			seat.Anchored = false
+			seat.Massless = true
+			seat.CanCollide = false
+			seat.CanTouch = false
+			seat.TopSurface = Enum.SurfaceType.Smooth
+			local w = Instance.new("WeldConstraint")
+			w.Part0 = k.root
+			w.Part1 = seat
+			w.Parent = seat
+			seat.Parent = k.model
+		end
 	end
 end
 
@@ -233,13 +249,50 @@ builders.laser = function(k, def, opts)
 	k.add("Part", Vector3.new(0.08, S.Y * 0.1, S.Z * 0.3), CFrame.new(S.X * 0.41, S.Y * 0.1, S.Z * 0.2), k.glow, NEON)
 end
 
--- Delta wing: root edge on +X, so the left wing uses r=0 and the right wing r=2.
+-- Delta wing. Left wings have their root edge on +X (they attach to the left side of the
+-- ship); right wings are the mirror image, root edge on -X.
 builders.wing = function(k, def, opts)
 	local S = k.S
+	local m = if def.mirror then -1 else 1
 	local t = math.min(0.6, S.Y * 0.4)
-	k.add("WedgePart", Vector3.new(t, S.X, S.Z), CFrame.new(0, -S.Y * 0.2, 0) * CFrame.Angles(0, 0, math.rad(90)), k.main, METAL)
+	k.add("WedgePart", Vector3.new(t, S.X, S.Z), CFrame.new(0, -S.Y * 0.2, 0) * CFrame.Angles(0, 0, math.rad(90 * m)), k.main, METAL)
 	k.add("Part", Vector3.new(S.X, t * 1.1, S.Z * 0.12), CFrame.new(0, -S.Y * 0.2, S.Z * 0.44), k.accent, SMOOTH)
-	k.add("Part", Vector3.new(S.X * 0.12, t * 1.2, S.Z * 0.14), CFrame.new(-S.X * 0.44, -S.Y * 0.2, S.Z * 0.44), k.glow, NEON)
+	k.add("Part", Vector3.new(S.X * 0.12, t * 1.2, S.Z * 0.14), CFrame.new(-S.X * 0.44 * m, -S.Y * 0.2, S.Z * 0.44), k.glow, NEON)
+end
+
+-- Tall armor plate for the sides of a ship (thin along X).
+builders.armor_side = function(k, def, opts)
+	local S = k.S
+	k.add("Part", Vector3.new(S.X * 0.6, S.Y, S.Z), CFrame.new(0, 0, 0), TRIM, DIAMOND)
+	k.add("Part", Vector3.new(S.X * 0.4, S.Y * 0.9, S.Z * 0.9), CFrame.new(-S.X * 0.28, 0, 0), k.main, METAL)
+	k.add("Part", Vector3.new(0.08, S.Y * 0.12, S.Z * 0.6), CFrame.new(-S.X * 0.5, S.Y * 0.25, 0), k.accent, SMOOTH)
+	k.add("Part", Vector3.new(0.08, S.Y * 0.08, S.Z * 0.4), CFrame.new(-S.X * 0.5, -S.Y * 0.25, 0), k.glow, NEON)
+end
+
+-- Two barrels side by side.
+builders.laser_twin = function(k, def, opts)
+	local S = k.S
+	k.add("Part", Vector3.new(S.X * 0.9, S.Y * 0.4, S.Z * 0.4), CFrame.new(0, -S.Y * 0.3, S.Z * 0.25), TRIM, DIAMOND)
+	k.add("Part", Vector3.new(S.X * 0.85, S.Y * 0.55, S.Z * 0.45), CFrame.new(0, S.Y * 0.1, S.Z * 0.2), k.main, METAL)
+	for _, sx in { -1, 1 } do
+		local x = sx * S.X * 0.22
+		cyl(k, CYL_Z, S.Z * 0.55, S.X * 0.16, Vector3.new(x, S.Y * 0.1, -S.Z * 0.22), TRIM, METAL)
+		cyl(k, CYL_Z, S.Z * 0.08, S.X * 0.22, Vector3.new(x, S.Y * 0.1, -S.Z * 0.1), k.accent, METAL)
+		cyl(k, CYL_Z, 0.15, S.X * 0.11, Vector3.new(x, S.Y * 0.1, -S.Z * 0.5 + 0.08), k.glow, NEON)
+	end
+end
+
+-- Box launcher with a grid of glowing tubes on the front.
+builders.missile = function(k, def, opts)
+	local S = k.S
+	k.add("Part", Vector3.new(S.X * 0.96, S.Y * 0.2, S.Z * 0.96), CFrame.new(0, -S.Y * 0.4, 0), TRIM, DIAMOND)
+	k.add("Part", Vector3.new(S.X * 0.9, S.Y * 0.7, S.Z * 0.85), CFrame.new(0, S.Y * 0.05, S.Z * 0.05), k.main, METAL)
+	k.add("Part", Vector3.new(S.X * 0.92, 0.12, S.Z * 0.6), CFrame.new(0, S.Y * 0.41, S.Z * 0.1), k.accent, SMOOTH)
+	for ix = -1, 1, 2 do
+		for iy = -1, 1, 2 do
+			cyl(k, CYL_Z, 0.2, S.X * 0.22, Vector3.new(ix * S.X * 0.22, S.Y * 0.05 + iy * S.Y * 0.17, -S.Z * 0.39), k.glow, NEON)
+		end
+	end
 end
 
 builders.nose = function(k, def, opts)
@@ -379,7 +432,7 @@ function PartVisuals.create(def: Parts.PartDef, colors: Colors, opts: Options?):
 	if mesh then
 		useMesh(kit, mesh)
 	else
-		local build = builders[def.kind] or builders[def.type] or builders.hull
+		local build = builders[def.kind] or (def.look and builders[def.look :: string]) or builders[def.type] or builders.hull
 		build(kit, def, o)
 	end
 	model:SetAttribute("PartId", def.id)

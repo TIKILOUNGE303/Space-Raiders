@@ -167,6 +167,10 @@ local function hookCharacter(character: Model)
 			startPiloting(seatPart)
 		else
 			stopPiloting()
+			if active and seatPart and seatPart.Name == "PassengerSeat" then
+				local Toast = require(script.Parent:WaitForChild("Toast")) :: any
+				Toast.show("Riding along! Jump to hop out.", "info")
+			end
 		end
 	end)
 	humanoid.Died:Connect(stopPiloting)

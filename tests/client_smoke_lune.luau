@@ -264,3 +264,19 @@ for _, d in playerGui:FindFirstChild("Builder"):GetDescendants() do
 end
 print("part thumbnails:", thumbs)
 assert(thumbs > 0, "parts list should show thumbnails")
+
+-- every part builds a model (with seats in cockpits)
+local PV = req(Shared.PartVisuals)
+local built = 0
+for _, def in Parts.list do
+	local m = PV.create(def, { main = "#3B4654", accent = "#E3E8EE" })
+	built += 1
+	if def.type == "cockpit" then
+		local seats = 0
+		for _, d in m:GetDescendants() do
+			if d:IsA("Seat") then seats += 1 end
+		end
+		assert(seats == (def.seats or 1), def.id .. " seats")
+	end
+end
+print("parts built:", built)

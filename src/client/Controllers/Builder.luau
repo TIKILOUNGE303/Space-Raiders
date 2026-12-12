@@ -1187,45 +1187,61 @@ local function buildUI()
 		Parent = gui,
 	})
 
-	-- placement pad: works with touch, mouse or keys (arrows, E/Q, Enter)
-	local pad = Kit.panel({ Size = UDim2.new(0, 230, 0, 262), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -312, 1, -142), Parent = gui })
-	local function padBtn(text: string, x: number, y: number, w: number, fn: () -> (), color: Color3?, h: number?)
-		Kit.button(text, { Size = UDim2.new(0, w, 0, h or 52), Position = UDim2.new(0, x, 0, y), TextSize = if h then 26 else 20, BackgroundColor3 = color or T.panel2, Parent = pad }, function()
+	-- control panel (touch friendly, plain words): camera, rotate, PLACE, and an optional
+	-- "Fine adjust" section that nudges the ghost one cell at a time
+	local pad = Kit.panel({ Size = UDim2.new(0, 230, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -312, 1, -142), Parent = gui })
+	Kit.padding(8).Parent = pad
+	Kit.list(Enum.FillDirection.Vertical, 6).Parent = pad
+	local order = 0
+	local function row(height: number): Frame
+		order += 1
+		local r = Kit.new("Frame", { Size = UDim2.new(1, 0, 0, height), BackgroundTransparency = 1, LayoutOrder = order, Parent = pad }, {
+			Kit.list(Enum.FillDirection.Horizontal, 4),
+		})
+		return r
+	end
+	local function btn(parent: Instance, text: string, w: number, h: number, fn: () -> (), color: Color3?, textSize: number?): TextButton
+		return Kit.button(text, { Size = UDim2.new(0, w, 0, h), TextSize = textSize or 14, BackgroundColor3 = color or T.panel2, Parent = parent }, function()
 			local ok, err = pcall(fn)
 			if not ok then
 				report("button", err)
 			end
 		end)
 	end
-	padBtn("▲", 64, 8, 52, function() nudge(0, 0, -1) end)
-	padBtn("◀", 8, 66, 52, function() nudge(-1, 0, 0) end)
-	padBtn("▶", 120, 66, 52, function() nudge(1, 0, 0) end)
-	padBtn("▼", 64, 124, 52, function() nudge(0, 0, 1) end)
-	padBtn("Up", 176, 8, 46, function() nudge(0, 1, 0) end)
-	padBtn("Dn", 176, 66, 46, function() nudge(0, -1, 0) end)
-	padBtn("⟳", 176, 124, 46, function() rotation = (rotation + 1) % 4 end)
-	padBtn("PLACE", 8, 184, 214, function() placeCursor() end, Color3.fromRGB(20, 110, 60), 70)
-
-	local camPad = Kit.new("Frame", { Size = UDim2.new(0, 230, 0, 44), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -312, 1, -410), BackgroundTransparency = 1, Parent = gui }, {
-		Kit.list(Enum.FillDirection.Horizontal, 6),
-	})
-	local camButtons: { { text: string, yaw: number, zoom: number } } = {
-		{ text = "⟲", yaw = -0.4, zoom = 0 },
-		{ text = "⟳", yaw = 0.4, zoom = 0 },
-		{ text = "+", yaw = 0, zoom = -15 },
-		{ text = "-", yaw = 0, zoom = 15 },
-	}
-	for _, b in camButtons do
-		Kit.button(b.text, { Size = UDim2.new(0, 52, 0, 40), TextSize = 20, Parent = camPad }, function()
-			camYaw += b.yaw
-			camDist = math.clamp(camDist + b.zoom, 20, 160)
-		end)
+	-- slim by default: Rotate / Raise / Lower and PLACE. "More" opens camera turn/zoom and
+	-- one-cell nudges (handy on phones, where there's no mouse wheel or right-drag).
+	local quick = row(44)
+	btn(quick, "Rotate", 70, 44, function() rotation = (rotation + 1) % 4 end)
+	btn(quick, "Raise", 68, 44, function() nudge(0, 1, 0) end)
+	btn(quick, "Lower", 68, 44, function() nudge(0, -1, 0) end)
+	btn(row(56), "PLACE", 214, 56, function() placeCursor() end, Color3.fromRGB(20, 110, 60), 24)
+	local moreRows: { Frame } = {}
+	local moreBtn: TextButton
+	moreBtn = btn(row(30), "More controls", 214, 30, function()
+		local show = not moreRows[1].Visible
+		for _, r in moreRows do
+			r.Visible = show
+		end
+		moreBtn.Text = if show then "Fewer controls" else "More controls"
+	end, nil, 13)
+	local camRow, r1, r2 = row(40), row(40), row(40)
+	btn(camRow, "Turn L", 50, 40, function() camYaw -= 0.4 end, nil, 13)
+	btn(camRow, "Turn R", 50, 40, function() camYaw += 0.4 end, nil, 13)
+	btn(camRow, "Zoom +", 50, 40, function() camDist = math.clamp(camDist - 15, 20, 160) end, nil, 13)
+	btn(camRow, "Zoom -", 50, 40, function() camDist = math.clamp(camDist + 15, 20, 160) end, nil, 13)
+	btn(r1, "Left", 68, 40, function() nudge(-1, 0, 0) end, nil, 13)
+	btn(r1, "Forward", 70, 40, function() nudge(0, 0, -1) end, nil, 13)
+	btn(r1, "Right", 68, 40, function() nudge(1, 0, 0) end, nil, 13)
+	btn(r2, "Back", 214, 40, function() nudge(0, 0, 1) end, nil, 13)
+	moreRows = { camRow, r1, r2 }
+	for _, r in moreRows do
+		r.Visible = false
 	end
 
 	-- help (under stats)
 	local help = Kit.panel({ Size = UDim2.new(0, 290, 0, 96), Position = UDim2.new(1, -302, 0, 382), Parent = gui })
 	Kit.padding(10).Parent = help
-	Kit.label("Click the pad next to your ship to place  ·  R rotate\nArrows / E / Q move the ghost  ·  Enter places\nX deletes  ·  Right-drag looks around  ·  Scroll zooms\nParts must connect to the cockpit; keep engine backs clear.", {
+	Kit.label("Drag a part from the list onto the pad, or tap the pad.\nDrag a placed part to move it. R rotates, X deletes.\nRight-drag or one-finger drag turns the camera.\nParts must touch each other; keep engine backs clear.", {
 		Size = UDim2.new(1, 0, 1, 0),
 		TextSize = 12,
 		TextColor3 = T.dim,

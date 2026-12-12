@@ -23,7 +23,7 @@ Status legend: **[Built]** is in the first playable, **[Next]** is the next slic
 
 ## 3. Ships
 - **Snap grid. [Built]** 1 cell = 2 studs, the same as the Blender part pipeline. The build volume is 18 x 10 x 26 cells. Parts fill whole cells, rotate in 90-degree steps and must connect to the cockpit through touching faces.
-- **Part types. [Built]** Cockpit, hull frame, reactor, engines (small, single, dual, quad), cargo pod, armor, utility (shield) and weapon (laser), plus untiered structure pieces (wing, nose cone, fin, panel).
+- **Part types. [Built]** Cockpits (1, 2 or 4 seats; friends ride along), hulls (small 1x1x1, frame 2x2x2, long 2x2x4, wide 4x2x4), reactors (small, normal, big 3x3x3), engines (small, single, dual, quad), cargo (crate 2x2x2, pod 2x2x4, hold 4x2x4), armor (plate, side plate, heavy), shields (mini, emitter) and weapons (laser, twin laser, missile pod), plus untiered structure pieces (left/right wings in 3 sizes, nose cone, fin, panel). Shields and weapons mount on any face of hulls, armor, cargo or structure, never on engines/reactors.
 - **Tiers 1 to 6. [Built]** Higher tiers have more thrust, power and health, and they're lighter. Tier 6 costs crystals. About 5 style themes are planned; Sleek Military is first.
 - **Rules. [Built]** One cockpit per ship. Engine exhausts (the back) must stay clear. Weapons can't mount only on engines or reactors.
 - **Flight rules (hidden math). [Built]** Thrust ÷ weight sets the speed band: under 1 can't lift off, 1 to 1.5 is Slow, 1.5 to 2.5 is Balanced, over 2.5 is Fast. Reactors make power and engines and gear use it; if you're overloaded, engines run weak. Cargo adds weight. Players only see green, yellow and red **Speed / Power / Toughness** bars, star ratings and plain warnings.
