@@ -441,6 +441,9 @@ local function build(player: Player, data: any, slot: number): StationInfo
 	}
 end
 
+-- Called after a station is built or rebuilt (farm plots, turrets hook in here).
+StationService.onRebuilt = nil :: ((Player) -> ())?
+
 function StationService.spawn(player: Player, data: any)
 	local slot = 0
 	for i = 1, W.orbitSlots do
@@ -455,9 +458,10 @@ function StationService.spawn(player: Player, data: any)
 	end
 	slotOwner[slot] = player
 	stations[player] = build(player, data, slot)
+	if StationService.onRebuilt then
+		task.spawn(StationService.onRebuilt :: (Player) -> (), player)
+	end
 end
-
-StationService.onRebuilt = nil :: ((Player) -> ())?
 
 function StationService.rebuild(player: Player)
 	local info = stations[player]

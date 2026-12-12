@@ -21,6 +21,7 @@ roblox.implementMethod("Workspace", "Raycast", function(self, from, dir)
 	return { Position = from + dir * 0.5, Normal = roblox.Vector3.new(0, 1, 0) }
 end)
 roblox.implementMethod("RunService", "IsServer", function() return true end)
+roblox.implementMethod("RunService", "IsStudio", function() return false end)
 roblox.implementMethod("CollectionService", "GetTagged", function() return {} end)
 roblox.implementMethod("CollectionService", "HasTag", function() return false end)
 roblox.implementMethod("Debris", "AddItem", function() end)
@@ -223,6 +224,35 @@ do
 	local ok, msg = Workshop._actions.craft(p3, data, "cogs", 1)
 	print("craft:", ok, msg)
 	assert(ok and data.vault.items[1].id == "cogs_2", "5 cogs -> 1 refined cog")
+end
+
+
+-- farm: plant a seed, it grows, harvest it into the bag
+do
+	local CG = req(Shared.CargoGrid)
+	local Farm = req(Services.FarmService)
+	local st4 = StationCfg.defaultData()
+	table.insert(st4.modules, { id = "farm", tier = 1, design = 1, snap = 2 })
+	local p4 = { Name = "T4", DisplayName = "T4", UserId = 44 }
+	Station.spawn(p4, { station = st4 })
+	local data = { station = st4, vault = CG.new(0), backpack = CG.new(0), farm = {} }
+	CG.add(data.backpack, 4, "seed_glowmoss", 2)
+	local svc = {
+		Station = Station,
+		Data = { get = function() return data end, push = function() end, backpackRows = function() return 4 end, addXP = function() end },
+	}
+	pcall(Farm.init, svc)
+	Farm.setup(p4)
+	Farm._onPlot(p4, 1, p4)
+	assert(data.farm["1"] and data.farm["1"].seed == "seed_glowmoss", "seed planted in plot 1")
+	data.farm["1"].planted -= 100000 -- fast-forward
+	Farm.refresh(p4)
+	assert(Farm.grownCount(p4) == 1, "plant should be grown")
+	Farm._onPlot(p4, 1, p4)
+	local got = false
+	for _, e in data.backpack.items do if e.id == "plant_glowmoss" then got = true end end
+	print("farm: planted, grew, harvested:", got, "plots:", #Station.get(p4).farmPlots)
+	assert(got and data.farm["1"] == nil, "harvest should put the plant in the bag")
 end
 
 print("smoke OK")

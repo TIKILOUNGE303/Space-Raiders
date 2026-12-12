@@ -36,6 +36,7 @@ local S = {
 	Weapon = require(Services:WaitForChild("WeaponService")),
 	POI = require(Services:WaitForChild("POIService")),
 	Workshop = require(Services:WaitForChild("WorkshopService")),
+	Farm = require(Services:WaitForChild("FarmService")),
 }
 
 Players.CharacterAutoLoads = false
@@ -80,6 +81,16 @@ end)
 start("Workshop", function()
 	S.Workshop.init(S)
 end)
+start("Farm", function()
+	S.Farm.init(S)
+end)
+-- after a station is built or rebuilt: farm plots, turrets
+S.Station.onRebuilt = function(player: Player)
+	pcall(S.Farm.setup, player)
+	if (S :: any).Defense then
+		pcall((S :: any).Defense.setup, player)
+	end
+end
 
 -- Spawns (or respawns) the player's character. Uses the newer API when available.
 local function spawnCharacter(player: Player)
