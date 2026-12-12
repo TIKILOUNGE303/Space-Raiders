@@ -67,10 +67,25 @@ Building tips: parts must touch the cockpit chain, engine exhausts (the back) mu
 ---
 
 ## Using the Blender models
-The game draws every part out of Roblox parts by default. To use the Blender engines instead:
-1. In Studio, use the **3D Importer** (Avatar tab > Import 3D) to import an FBX, for example `Engine_SM_T1.fbx`, with "merge meshes" off.
-2. In **ReplicatedStorage**, create a Folder named **`PartModels`** and put the imported models inside. Keep their names (`Engine_SM_T1`, `Engine_SM_Small_T1`, `Engine_SM_Dual_T1`, `Engine_SM_Quad_T1`, …).
-3. That's it. The builder and launched ships pick them up automatically and recolor them through the `_Main / _Accent / _Trim / _Light` parts.
+The game draws every part out of Roblox parts until you import the real models. Importing is
+optional and can be done a few at a time: any part without a model keeps the drawn look.
+
+1. Download **`Import_T1_first.zip`** from the project files (ship-parts folder) and unzip it.
+   It has the tier 1 version of every part (51 FBX files). Later tiers are in the other zips
+   (`Parts_SP_roblox.zip`, `Hulls_SM_all_sizes_roblox.zip`, `Engines_SM_all_sizes_roblox.zip`,
+   `Cockpits_all_lines_roblox.zip`).
+2. In Studio: **Avatar tab > Import 3D**. Select **all** the FBX files at once (Ctrl+A in the
+   file window); they line up in the import queue. Turn **off** "Merge meshes" (keep each part
+   separate), then click **Import All**. (Roblox docs: https://create.roblox.com/docs/art/modeling/3d-importer)
+3. In the **Explorer**, find **ReplicatedStorage**. If there's no Folder named **`PartModels`**,
+   right-click ReplicatedStorage > Insert Object > Folder and rename it `PartModels`.
+4. Select all the imported models in Workspace and drag them into `PartModels`. **Don't rename
+   them** (e.g. `Hull_SM_Large_T1`, `Cockpit_1Seat_SM_T1`). The game matches parts by name.
+5. Save the place (File > Save to Roblox). Press Play: the builder and ships now use the models.
+
+The game recolors them through the `_Main / _Accent / _Trim / _Light` pieces, shows `_Glass`
+canopies as tinted glass, and hides `_Bounds`. Seats are added by the game, so cockpits work
+with or without a model.
 
 ## Changing the game
 All tuning lives in `src/shared/Config/`:

@@ -119,39 +119,6 @@ builders.cockpit = function(k, def, opts)
 	-- headlight
 	k.add("Part", Vector3.new(S.X * 0.4, 0.2, 0.2), CFrame.new(0, bodyY - bodyH * 0.2, -S.Z * 0.5 + 0.1), k.glow, NEON)
 
-	if not opts.noSeat and not k.ghost then
-		-- pilot first, then passenger seats (crew cockpits seat up to 4)
-		local count = math.clamp(def.seats or 1, 1, 4)
-		local spots: { Vector3 } = { Vector3.new(0, 0, S.Z * 0.25) }
-		if count == 2 then
-			spots = { Vector3.new(-S.X * 0.22, 0, S.Z * 0.2), Vector3.new(S.X * 0.22, 0, S.Z * 0.2) }
-		elseif count >= 3 then
-			spots = {
-				Vector3.new(-S.X * 0.22, 0, S.Z * 0.02),
-				Vector3.new(S.X * 0.22, 0, S.Z * 0.02),
-				Vector3.new(-S.X * 0.22, 0, S.Z * 0.32),
-				Vector3.new(S.X * 0.22, 0, S.Z * 0.32),
-			}
-		end
-		for i = 1, count do
-			local seat = Instance.new("Seat")
-			seat.Name = if i == 1 then "PilotSeat" else "PassengerSeat"
-			seat.Size = Vector3.new(2, 0.4, 2)
-			seat.CFrame = CFrame.new(spots[i].X, topY + 0.5, spots[i].Z)
-			seat.Color = if i == 1 then TRIM else k.accent
-			seat.Material = Enum.Material.Fabric
-			seat.Anchored = false
-			seat.Massless = true
-			seat.CanCollide = false
-			seat.CanTouch = false
-			seat.TopSurface = Enum.SurfaceType.Smooth
-			local w = Instance.new("WeldConstraint")
-			w.Part0 = k.root
-			w.Part1 = seat
-			w.Parent = seat
-			seat.Parent = k.model
-		end
-	end
 end
 
 builders.hull = function(k, def, opts)
@@ -401,6 +368,38 @@ end
 
 ----------------------------------------------------------------------------------------
 
+-- Cockpit seats (pilot first, then passengers). Works for both drawn and imported cockpits.
+local function addSeats(k: Kit, def: Parts.PartDef)
+	local S = k.S
+	local spots: { Vector3 } = {}
+	if def.seatSpots then
+		for _, sp in def.seatSpots :: { { number } } do
+			table.insert(spots, Vector3.new(sp[1], sp[2], sp[3]))
+		end
+	else
+		table.insert(spots, Vector3.new(0, -S.Y / 2 + S.Y * 0.4 + 0.5, S.Z * 0.25))
+	end
+	local count = math.clamp(def.seats or 1, 1, math.min(4, #spots))
+	for i = 1, count do
+		local seat = Instance.new("Seat")
+		seat.Name = if i == 1 then "PilotSeat" else "PassengerSeat"
+		seat.Size = Vector3.new(2, 0.4, 2)
+		seat.CFrame = CFrame.new(spots[i])
+		seat.Color = if i == 1 then TRIM else k.accent
+		seat.Material = Enum.Material.Fabric
+		seat.Anchored = false
+		seat.Massless = true
+		seat.CanCollide = false
+		seat.CanTouch = false
+		seat.TopSurface = Enum.SurfaceType.Smooth
+		local w = Instance.new("WeldConstraint")
+		w.Part0 = k.root
+		w.Part1 = seat
+		w.Parent = seat
+		seat.Parent = k.model
+	end
+end
+
 -- Size of a part's cell box in studs (before rotation).
 function PartVisuals.studSize(def: Parts.PartDef): Vector3
 	return Vector3.new(def.size[1], def.size[2], def.size[3]) * Game.CELL
@@ -442,6 +441,9 @@ function PartVisuals.create(def: Parts.PartDef, colors: Colors, opts: Options?):
 	else
 		local build = builders[def.kind] or (def.look and builders[def.look :: string]) or builders[def.type] or builders.hull
 		build(kit, def, o)
+	end
+	if def.type == "cockpit" and not o.noSeat and not ghost then
+		addSeats(kit, def)
 	end
 	model:SetAttribute("PartId", def.id)
 	return model

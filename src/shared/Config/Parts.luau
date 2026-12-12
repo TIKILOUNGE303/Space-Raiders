@@ -27,6 +27,7 @@ export type PartDef = {
 	look: string?, -- which procedural look to use when it differs from kind/type
 	mirror: boolean?, -- right-hand version of a left/right part
 	seats: number?, -- cockpits: pilot + passengers (up to 4)
+	seatSpots: { { number } }?, -- cockpits: seat positions in studs from the part center (pilot first)
 	starter: boolean,
 }
 
@@ -37,10 +38,10 @@ local Parts = {}
 -- comingSoon = no parts made for that line yet.
 Parts.LINES = {
 	{ id = "SP", name = "Star Patrol", comingSoon = false }, -- today's sleek, modern parts
-	{ id = "RA", name = "Rocket Age", comingSoon = true },
-	{ id = "NN", name = "Neon Nova", comingSoon = true },
-	{ id = "CC", name = "Cosmic Critter", comingSoon = true },
-	{ id = "SS", name = "Space Shark", comingSoon = true },
+	{ id = "RA", name = "Rocket Age", comingSoon = false },
+	{ id = "NN", name = "Neon Nova", comingSoon = false },
+	{ id = "CC", name = "Cosmic Critter", comingSoon = false },
+	{ id = "SS", name = "Space Shark", comingSoon = false },
 }
 Parts.lineById = {} :: { [string]: { id: string, name: string, comingSoon: boolean } }
 for _, l in Parts.LINES do
@@ -96,51 +97,73 @@ type Base = {
 	look: string?,
 	mirror: boolean?,
 	seats: number?,
+	seatSpots: { { number } }?,
+	line: string?, -- design line (default Star Patrol)
 }
 
+-- Seat spots from the Blender grid_manifest.json (same for every design line).
+local SEATS_1 = { { 0, -0.3, 0.3 } }
+local SEATS_2 = { { -1.4, -0.3, 0.3 }, { 1.4, -0.3, 0.3 } }
+local SEATS_4 = { { -2, -0.3, -0.7 }, { 2, -0.3, -0.7 }, { -2, -0.3, 2.5 }, { 2, -0.3, 2.5 } }
+
 local BASE: { Base } = {
-	{ type = "cockpit", kind = "cockpit", name = "Cockpit", size = { 2, 4, 4 }, mass = 4, health = 120, price = 1.2, seats = 1 },
-	{ type = "cockpit", kind = "cockpit_duo", name = "Duo Cockpit", size = { 3, 4, 4 }, mass = 5.5, health = 170, price = 1.6, seats = 2, look = "cockpit" },
-	{ type = "cockpit", kind = "cockpit_crew", name = "Crew Cockpit (4 seats)", size = { 4, 4, 5 }, mass = 8, health = 260, price = 2.2, seats = 4, look = "cockpit" },
+	-- mesh = imported model name in ReplicatedStorage.PartModels (%d = tier). If it isn't there
+	-- the game draws the part out of Roblox parts instead, so importing is optional.
+	{ type = "cockpit", kind = "cockpit", name = "Cockpit", size = { 2, 4, 4 }, mass = 4, health = 120, price = 1.2, seats = 1, seatSpots = SEATS_1, mesh = "Cockpit_1Seat_SM_T%d" },
+	{ type = "cockpit", kind = "cockpit_duo", name = "Duo Cockpit", size = { 3, 4, 4 }, mass = 5.5, health = 170, price = 1.6, seats = 2, seatSpots = SEATS_2, look = "cockpit", mesh = "Cockpit_2Seat_SM_T%d" },
+	{ type = "cockpit", kind = "cockpit_crew", name = "Crew Cockpit (4 seats)", size = { 4, 4, 5 }, mass = 8, health = 260, price = 2.2, seats = 4, seatSpots = SEATS_4, look = "cockpit", mesh = "Cockpit_4Seat_SM_T%d" },
 	-- hull blocks in four sizes
-	{ type = "hull", kind = "hull_s", name = "Small Hull", size = { 1, 1, 1 }, mass = 0.2, health = 15, price = 0.15, look = "hull" },
-	{ type = "hull", kind = "hull", name = "Hull Frame", size = { 2, 2, 2 }, mass = 1, health = 50, price = 0.3 },
-	{ type = "hull", kind = "hull_long", name = "Long Hull", size = { 2, 2, 4 }, mass = 2, health = 100, price = 0.5, look = "hull" },
-	{ type = "hull", kind = "hull_wide", name = "Wide Hull", size = { 4, 2, 4 }, mass = 4, health = 200, price = 0.9, look = "hull" },
-	{ type = "reactor", kind = "reactor_s", name = "Small Reactor", size = { 1, 1, 1 }, mass = 0.8, health = 15, power = 4, price = 0.5, look = "reactor" },
-	{ type = "reactor", kind = "reactor", name = "Reactor", size = { 2, 2, 2 }, mass = 2, health = 40, power = 10 },
-	{ type = "reactor", kind = "reactor_big", name = "Big Reactor", size = { 3, 3, 3 }, mass = 5, health = 110, power = 30, price = 2.5, look = "reactor" },
+	{ type = "hull", kind = "hull_s", name = "Small Hull", size = { 1, 1, 1 }, mass = 0.2, health = 15, price = 0.15, look = "hull", mesh = "Hull_SM_Small_T%d" },
+	{ type = "hull", kind = "hull_m", name = "Medium Hull", size = { 1, 1, 2 }, mass = 0.4, health = 28, price = 0.2, look = "hull", mesh = "Hull_SM_Medium_T%d" },
+	{ type = "hull", kind = "hull", name = "Hull Frame", size = { 2, 2, 2 }, mass = 1, health = 50, price = 0.3, mesh = "Hull_SM_Large_T%d" },
+	{ type = "hull", kind = "hull_long", name = "Long Hull", size = { 2, 2, 4 }, mass = 2, health = 100, price = 0.5, look = "hull", mesh = "Hull_SM_Xl_T%d" },
+	{ type = "hull", kind = "hull_wide", name = "Wide Hull", size = { 4, 2, 4 }, mass = 4, health = 200, price = 0.9, look = "hull", mesh = "Hull_Wide_SM_T%d" },
+	{ type = "reactor", kind = "reactor_s", name = "Small Reactor", size = { 1, 1, 1 }, mass = 0.8, health = 15, power = 4, price = 0.5, look = "reactor", mesh = "Reactor_S_SM_T%d" },
+	{ type = "reactor", kind = "reactor", name = "Reactor", size = { 2, 2, 2 }, mass = 2, health = 40, power = 10, mesh = "Reactor_SM_T%d" },
+	{ type = "reactor", kind = "reactor_big", name = "Big Reactor", size = { 3, 3, 3 }, mass = 5, health = 110, power = 30, price = 2.5, look = "reactor", mesh = "Reactor_Big_SM_T%d" },
 	{ type = "engine", kind = "small", name = "Small Engine", size = { 1, 1, 2 }, mass = 1, health = 30, thrust = 8, power = -2, price = 0.6, mesh = "Engine_SM_Small_T%d" },
 	{ type = "engine", kind = "single", name = "Engine", size = { 2, 2, 4 }, mass = 2, health = 50, thrust = 18, power = -4, mesh = "Engine_SM_T%d" },
 	{ type = "engine", kind = "dual", name = "Dual Engine", size = { 3, 2, 4 }, mass = 3.5, health = 90, thrust = 40, power = -8, price = 1.8, mesh = "Engine_SM_Dual_T%d" },
 	{ type = "engine", kind = "quad", name = "Quad Engine", size = { 3, 3, 4 }, mass = 7, health = 160, thrust = 90, power = -16, price = 3, mesh = "Engine_SM_Quad_T%d" },
 	-- cargo blocks are hull blocks with storage inside: they add cargo slots but are weaker
-	{ type = "hull", kind = "cargo_s", name = "Cargo Hull", size = { 2, 2, 2 }, mass = 1, health = 30, cargo = 5, price = 0.6, look = "cargo" },
-	{ type = "hull", kind = "cargo", name = "Long Cargo Hull", size = { 2, 2, 4 }, mass = 2, health = 55, cargo = 10, look = "cargo" },
-	{ type = "hull", kind = "cargo_big", name = "Wide Cargo Hull", size = { 4, 2, 4 }, mass = 4, health = 110, cargo = 22, price = 2, look = "cargo" },
+	{ type = "hull", kind = "cargo_s", name = "Cargo Hull", size = { 2, 2, 2 }, mass = 1, health = 30, cargo = 5, price = 0.6, look = "cargo", mesh = "Cargo_Hull_SM_T%d" },
+	{ type = "hull", kind = "cargo", name = "Long Cargo Hull", size = { 2, 2, 4 }, mass = 2, health = 55, cargo = 10, look = "cargo", mesh = "Cargo_Hull_Long_SM_T%d" },
+	{ type = "hull", kind = "cargo_big", name = "Wide Cargo Hull", size = { 4, 2, 4 }, mass = 4, health = 110, cargo = 22, price = 2, look = "cargo", mesh = "Cargo_Hull_Wide_SM_T%d" },
 	-- armor: flat plates for tops and bottoms, tall plates for the sides
-	{ type = "armor", kind = "armor", name = "Armor Plate", size = { 2, 1, 2 }, mass = 2.5, health = 150, price = 0.8 },
-	{ type = "armor", kind = "armor_side", name = "Side Armor", size = { 1, 2, 4 }, mass = 4, health = 260, price = 1.2, look = "armor_side" },
-	{ type = "armor", kind = "armor_big", name = "Heavy Armor", size = { 4, 1, 4 }, mass = 8, health = 520, price = 2, look = "armor" },
+	{ type = "armor", kind = "armor", name = "Armor Plate", size = { 2, 1, 2 }, mass = 2.5, health = 150, price = 0.8, mesh = "Armor_Flat_SM_T%d" },
+	{ type = "armor", kind = "armor_side", name = "Side Armor", size = { 1, 2, 4 }, mass = 4, health = 260, price = 1.2, look = "armor_side", mesh = "Armor_Side_SM_T%d" },
+	{ type = "armor", kind = "armor_big", name = "Heavy Armor", size = { 4, 1, 4 }, mass = 8, health = 520, price = 2, look = "armor", mesh = "Armor_Heavy_SM_T%d" },
 	-- shields and weapons mount on any face of hulls, armor, cargo or structure
-	{ type = "utility", kind = "shield_s", name = "Mini Shield", size = { 1, 1, 1 }, mass = 0.6, health = 15, power = -3, shield = 40, price = 0.8, look = "shield" },
-	{ type = "utility", kind = "shield", name = "Shield Emitter", size = { 2, 2, 2 }, mass = 1.5, health = 30, power = -6, shield = 100, price = 1.5 },
-	{ type = "weapon", kind = "laser", name = "Laser Cannon", size = { 1, 1, 4 }, mass = 1.5, health = 40, power = -4, damage = 10, price = 1.5 },
-	{ type = "weapon", kind = "laser_twin", name = "Twin Laser", size = { 2, 1, 4 }, mass = 2.8, health = 70, power = -8, damage = 22, price = 2.5, look = "laser_twin" },
-	{ type = "weapon", kind = "missile", name = "Missile Pod", size = { 2, 2, 3 }, mass = 3, health = 60, power = -3, damage = 30, price = 3, look = "missile" },
+	{ type = "utility", kind = "shield_s", name = "Mini Shield", size = { 1, 1, 1 }, mass = 0.6, health = 15, power = -3, shield = 40, price = 0.8, look = "shield", mesh = "Shield_S_SM_T%d" },
+	{ type = "utility", kind = "shield", name = "Shield Emitter", size = { 2, 2, 2 }, mass = 1.5, health = 30, power = -6, shield = 100, price = 1.5, mesh = "Shield_SM_T%d" },
+	{ type = "weapon", kind = "laser", name = "Laser Cannon", size = { 1, 1, 4 }, mass = 1.5, health = 40, power = -4, damage = 10, price = 1.5, mesh = "Gun_L_SM_T%d" },
+	{ type = "weapon", kind = "laser_twin", name = "Twin Laser", size = { 2, 1, 4 }, mass = 2.8, health = 70, power = -8, damage = 22, price = 2.5, look = "laser_twin", mesh = "Twin_Laser_SM_T%d" },
+	{ type = "weapon", kind = "missile", name = "Missile Pod", size = { 2, 2, 3 }, mass = 3, health = 60, power = -3, damage = 30, price = 3, look = "missile", mesh = "Missile_Pod_SM_T%d" },
 }
+
+-- Cockpits for the other design lines (same stats, their own look).
+for _, l in { { "RA", "Rocket Age" }, { "NN", "Neon Nova" }, { "CC", "Cosmic Critter" }, { "SS", "Space Shark" } } do
+	local code, lname = l[1], l[2]
+	local low = string.lower(code)
+	table.insert(BASE, { type = "cockpit", kind = "cockpit_" .. low, name = lname .. " Cockpit", size = { 2, 4, 4 }, mass = 4, health = 120, price = 1.2, seats = 1, seatSpots = SEATS_1, look = "cockpit", line = code, mesh = "Cockpit_1Seat_" .. code .. "_T%d" })
+	table.insert(BASE, { type = "cockpit", kind = "cockpit_duo_" .. low, name = lname .. " Duo Cockpit", size = { 3, 4, 4 }, mass = 5.5, health = 170, price = 1.6, seats = 2, seatSpots = SEATS_2, look = "cockpit", line = code, mesh = "Cockpit_2Seat_" .. code .. "_T%d" })
+	table.insert(BASE, { type = "cockpit", kind = "cockpit_crew_" .. low, name = lname .. " Crew Cockpit", size = { 4, 4, 5 }, mass = 8, health = 260, price = 2.2, seats = 4, seatSpots = SEATS_4, look = "cockpit", line = code, mesh = "Cockpit_4Seat_" .. code .. "_T%d" })
+end
 
 -- Untiered, cheap, light, recolorable shape pieces. Wings come as left/right pairs.
 local STRUCTURE: { Base } = {
-	{ type = "structure", kind = "wing_s", name = "Small Wing (Left)", size = { 2, 1, 2 }, mass = 0.25, health = 10, price = 40, look = "wing" },
-	{ type = "structure", kind = "wing_s_r", name = "Small Wing (Right)", size = { 2, 1, 2 }, mass = 0.25, health = 10, price = 40, look = "wing", mirror = true },
-	{ type = "structure", kind = "wing", name = "Wing (Left)", size = { 4, 1, 4 }, mass = 0.5, health = 20, price = 60 },
-	{ type = "structure", kind = "wing_r", name = "Wing (Right)", size = { 4, 1, 4 }, mass = 0.5, health = 20, price = 60, look = "wing", mirror = true },
-	{ type = "structure", kind = "wing_big", name = "Big Wing (Left)", size = { 6, 1, 6 }, mass = 1, health = 40, price = 150, look = "wing" },
-	{ type = "structure", kind = "wing_big_r", name = "Big Wing (Right)", size = { 6, 1, 6 }, mass = 1, health = 40, price = 150, look = "wing", mirror = true },
-	{ type = "structure", kind = "nose", name = "Nose Cone", size = { 2, 2, 2 }, mass = 0.3, health = 15, price = 40 },
-	{ type = "structure", kind = "fin", name = "Tail Fin", size = { 1, 2, 2 }, mass = 0.2, health = 10, price = 40 },
-	{ type = "structure", kind = "panel", name = "Deck Panel", size = { 2, 1, 2 }, mass = 0.2, health = 10, price = 30 },
+	{ type = "structure", kind = "wing_s", name = "Small Wing (Left)", size = { 2, 1, 2 }, mass = 0.25, health = 10, price = 40, look = "wing", mesh = "Wing_S_L_SM_T1" },
+	{ type = "structure", kind = "wing_s_r", name = "Small Wing (Right)", size = { 2, 1, 2 }, mass = 0.25, health = 10, price = 40, look = "wing", mirror = true, mesh = "Wing_S_R_SM_T1" },
+	{ type = "structure", kind = "wing", name = "Wing (Left)", size = { 4, 1, 4 }, mass = 0.5, health = 20, price = 60, mesh = "Wing_L_SM_T1" },
+	{ type = "structure", kind = "wing_r", name = "Wing (Right)", size = { 4, 1, 4 }, mass = 0.5, health = 20, price = 60, look = "wing", mirror = true, mesh = "Wing_R_SM_T1" },
+	{ type = "structure", kind = "wing_big", name = "Big Wing (Left)", size = { 6, 1, 6 }, mass = 1, health = 40, price = 150, look = "wing", mesh = "Wing_Big_L_SM_T1" },
+	{ type = "structure", kind = "wing_big_r", name = "Big Wing (Right)", size = { 6, 1, 6 }, mass = 1, health = 40, price = 150, look = "wing", mirror = true, mesh = "Wing_Big_R_SM_T1" },
+	{ type = "structure", kind = "nose", name = "Nose Cone", size = { 2, 2, 2 }, mass = 0.3, health = 15, price = 40, mesh = "Nose_SM_T1" },
+	{ type = "structure", kind = "fin", name = "Tail Fin", size = { 1, 2, 2 }, mass = 0.2, health = 10, price = 40, mesh = "Fin_SM_T1" },
+	{ type = "structure", kind = "slope", name = "Slope", size = { 2, 2, 2 }, mass = 0.3, health = 15, price = 40, look = "nose", mesh = "Slope_SM_T1" },
+	{ type = "structure", kind = "slope_long", name = "Long Slope", size = { 2, 2, 4 }, mass = 0.5, health = 25, price = 60, look = "nose", mesh = "Slope_Long_SM_T1" },
+	{ type = "structure", kind = "slope_corner", name = "Corner Slope", size = { 2, 2, 2 }, mass = 0.3, health = 15, price = 40, look = "nose", mesh = "Slope_Corner_SM_T1" },
+	{ type = "structure", kind = "panel", name = "Deck Panel", size = { 2, 1, 2 }, mass = 0.2, health = 10, price = 30, mesh = "Panel_SM_T1" },
 }
 
 -- Parts every new player owns.
@@ -179,7 +202,7 @@ for _, b in BASE do
 			kind = b.kind,
 			tier = t,
 			style = "SM",
-			line = "SP",
+			line = b.line or "SP",
 			name = b.name .. " T" .. t,
 			size = b.size,
 			mass = math.floor(b.mass * lighter(t) * 100 + 0.5) / 100,
@@ -198,6 +221,7 @@ for _, b in BASE do
 			mesh = if b.mesh then string.format(b.mesh :: string, t) else nil,
 			look = b.look,
 			seats = b.seats,
+			seatSpots = b.seatSpots,
 			starter = STARTER[id] == true,
 		})
 	end
@@ -221,7 +245,7 @@ for _, b in STRUCTURE do
 		shield = 0,
 		damage = 0,
 		cost = { coins = b.price or 50, crystals = 0 },
-		mesh = nil,
+		mesh = b.mesh,
 		look = b.look,
 		mirror = b.mirror,
 		starter = STARTER[b.kind] == true,
