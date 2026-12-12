@@ -560,7 +560,7 @@ local function placeCursor()
 		cursor = findSpot(nil)
 	end
 	if not cursor then
-		Toast.show(if #design.parts == 0 then "Place a cockpit first." else "No free spot touching your ship for that part.", "bad")
+		Toast.show(if #design.parts == 0 then "Pick a part on the left first." else "No free spot touching your ship for that part.", "bad")
 		return
 	end
 	local p = { id = cursor.id, x = cursor.x, y = cursor.y, z = cursor.z, r = cursor.r }
@@ -1074,7 +1074,7 @@ function Builder.newShip()
 	clearGhost()
 	refreshPalette()
 	refreshStats()
-	Toast.show("Empty pad. Place a cockpit first, then attach parts one by one.", "info")
+	Toast.show("Empty pad. Place any part, then attach more one by one. Add a cockpit before you launch.", "info")
 end
 
 function Builder._select(id: string)

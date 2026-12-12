@@ -193,9 +193,8 @@ print("after keyboard place:", #Builder._design().parts)
 -- build from scratch: empty pad, cockpit first, then attach parts one by one
 Builder.newShip()
 print("new ship parts:", #Builder._design().parts)
-UIS.InputBegan:Fire({ UserInputType = roblox.Enum.UserInputType.Keyboard, KeyCode = roblox.Enum.KeyCode.Return, Position = roblox.Vector3.new(0, 0, 0) }, false)
-print("after cockpit:", #Builder._design().parts)
-for _, id in { "hull_t1", "reactor_t1", "small_t1" } do
+-- any part can go first; the cockpit can come last
+for _, id in { "hull_t1", "reactor_t1", "small_t1", "cockpit_t1" } do
 	Builder._select(id)
 	RunService.RenderStepped:Fire(1 / 60)
 	UIS.InputBegan:Fire({ UserInputType = roblox.Enum.UserInputType.Keyboard, KeyCode = roblox.Enum.KeyCode.Return, Position = roblox.Vector3.new(0, 0, 0) }, false)

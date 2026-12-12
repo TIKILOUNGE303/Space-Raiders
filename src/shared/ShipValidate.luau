@@ -91,9 +91,12 @@ function ShipValidate.canPlace(design: any, p: any): (boolean, string?)
 				return false, "Only one cockpit per ship"
 			end
 		end
+	end
+	-- The first part can be anything and go anywhere (a cockpit is only needed to launch).
+	if #design.parts == 0 then
 		return true, nil
 	end
-	-- Everything else must touch an existing part (so it connects back to the cockpit).
+	-- Everything after that must touch an existing part, so the ship stays in one piece.
 	local touches = false
 	local touchesMountable = false
 	GridMath.eachCell(def.size, p, function(x, y, z)
@@ -109,9 +112,6 @@ function ShipValidate.canPlace(design: any, p: any): (boolean, string?)
 		end
 	end)
 	if not touches then
-		if #design.parts == 0 then
-			return false, "Place a cockpit first"
-		end
 		return false, "Must connect to the ship"
 	end
 	if def.type == "weapon" and not touchesMountable then
@@ -121,6 +121,8 @@ function ShipValidate.canPlace(design: any, p: any): (boolean, string?)
 end
 
 -- Full check of a finished design. Returns ok and a list of problems.
+ShipValidate.NEEDS_COCKPIT = "Add a cockpit to launch"
+
 function ShipValidate.check(design: any, unlocked: { [string]: boolean }?): (boolean, { string })
 	local problems = {}
 	if type(design) ~= "table" or type(design.parts) ~= "table" then
@@ -158,7 +160,7 @@ function ShipValidate.check(design: any, unlocked: { [string]: boolean }?): (boo
 		end
 	end
 	if not cockpitIndex then
-		table.insert(problems, "Needs a cockpit")
+		table.insert(problems, ShipValidate.NEEDS_COCKPIT)
 		return false, problems
 	end
 	local occ, overlap = ShipValidate.occupancy(design)

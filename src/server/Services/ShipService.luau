@@ -249,11 +249,19 @@ function ShipService.init(services: any)
 			return false, "Bad design"
 		end
 		local ok, problems = ShipValidate.check(design, data.unlocked)
-		if not ok then
+		-- unfinished ships can be saved without a cockpit; launching still needs one
+		local draft = not ok and #problems == 1 and problems[1] == ShipValidate.NEEDS_COCKPIT
+		if not ok and not draft then
 			return false, problems[1] or "Design has problems"
+		end
+		if #design.parts == 0 then
+			return false, "Place at least one part first"
 		end
 		data.designs[slot] = design
 		S.Data.push(player)
+		if draft then
+			return true, "Saved " .. design.name .. ". Add a cockpit before you launch."
+		end
 		return true, "Saved " .. design.name .. " to slot " .. slot
 	end
 
