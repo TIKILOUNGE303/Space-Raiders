@@ -407,6 +407,12 @@ function StationService.init(services: any)
 		if not action then
 			return
 		end
+		-- ignore console prompts while flying (E is also "up" in the ship, and pressing it near
+		-- the hangar used to relaunch the ship mid-flight)
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if hum and hum.SeatPart then
+			return
+		end
 		if pp:GetAttribute("OwnerId") ~= nil and pp:GetAttribute("OwnerId") ~= player.UserId then
 			Remotes.event("Notify"):FireClient(player, "That's not your station.", "bad")
 			return

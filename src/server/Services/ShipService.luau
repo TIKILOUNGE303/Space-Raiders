@@ -20,6 +20,7 @@ local ShipService = {}
 
 type ShipInfo = { model: Model, root: BasePart, seat: Seat?, design: any }
 local ships: { [Player]: ShipInfo } = {}
+local launching: { [Player]: boolean } = {} -- stops double launches (double taps, two prompts)
 local S: any
 
 local function notify(player: Player, text: string, kind: string?)
@@ -181,6 +182,16 @@ function ShipService.launch(player: Player, slot: number): (boolean, string)
 	if not humanoid or humanoid.Health <= 0 then
 		return false, "You need to be alive to fly!"
 	end
+	if humanoid.SeatPart then
+		return false, "Leave your seat first."
+	end
+	if launching[player] then
+		return false, "Launching..."
+	end
+	launching[player] = true
+	task.delay(1, function()
+		launching[player] = nil
+	end)
 
 	ShipService.despawn(player)
 	data.activeDesign = slot
@@ -201,6 +212,10 @@ function ShipService.launch(player: Player, slot: number): (boolean, string)
 	local origin = ShipAssembler.gridOrigin(station.plate)
 	local model, seat = ShipAssembler.assemble(design, origin)
 	model.Name = "Ship_" .. player.Name
+	-- stream the whole ship as one piece so it can't show up half-loaded or twice
+	pcall(function()
+		(model :: any).ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	end)
 	model:SetAttribute("OwnerId", player.UserId)
 	model:SetAttribute("DesignName", design.name)
 	local info: ShipInfo = { model = model, root = model.PrimaryPart :: BasePart, seat = seat, design = Util.deepCopy(design) }
