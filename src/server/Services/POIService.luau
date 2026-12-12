@@ -449,7 +449,7 @@ local function buildBeltWrecks()
 		local spots = wreck(m, CFrame.new(top) * CFrame.Angles(0, angle, 0), 1, false)
 		areaLoot(spots, m, "wreck", Game.Areas.wreckRespawn, "Wreck Crate")
 		marker(top, "Wreck", Color3.fromRGB(200, 200, 210), "poi")
-		guards(top, 1, 1)
+		-- small wrecks are free loot: no guards
 	end
 end
 
@@ -595,7 +595,7 @@ local function buildIceMoon()
 	end
 	areaLoot(spots, m, "wreck", Game.Areas.wreckRespawn, "Frozen Crate")
 	marker(top, "Frozen Wreck", Color3.fromRGB(170, 230, 255), "poi")
-	guards(top, 2, 2)
+	-- unguarded: the cold is the danger here
 end
 
 
@@ -622,7 +622,7 @@ local function buildMars()
 	skin(m, { "POI_RadarDish" }, base * CFrame.new(-8, 10.5, 6), Vector3.new(14, 21, 14), { dish, mast })
 	areaLoot(spots, m, "outpost", Game.Areas.outpostRespawn, "Mars Supply Crate")
 	marker(top, "Mars Outpost", Color3.fromRGB(255, 150, 90), "poi")
-	guards(top, 1, 2)
+	guards(top, 1, 1) -- one scout: Mars is the starter area
 
 	-- Crashed freighter
 	local wtop = mesa(m, sites[2][1], sites[2][2], sites[2][3], MARS_RED)
@@ -634,7 +634,7 @@ local function buildMars()
 	end
 	areaLoot(wspots, m, "wreck", Game.Areas.wreckRespawn, "Freighter Crate")
 	marker(wtop, "Mars Wreck", Color3.fromRGB(230, 200, 180), "poi")
-	guards(wtop, 1, 2)
+	-- the crashed freighter is unguarded
 
 	-- Canyon cave
 	local ctop = mesa(m, sites[3][1], sites[3][2], sites[3][3], Color3.fromRGB(160, 80, 50))
