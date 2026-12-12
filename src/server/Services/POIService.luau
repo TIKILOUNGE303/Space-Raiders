@@ -363,7 +363,7 @@ local function cave(parent: Instance, cf: CFrame, mars: boolean?): ({ Vector3 },
 		end
 	end
 	-- imported hill shell over the tunnel (the tunnel and chamber walls stay as built)
-	skin(m, if mars then { "POI_CaveHill_Mars", "POI_CaveHill" } else { "POI_CaveHill" }, cf * CFrame.new(0, 17, 34), Vector3.new(80, 34, 74), hills, if mars then nil else rock)
+	skin(m, if mars then { "POI_CaveHill_Mars", "POI_CaveHill" } else { "POI_CaveHill" }, cf * CFrame.new(0, 17, 34), Vector3.new(80, 34, 74), hills, if mars then Color3.fromRGB(176, 88, 54) else rock)
 	-- glowing mushrooms along the tunnel so it isn't pitch black
 	for z = 6, L - 2, 8 do
 		local g = part(m, { Name = "Glow", Size = Vector3.new(0.8, 0.8, 0.8), CFrame = cf * CFrame.new((z % 16 == 6) and -2.8 or 2.8, 0.4, z), Color = Color3.fromRGB(90, 255, 180), Material = Enum.Material.Neon, CanCollide = false })
@@ -471,9 +471,20 @@ local function buildOutpost()
 	-- antenna tower with a blinking light
 	local tower = part(m, { Name = "Tower", Size = Vector3.new(1.5, 34, 1.5), CFrame = base * CFrame.new(-6, 17, 4), Color = DARK, Material = Enum.Material.Metal })
 	local blink = part(m, { Name = "Blink", Size = Vector3.new(2, 2, 2), CFrame = base * CFrame.new(-6, 35, 4), Color = Color3.fromRGB(255, 60, 60), Material = Enum.Material.Neon, CanCollide = false })
-	if not skin(m, { "POI_Antenna" }, base * CFrame.new(-6, 18, 4), Vector3.new(4, 36, 4), { tower, blink }) then
+	-- the beacon blinks: the built-in light, or the imported mast's _Light pieces
+	local antenna = skin(m, { "POI_Antenna" }, base * CFrame.new(-6, 18, 4), Vector3.new(4, 36, 4), { tower, blink })
+	local blinkers: { BasePart } = { blink }
+	if antenna then
+		blinkers = {}
+		for _, d in antenna:GetDescendants() do
+			if d:IsA("BasePart") and d.Name:lower():find("_light") then
+				table.insert(blinkers, d)
+			end
+		end
+	end
+	for _, b in blinkers do
 		pcall(function()
-			TweenService:Create(blink, TweenInfo.new(0.8, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.8 }):Play()
+			TweenService:Create(b, TweenInfo.new(0.8, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.8 }):Play()
 		end)
 	end
 	-- fuel tanks
