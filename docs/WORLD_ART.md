@@ -96,3 +96,9 @@ One zip per batch, each with:
   README.md a short list of what's included
 No OBJ, .blend or script files in the zip.
 ```
+
+## Farm crops (Dec 12)
+Built-in crop looks now follow the loot icons. Optional imported models replace them, named
+Crop_<Glowmoss|Starbloom|Voidpepper>_S1..S4 (S1 seedling ... S4 ripe), growing up from the
+soil (bottom of the _Bounds box = soil). The older Plant_*_S# models are no longer used.
+Prompt: /mnt/project-files/world-art/PROMPT_crops.txt

@@ -49,57 +49,136 @@ local function notify(player: Player, text: string, kind: string?)
 	end)
 end
 
+-- Built-in plant looks, matched to the loot icons (Ryan, Dec 12). Stage 1 = seedling,
+-- 2 = young plant, 3 = budding, 4 = ripe (glows).
+local STEM = Color3.fromRGB(38, 140, 110)
+local LEAF = Color3.fromRGB(120, 205, 120)
+
+local function piece(m: Model, class: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, shape: Enum.PartType?): BasePart
+	local p = Instance.new(class) :: BasePart
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Size = size
+	p.CFrame = cf
+	p.Color = color
+	p.Material = material or Enum.Material.SmoothPlastic
+	if shape and p:IsA("Part") then
+		(p :: Part).Shape = shape
+	end
+	p.Parent = m
+	return p
+end
+
+-- a curvy stem of `n` short segments that sways side to side; returns the top
+local function curvyStem(m: Model, cf: CFrame, height: number, n: number, thick: number): CFrame
+	local at = cf
+	local seg = height / n
+	for i = 1, n do
+		local lean = math.sin(i * 1.3) * 0.35
+		local nextAt = at * CFrame.new(0, seg, 0) * CFrame.Angles(0, 0, lean * 0.5)
+		piece(m, "Part", Vector3.new(thick, seg + 0.1, thick), at * CFrame.new(0, seg / 2, 0) * CFrame.Angles(0, 0, lean * 0.25), STEM, Enum.Material.SmoothPlastic)
+		at = nextAt
+	end
+	return at
+end
+
+local function leafPair(m: Model, at: CFrame, size: number, turn: number)
+	for _, side in { -1, 1 } do
+		piece(m, "WedgePart", Vector3.new(0.12, size * 0.35, size), at * CFrame.Angles(0, turn + (side > 0 and math.pi or 0), 0) * CFrame.new(0, 0, -size / 2) * CFrame.Angles(math.rad(-25), 0, 0), LEAF)
+	end
+end
+
+local function starFlower(m: Model, at: CFrame, size: number, open: boolean)
+	local pink, gold = Color3.fromRGB(255, 120, 190), Color3.fromRGB(230, 170, 60)
+	if not open then
+		piece(m, "Part", Vector3.one * size * 0.55, at, pink, Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+		return
+	end
+	for k = 0, 4 do
+		piece(m, "WedgePart", Vector3.new(0.12, size * 0.5, size * 0.7), at * CFrame.Angles(0, k * math.pi * 2 / 5, 0) * CFrame.new(0, 0, -size * 0.38) * CFrame.Angles(math.rad(-80), 0, 0), pink, Enum.Material.Neon)
+	end
+	piece(m, "Part", Vector3.new(size * 0.35, size * 0.15, size * 0.35), at * CFrame.new(0, 0.05, 0), gold, Enum.Material.SmoothPlastic, Enum.PartType.Cylinder).CFrame = at * CFrame.new(0, 0.05, 0) * CFrame.Angles(0, 0, math.pi / 2)
+end
+
+local LOOKS: { [string]: (Model, CFrame, number) -> () } = {
+	-- stacked round mint pads, more layers as it grows
+	glowmoss = function(m, cf, stage)
+		local mint = { Color3.fromRGB(140, 230, 190), Color3.fromRGB(95, 200, 160) }
+		local layers = ({ 1, 3, 5, 7 })[stage]
+		for i = 1, layers do
+			local w = (2.2 - math.abs(i - layers / 2) * 0.18) * (0.55 + stage * 0.12)
+			for k = 0, 2 do
+				local off = CFrame.Angles(0, k * 2.1 + i, 0) * CFrame.new(w * 0.22, 0, 0)
+				piece(m, "Part", Vector3.new(0.35, w * 0.8, w * 0.8), cf * CFrame.new(0, 0.3 + i * 0.55, 0) * off * CFrame.Angles(0, 0, math.pi / 2), mint[(i + k) % 2 + 1], if stage == 4 then Enum.Material.Neon else Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
+			end
+		end
+	end,
+	-- curvy teal stem, leaves, pink star flowers with a gold centre
+	starbloom = function(m, cf, stage)
+		local h = ({ 0.8, 2.4, 3.6, 4.4 })[stage]
+		local top = curvyStem(m, cf, h, stage + 1, 0.3)
+		for i = 1, stage do
+			leafPair(m, cf * CFrame.new(0, h * i / (stage + 1), 0), 0.6 + stage * 0.3, i * 1.2)
+		end
+		if stage >= 3 then
+			starFlower(m, top * CFrame.new(0, 0.3, 0), 1.2 + (stage - 3) * 0.8, stage == 4)
+		end
+		if stage == 4 then
+			starFlower(m, cf * CFrame.new(0.9, h * 0.6, 0.3), 0.8, true)
+			starFlower(m, cf * CFrame.new(-0.8, h * 0.45, -0.4), 0.7, true)
+		end
+	end,
+	-- twisting stem with leaves and hanging blue-purple peppers
+	voidpepper = function(m, cf, stage)
+		local h = ({ 0.8, 2.6, 3.8, 4.6 })[stage]
+		curvyStem(m, cf, h, stage + 2, 0.3)
+		for i = 1, stage + 1 do
+			leafPair(m, cf * CFrame.new(0, h * i / (stage + 2), 0), 0.5 + stage * 0.25, i * 1.7)
+		end
+		if stage >= 3 then
+			local pod = if stage == 4 then Color3.fromRGB(95, 95, 235) else Color3.fromRGB(110, 190, 110)
+			for i = 1, (if stage == 4 then 5 else 3) do
+				local y = h * (0.3 + i * 0.13)
+				local side = CFrame.Angles(0, i * 2.4, 0) * CFrame.new(0.75, 0, 0)
+				local pc = cf * CFrame.new(0, y, 0) * side
+				piece(m, "Part", Vector3.new(0.6, 1.1, 0.6), pc * CFrame.new(0, -0.45, 0), pod, if stage == 4 then Enum.Material.Neon else Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+				piece(m, "Part", Vector3.new(0.35, 0.2, 0.35), pc * CFrame.new(0, 0.1, 0), STEM)
+			end
+		end
+	end,
+}
+
 local function plantModel(seedId: string, cf: CFrame, g: number): Model
-	-- imported plant model for this growth stage (Plant_Glowmoss_S1..S4), if there is one
 	local base = string.gsub(seedId, "^seed_", "")
-	local stageN = if g >= 1 then 4 elseif g >= 0.5 then 3 elseif g >= 0.25 then 2 else 1
-	local art = WorldArt.clone("Plant_" .. string.upper(base:sub(1, 1)) .. base:sub(2) .. "_S" .. stageN)
+	local stageN = if g >= 1 then 4 elseif g >= 0.5 then 3 elseif g >= 0.15 then 2 else 1
+	-- imported crop model for this stage (Crop_Glowmoss_S1..S4, see docs/WORLD_ART.md);
+	-- the older Plant_* models didn't match the icons, so they aren't used any more
+	local art = WorldArt.clone("Crop_" .. string.upper(base:sub(1, 1)) .. base:sub(2) .. "_S" .. stageN)
 	if art and art.PrimaryPart then
 		art:PivotTo(cf * CFrame.new(0, art.PrimaryPart.Size.Y / 2, 0))
 		art.Name = "Plant"
 		return art
 	end
-	local seed = (Game.Farm.seeds :: any)[seedId]
-	local plantDef = seed and Items.byId[seed.plant]
-	local color = if plantDef then Util.color(plantDef.color) else Color3.fromRGB(90, 255, 180)
 	local m = Instance.new("Model")
 	m.Name = "Plant"
-	local h = 1 + g * 5
-	local stem = Instance.new("Part")
-	stem.Anchored = true
-	stem.CanCollide = false
-	stem.Size = Vector3.new(0.4, h, 0.4)
-	stem.CFrame = cf * CFrame.new(0, h / 2, 0)
-	stem.Color = Color3.fromRGB(60, 140, 70)
-	stem.Material = Enum.Material.Grass
-	stem.Parent = m
-	for i = 1, 3 do
-		local leaf = Instance.new("WedgePart")
-		leaf.Anchored = true
-		leaf.CanCollide = false
-		leaf.Size = Vector3.new(0.2, 0.6 + g, 1 + g * 1.5)
-		leaf.CFrame = cf * CFrame.Angles(0, i * 2.1, 0) * CFrame.new(0, h * (0.3 + i * 0.15), -0.6 - g * 0.5) * CFrame.Angles(math.rad(-30), 0, 0)
-		leaf.Color = Color3.fromRGB(70, 170, 80)
-		leaf.Material = Enum.Material.Grass
-		leaf.Parent = m
+	local look = LOOKS[base]
+	if look then
+		look(m, cf, stageN)
+	else
+		curvyStem(m, cf, 1 + stageN, stageN + 1, 0.3)
 	end
-	if g > 0.35 then
-		local bulb = Instance.new("Part")
-		bulb.Shape = Enum.PartType.Ball
-		bulb.Anchored = true
-		bulb.CanCollide = false
-		local bs = 0.6 + g * 1.4
-		bulb.Size = Vector3.one * bs
-		bulb.CFrame = cf * CFrame.new(0, h + bs / 3, 0)
-		bulb.Color = color
-		bulb.Material = if g >= 1 then Enum.Material.Neon else Enum.Material.SmoothPlastic
-		bulb.Parent = m
-		if g >= 1 then
-			local l = Instance.new("PointLight")
-			l.Color = color
-			l.Range = 8
-			l.Parent = bulb
-		end
+	if stageN == 4 then
+		-- ripe: a soft glow so it's easy to see it's ready
+		local seed = (Game.Farm.seeds :: any)[seedId]
+		local plantDef = seed and Items.byId[seed.plant]
+		local glow = piece(m, "Part", Vector3.new(0.2, 0.2, 0.2), cf * CFrame.new(0, 2, 0), Color3.new(1, 1, 1))
+		glow.Transparency = 1
+		local l = Instance.new("PointLight")
+		l.Color = if plantDef then Util.color(plantDef.color) else Color3.fromRGB(90, 255, 180)
+		l.Range = 8
+		l.Parent = glow
 	end
 	return m
 end
@@ -107,7 +186,7 @@ end
 -- Refresh one plot's look and prompt text.
 local function updatePlot(owner: Player, i: number, view: PlotView, entry: any, plotCF: CFrame)
 	local g = FarmService.growth(entry)
-	local stage = if not entry then -1 elseif g >= 1 then 4 else math.floor(g * 4)
+	local stage = if not entry then -1 elseif g >= 1 then 4 elseif g >= 0.5 then 3 elseif g >= 0.15 then 2 else 1
 	if stage ~= view.stage then
 		view.stage = stage
 		if view.plant then
@@ -115,7 +194,7 @@ local function updatePlot(owner: Player, i: number, view: PlotView, entry: any, 
 			view.plant = nil
 		end
 		if entry then
-			local m = plantModel(entry.seed, plotCF, if g >= 1 then 1 else math.max(0.1, g))
+			local m = plantModel(entry.seed, plotCF, g)
 			m.Parent = view.holder
 			view.plant = m
 		end
