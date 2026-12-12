@@ -23,7 +23,7 @@ local GLASS = Color3.fromRGB(120, 210, 255)
 local CYL_Z = CFrame.Angles(0, math.rad(90), 0) -- cylinder axis X -> Z
 local CYL_Y = CFrame.Angles(0, 0, math.rad(90)) -- cylinder axis X -> Y
 
-export type Colors = { main: string?, accent: string?, light: string? }
+export type Colors = { main: string?, accent: string?, light: string?, glass: string? } -- glass = optional canopy tint
 export type Options = { ghost: boolean?, noSeat: boolean? }
 
 type Kit = {
@@ -33,6 +33,7 @@ type Kit = {
 	main: Color3,
 	accent: Color3,
 	glow: Color3,
+	glass: Color3,
 	ghost: boolean,
 	add: (className: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material, props: { [string]: any }?) -> BasePart,
 }
@@ -44,6 +45,7 @@ local function makeKit(model: Model, root: BasePart, S: Vector3, colors: Colors,
 	kit.S = S
 	kit.main = Util.color(colors.main, "#3B4654")
 	kit.accent = Util.color(colors.accent, "#E3E8EE")
+	kit.glass = if colors.glass then Util.color(colors.glass, "#78D2FF") else GLASS
 	kit.glow = if def.tier == 0 then Util.color(colors.light, "#3DE0FF") else Util.color(Tiers.get(def.tier).glow)
 	kit.ghost = ghost
 	kit.add = function(className, size, cf, color, material, props)
@@ -111,8 +113,8 @@ builders.cockpit = function(k, def, opts)
 	local topY = -S.Y / 2 + bodyH
 	k.add("Part", Vector3.new(S.X * 0.98, 0.3, S.Z * 0.6), CFrame.new(0, topY + 0.15, S.Z * 0.12), k.accent, SMOOTH)
 	local glassH = S.Y * 0.5
-	k.add("Part", Vector3.new(S.X * 0.84, glassH, S.Z * 0.4), CFrame.new(0, topY + glassH / 2 + 0.3, S.Z * 0.2), GLASS, Enum.Material.Glass, { Transparency = 0.55 })
-	k.add("WedgePart", Vector3.new(S.X * 0.84, glassH, S.Z * 0.22), CFrame.new(0, topY + glassH / 2 + 0.3, -S.Z * 0.11), GLASS, Enum.Material.Glass, { Transparency = 0.55 })
+	k.add("Part", Vector3.new(S.X * 0.84, glassH, S.Z * 0.4), CFrame.new(0, topY + glassH / 2 + 0.3, S.Z * 0.2), k.glass, Enum.Material.Glass, { Transparency = 0.55 })
+	k.add("WedgePart", Vector3.new(S.X * 0.84, glassH, S.Z * 0.22), CFrame.new(0, topY + glassH / 2 + 0.3, -S.Z * 0.11), k.glass, Enum.Material.Glass, { Transparency = 0.55 })
 	k.add("Part", Vector3.new(S.X * 0.86, 0.25, S.Z * 0.42), CFrame.new(0, topY + glassH + 0.4, S.Z * 0.2), k.accent, SMOOTH)
 	-- headlight
 	k.add("Part", Vector3.new(S.X * 0.4, 0.2, 0.2), CFrame.new(0, bodyY - bodyH * 0.2, -S.Z * 0.5 + 0.1), k.glow, NEON)
@@ -373,6 +375,12 @@ local function useMesh(k: Kit, template: Model)
 			elseif name:match("_Light$") then
 				d.Color = k.glow
 				d.Material = NEON
+			elseif name:match("_Glass$") then
+				-- cockpit canopies: see-through, tintable
+				d.Color = k.glass
+				d.Material = Enum.Material.Glass
+				d.Transparency = math.max(d.Transparency, 0.5)
+				d.CastShadow = false
 			elseif name:match("_Bounds$") then
 				d.Transparency = 1
 			end
