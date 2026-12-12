@@ -136,8 +136,18 @@ local function inside(gui: GuiObject, p: Vector2): boolean
 	return p.X >= a.X and p.Y >= a.Y and p.X <= a.X + sz.X and p.Y <= a.Y + sz.Y
 end
 
-local function freeSafeSlot(d: any): number?
-	for i, v in d.cargo.safe do
+-- Safe-slot selection kinds: "safe" = ship safe slot, "bagsafe" = personal (bag) safe slot.
+local function safeOwner(kind: string): string?
+	return if kind == "safe" then "ship" elseif kind == "bagsafe" then "bag" else nil
+end
+
+local function safeList(d: any, owner: string): { any }
+	local hold = if owner == "bag" then d.backpack else d.cargo
+	return (hold and hold.safe) or {}
+end
+
+local function freeSafeSlot(d: any, owner: string): number?
+	for i, v in safeList(d, owner) do
 		if not v then
 			return i
 		end
@@ -157,30 +167,29 @@ local function finishDrag(pos: Vector2)
 		d.onClick()
 		return
 	end
-	-- onto a safe slot?
-	local ship = columns.ship
-	if ship.root.Visible and ship.safe then
-		for _, slot in (ship.safe :: Frame):GetChildren() do
-			if slot:IsA("Frame") and inside(slot, pos) then
-				if d.kind == "ship" then
-					act("toSafe", d.index, slot.LayoutOrder)
-				elseif d.kind == "bag" then
-					act("bagToSafe", d.index, slot.LayoutOrder)
+	-- onto a safe slot (personal one under the bag, or the ship's)?
+	for _, owner in { "bag", "ship" } do
+		local col = columns[owner]
+		if col.root.Visible and col.safe then
+			for _, slot in (col.safe :: Frame):GetChildren() do
+				if slot:IsA("Frame") and inside(slot, pos) then
+					if safeOwner(d.kind) then
+						Toast.show("Drag it onto a grid first.", "bad")
+						CargoUI.refresh()
+					else
+						act("lock", d.kind, d.index, owner, slot.LayoutOrder)
+					end
+					return
 				end
-				return
 			end
 		end
 	end
 	-- onto a grid?
 	for name, col in columns do
 		if col.root.Visible and inside(col.grid, pos) then
-			if d.kind == "safe" then
-				if name == "ship" then
-					act("fromSafe", d.index)
-				else
-					Toast.show("Move it to the ship hold first.", "bad")
-					CargoUI.refresh()
-				end
+			local owner = safeOwner(d.kind)
+			if owner then
+				act("unlock", owner, d.index, name)
 				return
 			end
 			local px = cellPixels(col.grid)
@@ -344,7 +353,8 @@ end
 local function drawSafe(col: Column, d: any)
 	local safe = col.safe :: Frame
 	clear(safe)
-	for i, e in d.cargo.safe do
+	local kind = if col.name == "bag" then "bagsafe" else "safe"
+	for i, e in safeList(d, col.name) do
 		local slot = Kit.new("Frame", {
 			Size = UDim2.new(0, CELL - 4, 0, CELL - 4),
 			BackgroundColor3 = Color3.fromRGB(30, 26, 8),
@@ -353,9 +363,9 @@ local function drawSafe(col: Column, d: any)
 			Parent = safe,
 		}, { Kit.corner(6), Kit.stroke(T.gold, 1.5, 0.2) })
 		if e then
-			local isSel = selected ~= nil and selected.kind == "safe" and selected.index == i
-			itemTile(slot, e, UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), isSel, "safe", i, function()
-				selected = { kind = "safe", index = i }
+			local isSel = selected ~= nil and selected.kind == kind and selected.index == i
+			itemTile(slot, e, UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), isSel, kind, i, function()
+				selected = { kind = kind, index = i }
 				CargoUI.refresh()
 			end)
 		else
@@ -369,8 +379,9 @@ local function selectedEntry(d: any): any
 	if not s then
 		return nil
 	end
-	if s.kind == "safe" then
-		local e = d.cargo.safe[s.index]
+	local owner = safeOwner(s.kind)
+	if owner then
+		local e = safeList(d, owner)[s.index]
 		return if e then e else nil
 	end
 	return holdOf(d, s.kind).items[s.index]
@@ -385,7 +396,7 @@ local function drawInfo(d: any, visible: { [string]: boolean })
 	if not e then
 		selected = nil
 		hint("Drag items to move them, or drag them onto another grid.", 1)
-		hint("Drag a 1x1 item onto a gold slot to lock it. Locked items can't be stolen.", 2, T.gold)
+		hint("Drag a 1x1 item onto a gold safe slot to lock it. Locked items can't be stolen.", 2, T.gold)
 		hint("Tap an item for more options.", 3)
 		if not visible.ship then
 			hint("Ship hold: walk up to your ship (or sit in it).", 4)
@@ -412,19 +423,22 @@ local function drawInfo(d: any, visible: { [string]: boolean })
 	local function btn(text: string, order: number, fn: () -> (), color: Color3?)
 		Kit.button(text, { Size = UDim2.new(1, 0, 0, 44), TextSize = 15, LayoutOrder = order, BackgroundColor3 = color or T.panel2, Parent = infoFrame }, fn)
 	end
-	if s.kind == "safe" then
-		btn("Move to Ship Hold", 10, function()
-			act("fromSafe", s.index)
+	local selOwner = safeOwner(s.kind)
+	if selOwner then
+		btn(if selOwner == "bag" then "Unlock to Bag" else "Unlock to Ship Hold", 10, function()
+			act("unlock", selOwner, s.index)
 		end)
 	else
-		if def.w == 1 and def.h == 1 and visible.ship and s.kind ~= "vault" then
+		if def.w == 1 and def.h == 1 then
+			-- personal safe slot first (always with you), then the ship's
+			local owner = if freeSafeSlot(d, "bag") then "bag" elseif visible.ship and freeSafeSlot(d, "ship") then "ship" else nil
 			btn("Lock in Safe Slot", 10, function()
-				local slot = freeSafeSlot(d)
-				if not slot then
+				local slot = if owner then freeSafeSlot(d, owner) else nil
+				if not owner or not slot then
 					Toast.show("No free safe slot.", "bad")
 					return
 				end
-				act(if s.kind == "ship" then "toSafe" else "bagToSafe", s.index, slot)
+				act("lock", s.kind, s.index, owner, slot)
 			end, Color3.fromRGB(60, 50, 14))
 		end
 		for i, target in { "bag", "ship", "vault" } do
@@ -485,9 +499,13 @@ function CargoUI.refresh()
 			drawGrid(col, holdOf(d, name), rowsOf(p, name))
 		end
 	end
-	if selected and selected.kind ~= "safe" and not visible[selected.kind] then
-		selected = nil
+	if selected then
+		local owner = safeOwner(selected.kind) or selected.kind
+		if not visible[owner] then
+			selected = nil
+		end
 	end
+	drawSafe(columns.bag, d)
 	if visible.ship then
 		drawSafe(columns.ship, d)
 	end
@@ -528,8 +546,8 @@ local function makeColumn(name: string): Column
 		Parent = root,
 	})
 	local col: Column = { name = name, root = root, title = title, grid = grid, safe = nil }
-	if name == "ship" then
-		Kit.label("Safe slots (can't be stolen)", { Font = T.bold, TextColor3 = T.gold, TextSize = 13, Size = UDim2.new(1, 0, 0, 18), Position = UDim2.new(0, 0, 0, VISIBLE_ROWS * CELL + 34), Parent = root })
+	if name == "ship" or name == "bag" then
+		Kit.label(if name == "bag" then "Personal safe slot (can't be stolen)" else "Ship safe slots (can't be stolen)", { Font = T.bold, TextColor3 = T.gold, TextSize = 13, Size = UDim2.new(1, 0, 0, 18), Position = UDim2.new(0, 0, 0, VISIBLE_ROWS * CELL + 34), Parent = root })
 		col.safe = Kit.new("Frame", {
 			Position = UDim2.new(0, 0, 0, VISIBLE_ROWS * CELL + 54),
 			Size = UDim2.new(1, 0, 0, CELL * 2),

@@ -162,6 +162,80 @@ actions.bagToSafe = function(player, data, index, slot)
 	return true, "Locked in your safe slot. It can't be stolen."
 end
 
+-- Personal / ship safe slots, any direction.
+-- lock: item `index` of grid `fromName` -> safe slot `slot` of `owner` ("bag" or "ship").
+actions.lock = function(player, data, fromName, index, owner, slot)
+	if owner ~= "bag" and owner ~= "ship" then
+		return false, "Bad request"
+	end
+	local from, _, why1 = container(player, data, fromName)
+	if not from then
+		return false, why1 :: string
+	end
+	local safeHold, _, why2 = container(player, data, owner)
+	if not safeHold then
+		return false, why2 :: string
+	end
+	local e = type(index) == "number" and from.items[index]
+	if not e then
+		return false, "Nothing there"
+	end
+	local def = Items.byId[e.id]
+	if not def or def.w ~= 1 or def.h ~= 1 then
+		return false, "Only 1x1 items fit in a safe slot"
+	end
+	if type(slot) ~= "number" or safeHold.safe[slot] == nil then
+		return false, "No such safe slot"
+	end
+	if safeHold.safe[slot] ~= false then
+		return false, "Safe slot is full"
+	end
+	table.remove(from.items, index)
+	safeHold.safe[slot] = e
+	return true, "Locked in your safe slot. It can't be stolen."
+end
+
+-- unlock: safe slot `slot` of `owner` -> grid `toName` (default: the owner's own grid).
+actions.unlock = function(player, data, owner, slot, toName)
+	if owner ~= "bag" and owner ~= "ship" then
+		return false, "Bad request"
+	end
+	local hold, rows, why = container(player, data, owner)
+	if not hold then
+		return false, why :: string
+	end
+	if type(slot) ~= "number" then
+		return false, "Bad request"
+	end
+	local target = if toName == nil then owner else toName
+	if target == owner then
+		local ok, err = CargoGrid.fromSafe(hold, rows, slot)
+		return ok, if ok then "Unlocked." else err :: string
+	end
+	local to, toRows, why2 = container(player, data, target)
+	if not to then
+		return false, why2 :: string
+	end
+	local e = hold.safe[slot]
+	if not e then
+		return false, "Safe slot is empty"
+	end
+	if target == "vault" then
+		local def = Items.byId[e.id]
+		if not def or not def.vaultable then
+			return false, "The vault holds materials and seeds only."
+		end
+	end
+	local x, y, r = CargoGrid.findSpot(to, toRows, e.id)
+	if not x then
+		return false, "No room there"
+	end
+	e.x, e.y, e.r = x :: number, y :: number, r :: number
+	table.insert(to.items, e)
+	hold.safe[slot] = false
+	return true, "Unlocked."
+end
+
 actions.fromSafe = function(player, data, slot)
 	local hold, rows, why = container(player, data, "ship")
 	if not hold then
@@ -277,13 +351,13 @@ actions.stashAll = function(player, data)
 end
 
 -- Learn a blueprint chip. If you already know it, scrap it for coins.
--- cname is "bag", "ship", "vault" or "safe" (a ship safe slot).
+-- cname is "bag", "ship", "vault", "safe" (a ship safe slot) or "bagsafe" (personal safe slot).
 actions.learn = function(player, data, cname, index)
 	if not atStation(player) then
 		return false, "Bring blueprint chips home to your station to learn them."
 	end
-	local fromSafe = cname == "safe"
-	local hold, _, why = container(player, data, if fromSafe then "ship" else cname)
+	local fromSafe = cname == "safe" or cname == "bagsafe"
+	local hold, _, why = container(player, data, if cname == "safe" then "ship" elseif cname == "bagsafe" then "bag" else cname)
 	if not hold then
 		return false, why :: string
 	end

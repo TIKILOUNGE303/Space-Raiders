@@ -1,6 +1,28 @@
 --!strict
 -- Server entry point. Starts every service, then handles players joining and leaving.
 local Players = game:GetService("Players")
+
+-- Only one copy of the server scripts may run. Two copies (for example an old copy saved in
+-- the place next to the Rojo one) would each spawn a ship, so you'd get a duplicate ship.
+do
+	local SSS = game:GetService("ServerScriptService")
+	local first = SSS:GetAttribute("SpaceRaidersServer")
+	if first ~= nil then
+		warn(string.format("[Server] Two copies of the Space Raiders server scripts! This one (%s) is stopping. Delete the extra copy in ServerScriptService; keep %s.", script:GetFullName(), tostring(first)))
+		return
+	end
+	SSS:SetAttribute("SpaceRaidersServer", script:GetFullName())
+	local copies = 0
+	for _, d in SSS:GetDescendants() do
+		if d:IsA("Script") and d.Name == script.Name then
+			copies += 1
+		end
+	end
+	if copies > 1 then
+		warn("[Server] Found " .. copies .. " server Main scripts in ServerScriptService. Only one is used; please delete the extras.")
+	end
+	print("[Server] Space Raiders server started from " .. script:GetFullName())
+end
 local Remotes = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Remotes"))
 
 local Services = script.Parent:WaitForChild("Services")

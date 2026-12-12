@@ -60,13 +60,25 @@ function ShipService.get(player: Player): ShipInfo?
 	return ships[player]
 end
 
+-- Removes the player's ship, plus any stray copy with their OwnerId (strictly one ship each).
 function ShipService.despawn(player: Player)
 	local info = ships[player]
 	if info then
 		info.model:Destroy()
 		ships[player] = nil
 	end
+	local folder = workspace:FindFirstChild("Ships")
+	if folder then
+		for _, m in folder:GetChildren() do
+			if m:GetAttribute("OwnerId") == player.UserId then
+				warn("[Ship] removed a stray copy of " .. player.Name .. "'s ship")
+				m:Destroy()
+			end
+		end
+	end
 end
+
+local spawnCount = 0
 
 -- Recompute flight limits (cargo weight changes speed).
 function ShipService.updateStats(player: Player)
@@ -218,10 +230,30 @@ function ShipService.launch(player: Player, slot: number): (boolean, string)
 	end)
 	model:SetAttribute("OwnerId", player.UserId)
 	model:SetAttribute("DesignName", design.name)
+	spawnCount += 1
+	model:SetAttribute("SpawnId", spawnCount)
 	local info: ShipInfo = { model = model, root = model.PrimaryPart :: BasePart, seat = seat, design = Util.deepCopy(design) }
 	ships[player] = info
 	ShipService.updateStats(player)
 	model.Parent = workspace:WaitForChild("Ships")
+	pcall(function()
+		-- every piece must be welded into one body; a loose group would look like a second ship
+		local total, linked = 0, 0
+		local root = model.PrimaryPart :: BasePart
+		local connected: { [BasePart]: boolean } = {}
+		for _, p in root:GetConnectedParts(true) do
+			connected[p] = true
+		end
+		for _, d in model:GetDescendants() do
+			if d:IsA("BasePart") then
+				total += 1
+				if connected[d] or d == root then
+					linked += 1
+				end
+			end
+		end
+		print(string.format("[Ship] spawn #%d for %s: \"%s\", %d parts, %d/%d pieces welded", spawnCount, player.Name, tostring(design.name), #design.parts, linked, total))
+	end)
 
 	if seat then
 		-- no touch-to-sit: otherwise you get pulled straight back in when you hop out.
@@ -397,6 +429,30 @@ function ShipService.init(services: any)
 	end)
 
 	Players.PlayerRemoving:Connect(ShipService.despawn)
+
+	-- watchdog: if a second copy of someone's ship ever shows up, remove it and say so
+	pcall(function()
+		local acc = 0
+		game:GetService("RunService").Heartbeat:Connect(function(dt: number)
+			acc += dt
+			if acc < 2 then
+				return
+			end
+			acc = 0
+			local folder = workspace:FindFirstChild("Ships")
+			if not folder then
+				return
+			end
+			for _, m in folder:GetChildren() do
+				local owner = Players:GetPlayerByUserId((m:GetAttribute("OwnerId") :: number?) or 0)
+				local info = owner and ships[owner]
+				if owner and info and info.model ~= m then
+					warn("[Ship] duplicate ship for " .. owner.Name .. " found and removed (spawn #" .. tostring(m:GetAttribute("SpawnId")) .. ")")
+					m:Destroy()
+				end
+			end
+		end)
+	end)
 end
 
 return ShipService

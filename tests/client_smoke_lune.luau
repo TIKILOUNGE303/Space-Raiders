@@ -331,3 +331,28 @@ end
 assert(raHull and PV.hasMesh(raHull), "merged single-part model should be found")
 assert(PV.create(raHull, { main = "#3B4654" }):FindFirstChild("Mesh"), "merged model should be used")
 print("imported models found:", PV.meshReport().found, "hint:", PV.meshHint(nil))
+
+-- imported models are turned to face the front (-Z): a piece placed at +Z in the file ends up at -Z
+do
+	local fm = Instance.new("Model")
+	fm.Name = "Cockpit_1Seat_NN_T1"
+	local b = Instance.new("Part"); b.Name = "Cockpit_1Seat_NN_T1_Bounds"; b.Size = roblox.Vector3.new(4, 8, 8); b.Position = roblox.Vector3.new(0, 0, 0); b.Parent = fm
+	local n = Instance.new("Part"); n.Name = "Cockpit_1Seat_NN_T1_Main"; n.Size = roblox.Vector3.new(1, 1, 1); n.CFrame = roblox.CFrame.new(0, 0, 3); n.Parent = fm
+	fm.Parent = folderPM
+	PV.gatherModels()
+	local m = PV.create(Parts.get("cockpit_nn_t1") :: any, { main = "#3B4654" })
+	local z = m:FindFirstChild("Mesh"):FindFirstChild("Cockpit_1Seat_NN_T1_Main").CFrame.Position.Z
+	print("imported nose piece z:", math.floor(z * 10 + 0.5) / 10)
+	assert(z < -2, "imported model should be turned 180 degrees")
+end
+
+-- compass: base marker shows with a distance; bearing is + to the right
+do
+	local Compass = req(Controllers.Compass)
+	Compass.init()
+	local b = Compass._bearing(roblox.CFrame.new(0, 0, 0), roblox.Vector3.new(10, 0, 0))
+	assert(b > 1.5 and b < 1.65, "target to the right should be +90 degrees, got " .. b)
+	Compass._update()
+	print("compass base marker:", Compass._markers.base.Visible, Compass._markers.base.Text)
+	assert(Compass._markers.base.Visible and Compass._markers.base.Text:find("BASE"), "compass should point to base")
+end

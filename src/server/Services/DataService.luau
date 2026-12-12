@@ -57,6 +57,7 @@ function DataService.defaults(): any
 		designs = designs,
 		activeDesign = 1,
 		safeSlots = 1,
+		bagSafeSlots = 1, -- personal safe slot(s) in the bag; can't be stolen
 		cargo = CargoGrid.new(1), -- ship hold (safe slots live here)
 		backpack = CargoGrid.new(0), -- on-person bag
 		vault = CargoGrid.new(0), -- station vault (grid)
@@ -119,6 +120,13 @@ function DataService.load(player: Player): any
 		end
 	end
 	CargoGrid.setSafeSlots(data.cargo, data.safeSlots)
+	if type(data.bagSafeSlots) ~= "number" then
+		data.bagSafeSlots = 1
+	end
+	if type(data.backpack.safe) ~= "table" then
+		data.backpack.safe = {}
+	end
+	CargoGrid.setSafeSlots(data.backpack, data.bagSafeSlots)
 	profiles[player] = { data = data, canSave = canSave, dirty = false }
 	return data
 end

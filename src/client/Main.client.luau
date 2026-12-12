@@ -1,6 +1,16 @@
 --!strict
 -- Client entry point: starts the UI and controllers.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+-- Only one copy of the client scripts may run (two copies = doubled controls and UI).
+do
+	local lp = game:GetService("Players").LocalPlayer
+	if lp:GetAttribute("SpaceRaidersClient") then
+		warn("[Client] Two copies of the Space Raiders client scripts! This one (" .. script:GetFullName() .. ") is stopping. Delete the extra copy in StarterPlayerScripts.")
+		return
+	end
+	lp:SetAttribute("SpaceRaidersClient", true)
+end
 local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
 
 local Controllers = script.Parent:WaitForChild("Controllers")
@@ -12,6 +22,7 @@ local PaintUI = require(Controllers:WaitForChild("PaintUI"))
 local Builder = require(Controllers:WaitForChild("Builder"))
 local Flight = require(Controllers:WaitForChild("Flight"))
 local Jetpack = require(Controllers:WaitForChild("Jetpack"))
+local Compass = require(Controllers:WaitForChild("Compass"))
 
 State.init()
 Toast.init()
@@ -21,6 +32,8 @@ PaintUI.init()
 Builder.init()
 Flight.init()
 Jetpack.init()
+Compass.hidden = Builder.isOpen
+Compass.init()
 
 HUD.onCargo = function()
 	if not Builder.isOpen() then

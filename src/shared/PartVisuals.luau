@@ -20,6 +20,11 @@ local PartVisuals = {}
 
 local TRIM = Color3.fromRGB(28, 29, 32)
 local GLASS = Color3.fromRGB(120, 210, 255)
+-- The Blender models come into Studio facing backwards (Ryan saw cockpits flipped), so every
+-- imported model is turned 180 degrees around the vertical axis to face the ship's front (-Z).
+-- All 5 design lines share one exporter. A per-model fix can go in MESH_YAW_BY_NAME.
+local MESH_YAW = 180
+local MESH_YAW_BY_NAME: { [string]: number } = {}
 local CYL_Z = CFrame.Angles(0, math.rad(90), 0) -- cylinder axis X -> Z
 local CYL_Y = CFrame.Angles(0, 0, math.rad(90)) -- cylinder axis X -> Y
 
@@ -510,7 +515,8 @@ local function useMesh(k: Kit, template: Instance)
 		end
 	end
 	local offset = boxCF:ToObjectSpace(m:GetPivot())
-	m:PivotTo(CFrame.new() * offset)
+	local yaw = MESH_YAW_BY_NAME[template.Name] or MESH_YAW
+	m:PivotTo(CFrame.Angles(0, math.rad(yaw), 0) * offset)
 	for _, d in m:GetDescendants() do
 		if d:IsA("BasePart") then
 			local slot = slotOf(d.Name)
