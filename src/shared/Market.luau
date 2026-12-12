@@ -12,7 +12,7 @@ Market.OFFERS = 3
 Market.CRYSTAL_PRICE = { 2, 5, 12, 30, 70, 160 } -- by part tier
 local TIER_WEIGHT = { 30, 25, 20, 14, 8, 3 }
 
--- What the trader pays for one Blueprint Copy, by part tier.
+-- What the trader pays for one Blueprint, by part tier.
 Market.COPY_COINS = { 40, 120, 400, 0, 0, 0 }
 Market.COPY_CRYSTALS = { 0, 0, 0, 3, 8, 20 }
 
@@ -89,7 +89,7 @@ function Market.materialPrice(id: string): number?
 	return def.value * Market.MATERIAL_MARKUP
 end
 
--- Trader value of one copy: coins, crystals.
+-- Trader value of one Blueprint: coins, crystals.
 function Market.copyValue(partId: string): (number, number)
 	local def = Parts.byId[partId]
 	local t = if def then math.clamp(def.tier, 1, 6) else 1

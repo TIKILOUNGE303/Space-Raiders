@@ -7,9 +7,9 @@ Status legend: **[Built]** is in the first playable, **[Next]** is the next slic
 ## 1. Core loop
 1. Spawn on your station in orbit above the home planet.
 2. Build or pick a ship in the hangar, then launch.
-3. Fly to the asteroid belt, moons and points of interest. Grab loot crates (materials, seeds, crystals, blueprint chips).
+3. Fly to the asteroid belt, moons and points of interest. Grab loot crates (materials, seeds, crystals, Blueprints, Data Chips).
 4. Fly home. Sell, store in the safe vault, or learn blueprints.
-5. Spend coins on blueprints and station upgrades, then build a better ship.
+5. Spend coins on materials and station upgrades, then build a better ship.
 6. Raid other players' stations and ships, and defend your own. **[Built]**
 
 ## 2. World
@@ -34,7 +34,7 @@ Status legend: **[Built]** is in the first playable, **[Next]** is the next slic
 
 ## 4. Cargo
 - **Shape grid. [Built]** 5 wide, 4 rows (20 slots) on a bare ship. Each cargo pod adds 10 slots (more at higher tiers). Items take w × h cells, can rotate and stack.
-- Seeds are 1x1 and stack to 5. Grown plants are 1x3 or 1x4. A tier 6 engine as loot can fill a whole hold. Blueprint chips are 1x1.
+- Seeds are 1x1 and stack to 5. Grown plants are 1x3 or 1x4. A tier 6 engine as loot can fill a whole hold. Blueprints and Data Chips are 1x1.
 - **Safe slots. [Built]** 1x1 slots that can never be stolen. You start with 1. Up to 10 can be earned and 8 can be bought; the top 2 are earn-only. **[Built: 1 personal bag safe slot; ship safe slots grow with the hangar tier]** [Later: buying]
 - Drop cargo into space as a crate anyone can grab. **[Built]**
 
@@ -46,11 +46,12 @@ Status legend: **[Built]** is in the first playable, **[Next]** is the next slic
 ## 6. Blueprints
 - Learned blueprints are permanent. **[Built]**
 - Parts are never bought with coins (Ryan, Dec 12). A part is unlocked only by finding it (or its blueprint: loot, Market, trade) and learning it at the Workshop. Coins and materials pay to build parts you already know. **[Built]**
-- Blueprint chips drop as loot. Bring one home and learn it; if you already know it, scrap it for coins. **[Built]**
+- One **Blueprint** item (Ryan, Dec 12, blueprint sheet art). Bring one home and learn it if the part is new; if you already know it, trade it or sell it at the MARKET. **[Built]**
+- **Data Chip:** rare high-tier loot (ruins, crash sites) that sells for 500 coins at storage. No unlock use. Old chips with a blueprint became Blueprints. **[Built]**
 - Found parts get researched at the workshop. Research is timed, and the part can be raided while it's being researched. **[Built]**
-- Duplicates become stackable, tradeable blueprint copies that you can sell to an NPC trader (coins for low tiers, crystals for high tiers). **[Built]** (MARKET console)
+- Blueprints stack, trade, and sell to an NPC trader (coins for low tiers, crystals for high tiers). **[Built]** (MARKET console)
 - Interstellar Market: 3 random blueprints, rerolled every 2 hours, crystals only. **[Built]** (same offers on every server)
-- Ultra-rare T6 blueprints: about 1 in a million per chip roll. **[Built]**
+- Ultra-rare T6 blueprints: about 1 in a million per Blueprint roll. **[Built]**
 
 ## 7. Station
 - **Built from saved data. [Built]** Core deck, command spire, hangar pad (also the build area), hangar consoles and a storage bay.
@@ -63,7 +64,7 @@ Status legend: **[Built]** is in the first playable, **[Next]** is the next slic
 - A max-level base unlocks a 2nd hangar for a 2nd ship (fly one at a time). [Later]
 
 ## 8. Economy
-- **Coins:** the basic currency, from selling loot. Spent on blueprints and station upgrades. **[Built]**
+- **Coins:** the basic currency, from selling loot. Spent on materials, building ships and station upgrades. **[Built]**
 - **Crystals:** rare and hard to farm (crystal shards from loot). Used for T6 and premium items. **[Built]**
 - **Monetization (no paywall):** game passes, consumables, cosmetics, private servers and Premium payouts. Robux is mostly cosmetic. [Later]
 - Cosmetics are permanent and never stealable (ship, station, character, pet drones). [Later]

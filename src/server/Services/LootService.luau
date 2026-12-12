@@ -34,7 +34,7 @@ local S: any
 
 local TRIM = Color3.fromRGB(28, 29, 32)
 
--- Picks a blueprint for a chip: mostly T2-T3, rarely higher. T6 is ~1 in a million.
+-- Picks the part for a Blueprint: mostly T2-T3, rarely higher. T6 is ~1 in a million.
 local function rollBlueprint(): string
 	local roll = rng:NextNumber()
 	local tier = 2
@@ -86,8 +86,8 @@ local function rollContents(tableName: string?): { Content }
 					local pid = rollPart(tiers[1], tiers[2])
 					local def = Parts.byId[pid]
 					table.insert(out, { id = Items.partItemId(if def then def.tier else 1), n = 1, data = pid })
-				elseif l.id == "bp_chip" then
-					table.insert(out, { id = tostring(l.id), n = 1, data = rollBlueprint() })
+				elseif l.id == "blueprint" then
+					table.insert(out, { id = "bp_copy", n = 1, data = rollBlueprint() })
 				elseif l.id == "paint_can" then
 					table.insert(out, { id = "paint_can", n = 1, data = Items.RARE_PAINTS[rng:NextInteger(1, #Items.RARE_PAINTS)] })
 				else

@@ -103,7 +103,7 @@ actions.collect = function(player, data, slot)
 	end
 	if data.unlocked[part.id] then
 		give(data, "bp_copy", 1, part.id)
-		return true, "You already knew " .. part.name .. ", so you got a Blueprint Copy to trade or sell."
+		return true, "You already knew " .. part.name .. ", so you got its Blueprint to trade or sell."
 	end
 	data.unlocked[part.id] = true
 	S.Data.addXP(player, 40 * math.max(1, part.tier))

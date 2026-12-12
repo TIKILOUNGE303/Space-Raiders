@@ -566,6 +566,26 @@ do
 end
 
 
+-- one Blueprint item: learn a new one (takes 1 from the stack), keep known ones to sell;
+-- old Blueprint Chips with a part become Blueprints, Data Chips sell for coins
+do
+	local Cargo = req(Services.CargoService)
+	local Data = req(Services.DataService)
+	local CGb = req(Shared.CargoGrid)
+	local bd = { backpack = CGb.new(1), unlocked = {}, coins = 0, crystals = 0 }
+	pcall(Cargo.init, { Data = { backpackRows = function() return 4 end, addXP = function() end, get = function() return bd end, push = function() end }, Station = { isNear = function() return true end } })
+	CGb.add(bd.backpack, 4, "bp_copy", 2, "single_t2")
+	local ok1, m1 = Cargo._actions.learn({ Name = "Bp" }, bd, "bag", 1)
+	print("learn blueprint:", ok1, m1)
+	assert(ok1 and bd.unlocked.single_t2 and bd.backpack.items[1].n == 1, "learning takes one Blueprint")
+	local ok2, m2 = Cargo._actions.learn({ Name = "Bp" }, bd, "bag", 1)
+	print("learn known:", ok2, m2)
+	assert(not ok2 and bd.backpack.items[1].n == 1, "a known Blueprint stays to sell or trade")
+	local old = { backpack = { items = { { id = "bp_chip", n = 1, data = "single_t3" } }, safe = { { id = "bp_chip", n = 1, data = "single_t4" } } }, vault = { items = {} }, cargo = { items = {} }, crates = {} }
+	assert(Data.migrateChips(old) == 2 and old.backpack.items[1].id == "bp_copy" and old.backpack.safe[1].id == "bp_copy", "old chips become Blueprints")
+	print("blueprint merge ok")
+end
+
 -- parties: invite, accept, partners can't raid each other, leave
 do
 	local Party = req(Services.PartyService)

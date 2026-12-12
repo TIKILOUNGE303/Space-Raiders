@@ -175,11 +175,11 @@ add({
 	color = "#D46BFF",
 	vaultable = false,
 })
--- A spare copy of a blueprint you already know (entry.data = part id). Stacks, can be
--- traded, and sells to the trader (coins for low tiers, crystals for high tiers).
+-- A Blueprint (entry.data = part id). New part? Learn it at your station.
+-- Already know it? Trade it or sell it at the MARKET (coins for low tiers, crystals for high).
 add({
 	id = "bp_copy",
-	name = "Blueprint Copy",
+	name = "Blueprint",
 	category = "blueprint",
 	tier = 2,
 	w = 1,
@@ -191,20 +191,21 @@ add({
 	color = "#7FC8FF",
 	vaultable = true,
 })
--- Holds one blueprint (entry.data = part id). Learn it at your station.
+-- Data Chip: rare, high-tier loot worth lots of coins. Sell it at your storage. No unlock use.
+-- (Old saves: chips that held a blueprint turn into Blueprints when you join.)
 add({
 	id = "bp_chip",
-	name = "Blueprint Chip",
-	category = "blueprint",
-	tier = 2,
+	name = "Data Chip",
+	category = "valuable",
+	tier = 5,
 	w = 1,
 	h = 1,
-	stack = 1,
-	value = 0,
+	stack = 10,
+	value = 500,
 	crystals = 0,
 	weight = 0.05,
 	color = "#3DA8FF",
-	vaultable = false,
+	vaultable = true,
 })
 
 -- A real ship part found in the world (entry.data = part id). Research it at the workshop to
@@ -266,7 +267,7 @@ Items.CRATE_LOOT = ({
 	{ id = "seed_glowmoss", weight = 6, min = 1, max = 3 },
 	{ id = "seed_starbloom", weight = 2, min = 1, max = 2 },
 	{ id = "crystal_shard", weight = 4, min = 1, max = 3 },
-	{ id = "bp_chip", weight = 3, min = 1, max = 1 },
+	{ id = "blueprint", weight = 3, min = 1, max = 1 },
 	{ id = "paint_can", weight = 2, min = 1, max = 1 },
 } :: { LootEntry })
 
@@ -283,7 +284,7 @@ Items.LOOT_TABLES = {
 		{ id = "metal_2", weight = 6, min = 1, max = 2 },
 		{ id = "cogs_2", weight = 4, min = 1, max = 3 },
 		{ id = "part", weight = 3, min = 1, max = 1, tiers = { 1, 3 } },
-		{ id = "bp_chip", weight = 3, min = 1, max = 1 },
+		{ id = "blueprint", weight = 3, min = 1, max = 1 },
 		{ id = "paint_can", weight = 2, min = 1, max = 1 },
 	} :: { LootEntry }) },
 	outpost = { rolls = { 2, 4 }, list = ({
@@ -295,7 +296,7 @@ Items.LOOT_TABLES = {
 		{ id = "glass_2", weight = 4, min = 1, max = 1 },
 		{ id = "seed_glowmoss", weight = 8, min = 1, max = 3 },
 		{ id = "seed_starbloom", weight = 4, min = 1, max = 2 },
-		{ id = "bp_chip", weight = 4, min = 1, max = 1 },
+		{ id = "blueprint", weight = 4, min = 1, max = 1 },
 		{ id = "part", weight = 2, min = 1, max = 1, tiers = { 2, 3 } },
 	} :: { LootEntry }) },
 	ruins = { rolls = { 2, 3 }, list = ({
@@ -305,8 +306,9 @@ Items.LOOT_TABLES = {
 		{ id = "glass_2", weight = 6, min = 1, max = 2 },
 		{ id = "wires_2", weight = 6, min = 1, max = 3 },
 		{ id = "fuel_2", weight = 4, min = 1, max = 2 },
-		{ id = "bp_chip", weight = 6, min = 1, max = 1 },
+		{ id = "blueprint", weight = 6, min = 1, max = 1 },
 		{ id = "paint_can", weight = 3, min = 1, max = 1 },
+		{ id = "bp_chip", weight = 2, min = 1, max = 1 },
 	} :: { LootEntry }) },
 	cave = { rolls = { 2, 3 }, list = ({
 		{ id = "crystal_shard", weight = 18, min = 2, max = 4 },
@@ -315,13 +317,14 @@ Items.LOOT_TABLES = {
 		{ id = "fuel_2", weight = 5, min = 1, max = 2 },
 		{ id = "metal_3", weight = 1, min = 1, max = 1 },
 		{ id = "seed_voidpepper", weight = 3, min = 1, max = 1 },
-		{ id = "bp_chip", weight = 4, min = 1, max = 1 },
+		{ id = "blueprint", weight = 4, min = 1, max = 1 },
 	} :: { LootEntry }) },
 	-- the legendary crash-site cache everybody races for
 	crash = { rolls = { 4, 5 }, list = ({
 		{ id = "part", weight = 10, min = 1, max = 1, tiers = { 3, 5 } },
-		{ id = "bp_chip", weight = 10, min = 1, max = 1 },
+		{ id = "blueprint", weight = 10, min = 1, max = 1 },
 		{ id = "salvage_core", weight = 6, min = 1, max = 1 },
+		{ id = "bp_chip", weight = 4, min = 1, max = 1 },
 		{ id = "crystal_shard", weight = 10, min = 3, max = 6 },
 		{ id = "fuel_2", weight = 6, min = 2, max = 2 },
 		{ id = "cogs_3", weight = 3, min = 1, max = 3 },

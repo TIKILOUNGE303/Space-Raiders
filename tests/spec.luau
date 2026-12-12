@@ -226,9 +226,14 @@ end)
 test("items config", function()
 	eq(#Items.MATERIAL_KEYS, 7)
 	assert(Items.byId.metal_3.value > Items.byId.metal_1.value)
-	for _, l in Items.CRATE_LOOT do
-		assert(Items.byId[l.id], l.id)
+	for _, lt in Items.LOOT_TABLES do
+		for _, l in lt.list do
+			assert(l.id == "blueprint" or l.id == "part" or Items.byId[l.id], l.id)
+		end
 	end
+	eq(Items.byId.bp_copy.name, "Blueprint")
+	eq(Items.byId.bp_chip.name, "Data Chip")
+	assert(Items.byId.bp_chip.value >= 500 and Items.byId.bp_chip.category ~= "blueprint")
 end)
 
 test("every cockpit has a 2x2 front nose socket", function()

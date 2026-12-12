@@ -1,7 +1,7 @@
 --!strict
 -- Interstellar Market + Trader, at the MARKET console on your station deck.
 -- Market: 3 random blueprints (same on every server), new ones every 2 hours, paid in crystals.
--- Trader: buys spare Blueprint Copies for coins (low tiers) or crystals (high tiers).
+-- Trader: buys Blueprints for coins (low tiers) or crystals (high tiers).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -54,7 +54,7 @@ actions.buy = function(player, data, index)
 	return true, "Bought " .. part.name .. "! It's in your ship builder now."
 end
 
--- Sell a whole stack of Blueprint Copies from a grid ("bag", "vault", "ship").
+-- Sell a whole stack of Blueprints from a grid ("bag", "vault", "ship").
 actions.sell = function(player, data, cname, index)
 	local hold, _, why = S.Cargo.container(player, data, cname)
 	if not hold then
@@ -62,7 +62,7 @@ actions.sell = function(player, data, cname, index)
 	end
 	local e = type(index) == "number" and hold.items[index]
 	if not e or e.id ~= "bp_copy" or type(e.data) ~= "string" then
-		return false, "The trader only buys Blueprint Copies."
+		return false, "The trader only buys Blueprints."
 	end
 	local coins, crystals = Market.copyValue(e.data)
 	local n = e.n or 1
@@ -71,7 +71,7 @@ actions.sell = function(player, data, cname, index)
 	data.crystals = (data.crystals or 0) + crystals * n
 	local part = Parts.byId[e.data]
 	local got = if crystals > 0 then (crystals * n) .. " crystals" else (coins * n) .. " coins"
-	return true, "Sold " .. n .. "x " .. (if part then part.name else "copy") .. " for " .. got .. "."
+	return true, "Sold " .. n .. "x " .. (if part then part.name else "Blueprint") .. " for " .. got .. "."
 end
 
 ----------------------------------------------------------------------------------------

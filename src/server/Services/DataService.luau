@@ -84,6 +84,31 @@ local function reconcile(data: any, template: any)
 	end
 end
 
+-- Old "Blueprint Chips" held a blueprint (data = part id). They are now plain Blueprints
+-- (bp_copy). The bp_chip id is the Data Chip now, which never carries data.
+function DataService.migrateChips(data: any): number
+	local n = 0
+	local seen = {}
+	local function walk(t: any, depth: number)
+		if type(t) ~= "table" or seen[t] or depth > 8 then
+			return
+		end
+		seen[t] = true
+		if t.id == "bp_chip" and type(t.data) == "string" then
+			t.id = "bp_copy"
+			n += 1
+		end
+		for _, v in t do
+			walk(v, depth + 1)
+		end
+	end
+	walk(data.backpack, 0)
+	walk(data.cargo, 0)
+	walk(data.vault, 0)
+	walk(data.crates, 0)
+	return n
+end
+
 function DataService.load(player: Player): any
 	local data: any = nil
 	local canSave = true
@@ -130,6 +155,7 @@ function DataService.load(player: Player): any
 	-- the vault got wider (5 -> 10 cells): old items keep their spots on the left
 	data.vault.width = Game.Progress.vaultWidth
 	StationConfig.migrate(data.station)
+	DataService.migrateChips(data)
 	-- players from before the guide existed don't need it
 	if type(data.tut) ~= "table" then
 		data.tut = { done = (data.level or 1) > 1 or (data.xp or 0) > 0 }

@@ -1,6 +1,6 @@
 --!strict
 -- Inventory actions across the bag, ship hold and vault grids: drag moves, transfers,
--- safe slots, dropping, and (at your station) selling, stashing and learning chips. Also buying blueprints with coins/crystals.
+-- safe slots, dropping, and (at your station) selling, stashing and learning Blueprints. (Parts are never bought with coins.)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -15,7 +15,6 @@ local CargoService = {}
 local S: any
 
 -- Coins for scrapping a blueprint you already know, by tier.
-local SCRAP_VALUE = { [0] = 10, 50, 150, 500, 2000, 8000, 30000 }
 
 local function atStation(player: Player): boolean
 	return S.Station.isNear(player, 90)
@@ -322,7 +321,7 @@ actions.sellItem = function(player, data, cname, index)
 		return false, "Nothing there"
 	end
 	if def.value <= 0 and def.crystals <= 0 then
-		return false, "This can't be sold (learn blueprint chips instead)."
+		return false, "This can't be sold (learn Blueprints, or sell them at the MARKET)."
 	end
 	table.remove(hold.items, index)
 	data.coins += def.value * e.n
@@ -343,7 +342,7 @@ actions.sellAll = function(player, data)
 	end
 	local coins, crystals, sold = c1 + c2, k1 + k2, n1 + n2
 	if sold == 0 then
-		return false, "Nothing to sell (blueprint chips must be learned)."
+		return false, "Nothing to sell (Blueprints are learned or sold at the MARKET)."
 	end
 	data.coins += coins
 	data.crystals += crystals
@@ -391,11 +390,11 @@ actions.stashAll = function(player, data)
 	return true, "Stashed " .. moved .. " items in your vault. They're safe from raiders." .. (if stuck then " (Vault is full now.)" else "")
 end
 
--- Learn a blueprint chip. If you already know it, scrap it for coins.
+-- Learn a Blueprint (one from the stack). If you already know it, keep it to trade or sell.
 -- cname is "bag", "ship", "vault", "safe" (a ship safe slot) or "bagsafe" (personal safe slot).
 actions.learn = function(player, data, cname, index)
 	if not atStation(player) then
-		return false, "Bring blueprint chips home to your station to learn them."
+		return false, "Bring Blueprints home to your station to learn them."
 	end
 	local fromSafe = cname == "safe" or cname == "bagsafe"
 	local hold, _, why = container(player, data, if cname == "safe" then "ship" elseif cname == "bagsafe" then "bag" else cname)
@@ -408,28 +407,23 @@ actions.learn = function(player, data, cname, index)
 	else
 		e = type(index) == "number" and hold.items[index]
 	end
-	if not e or e.id ~= "bp_chip" or type(e.data) ~= "string" then
-		return false, "That's not a blueprint chip"
+	if not e or e.id ~= "bp_copy" or type(e.data) ~= "string" then
+		return false, "That's not a Blueprint"
 	end
 	local def = Parts.byId[e.data]
 	if not def then
 		return false, "Unknown blueprint"
 	end
-	if fromSafe then
-		hold.safe[index] = false
-	else
-		table.remove(hold.items, index)
-	end
 	if data.unlocked[def.id] then
-		-- already known: it becomes a stackable, tradeable blueprint copy (sell it to the trader)
-		local holdBack = if fromSafe then data.backpack else hold
-		local rows = if holdBack == data.vault then S.Data.vaultRows(data) elseif holdBack == data.cargo then S.Data.cargoRows(data) else S.Data.backpackRows(data)
-		if CargoGrid.add(holdBack, rows, "bp_copy", 1, def.id) == 0 then
-			local coins = SCRAP_VALUE[def.tier] or 50
-			data.coins += coins
-			return true, "Already known, and no room for a copy. Scrapped for " .. coins .. " coins."
+		return false, "You already know " .. def.name .. ". Trade it, or sell it at the MARKET."
+	end
+	e.n = (e.n or 1) - 1
+	if e.n <= 0 then
+		if fromSafe then
+			hold.safe[index] = false
+		else
+			table.remove(hold.items, index)
 		end
-		return true, "Already known. It's now a Blueprint Copy: trade it or sell it to the trader."
 	end
 	data.unlocked[def.id] = true
 	S.Data.addXP(player, 25 * math.max(1, def.tier))
@@ -467,5 +461,7 @@ function CargoService.init(services: any)
 		return false, "Parts can't be bought. Find the part or its blueprint, then learn it at your Workshop."
 	end
 end
+
+CargoService._actions = actions
 
 return CargoService

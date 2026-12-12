@@ -608,9 +608,14 @@ local function drawInfo(d: any, visible: { [string]: boolean })
 		end, Color3.fromRGB(80, 40, 14))
 	end
 	if def.category == "blueprint" then
-		btn(if storageMode then "Learn Blueprint" else "Learn (at your station)", 5, function()
-			act("learn", s.kind, s.index)
-		end, Color3.fromRGB(20, 80, 50))
+		local known = d.unlocked and type(e.data) == "string" and d.unlocked[e.data]
+		if known then
+			hint("You know this part. Sell it at the MARKET or trade it.", 5, T.gold)
+		else
+			btn(if storageMode then "Learn Blueprint" else "Learn (at your station)", 5, function()
+				act("learn", s.kind, s.index)
+			end, Color3.fromRGB(20, 80, 50))
+		end
 	end
 end
 

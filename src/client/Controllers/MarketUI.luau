@@ -1,7 +1,7 @@
 --!strict
 -- Interstellar Market window (MARKET console on your station deck).
 -- Left: 3 random blueprints for crystals, new ones every 2 hours.
--- Right: the trader buys your spare Blueprint Copies.
+-- Right: the trader buys your Blueprints.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -105,8 +105,9 @@ local function refresh()
 				order += 1
 				local coins, crystals = Market.copyValue(part.id)
 				local each = if crystals > 0 then crystals .. " crystals" else coins .. " coins"
+				local new = if d.unlocked and d.unlocked[part.id] then "" else "  NEW: learn it first?"
 				local row = Kit.new("Frame", { Size = UDim2.new(1, -8, 0, 50), BackgroundTransparency = 1, LayoutOrder = order, Parent = tradeList })
-				Kit.label(string.format("%dx T%d %s  (%s each)", e.n, part.tier, part.name, each), { Size = UDim2.new(1, -120, 1, 0), TextSize = 14, TextWrapped = true, Parent = row })
+				Kit.label(string.format("%dx T%d %s  (%s each)%s", e.n, part.tier, part.name, each, new), { Size = UDim2.new(1, -120, 1, 0), TextSize = 14, TextWrapped = true, Parent = row })
 				Kit.button("Sell all", { Position = UDim2.new(1, -112, 0, 4), Size = UDim2.new(0, 108, 0, 42), BackgroundColor3 = Color3.fromRGB(20, 80, 50), Parent = row }, function()
 					act("sell", cname, index)
 				end)
@@ -114,7 +115,7 @@ local function refresh()
 		end
 	end
 	if order == 0 then
-		Kit.label("No Blueprint Copies to sell. You get one when you research or learn a blueprint you already know.", {
+		Kit.label("No Blueprints to sell. Find them in loot. Learn new ones at home, sell the ones you know.", {
 			Size = UDim2.new(1, -8, 0, 60),
 			TextSize = 13,
 			TextWrapped = true,

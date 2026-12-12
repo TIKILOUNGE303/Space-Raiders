@@ -17,12 +17,12 @@ The full design is in [docs/GDD.md](docs/GDD.md).
 - **Farm:** plant seeds, harvest grown plants to sell. Fully grown plants can be stolen.
 - **Raiding:** steal from other players' farms, workshop benches, parked ships and storage crates. The first theft starts a 90 second raid window, then the victim gets a 10 minute shield. **Turrets** shoot raiders. New players (under level 3) are protected.
 - **Storage crates** you place around your station (S/M/L), with locks and alarms.
-- **Interstellar Market:** 3 random blueprints for crystals, new ones every 2 hours. The **trader** buys spare Blueprint Copies.
+- **Interstellar Market:** 3 random blueprints for crystals, new ones every 2 hours. The **trader** buys Blueprints you already know.
 - **Parties** of up to 4: partners can't raid or shoot each other, ride in each other's ships, and show on the compass.
 - Drag-and-drop **bag** (20 slots, grows with level, 1 personal safe slot), **ship hold** (30 + safe slot), and station **vault**. A **compass** at the top points to your base, your ship, events, places and party partners.
 
 ### How to try each part (in Studio)
-Tap **Test Kit (Studio)** on the left menu first: it gives 5000 coins, 300 crystals, level 5, materials, seeds, a found part and blueprint copies. (The button only shows in Studio.) In Studio, research and farming run 10x faster and the first crash site comes after 45 seconds.
+Tap **Test Kit (Studio)** on the left menu first: it gives 5000 coins, 300 crystals, level 5, materials, seeds, a found part and Blueprints. (The button only shows in Studio.) In Studio, research and farming run 10x faster and the first crash site comes after 45 seconds.
 
 | To try | Do this |
 |---|---|
@@ -34,7 +34,7 @@ Tap **Test Kit (Studio)** on the left menu first: it gives 5000 coins, 300 cryst
 | Base styles | In the Station window, tap **Style** on a module to switch its design line, **Move** to change its spot. Upgrades make it bigger. |
 | Paint | **Paint Station** prompt at the UPGRADES console or the workshop terminal. |
 | Farm | Walk to a farm plot and press **Plant** with seeds in your bag. Come back for **Harvest**. |
-| Market and trader | Walk to the purple **MARKET** console next to UPGRADES. Buy a blueprint with crystals, sell Blueprint Copies. |
+| Market and trader | Walk to the purple **MARKET** console next to UPGRADES. Buy a blueprint with crystals, sell Blueprints. |
 | Storage crates | In the Station window, scroll to **Storage Crates** and buy one. Its prompt opens a crate column in your bag window. |
 | Loot places, caves, drones | Fly toward the names on the compass. Drones float above each place; hold left click (or tap) with the blaster in your hand to shoot them. |
 | Crash site | Wait for the "A ship is crashing" message, follow the red **CRASH SITE** marker, hold **Grab** on the gold cache. |
