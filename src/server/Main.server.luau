@@ -24,6 +24,11 @@ local function start(name: string, fn: () -> ())
 		warn("[Server] " .. name .. " failed to start: " .. tostring(err))
 	end
 end
+-- Imported Blender models: tidy them into ReplicatedStorage.PartModels and report in Output.
+start("PartModels", function()
+	local PartVisuals = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("PartVisuals"))
+	PartVisuals.gatherModels()
+end)
 start("World", function()
 	S.World.init()
 end)

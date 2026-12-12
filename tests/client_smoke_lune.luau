@@ -54,6 +54,19 @@ roblox.implementMethod("Model", "GetPivot", function(self)
 	end
 	return roblox.CFrame.new()
 end)
+roblox.implementMethod("Model", "GetBoundingBox", function(self)
+	local lo, hi
+	for _, d in self:GetDescendants() do
+		if d:IsA("BasePart") then
+			local a, b = d.CFrame.Position - d.Size / 2, d.CFrame.Position + d.Size / 2
+			lo = if lo then lo:Min(a) else a
+			hi = if hi then hi:Max(b) else b
+		end
+	end
+	lo = lo or roblox.Vector3.new()
+	hi = hi or roblox.Vector3.new()
+	return roblox.CFrame.new((lo + hi) / 2), hi - lo
+end)
 roblox.implementMethod("Model", "PivotTo", function(self, cf)
 	local delta = cf * self:GetPivot():Inverse()
 	for _, d in self:GetDescendants() do
@@ -280,3 +293,41 @@ for _, def in Parts.list do
 	end
 end
 print("parts built:", built)
+
+-- imported models: hint when missing, then found by name (any case, loose or merged)
+assert(PV.meshHint(nil) ~= nil, "should explain that models are missing")
+local RSv = RS
+local Vector3, CFrame = roblox.Vector3, roblox.CFrame
+local folderPM = Instance.new("Folder")
+folderPM.Name = "PartModels"
+folderPM.Parent = RSv
+local imported = Instance.new("Model")
+imported.Name = "cockpit_1seat_ra_t1" -- different case still matches
+for _, slot in { "Main", "Glass", "Bounds" } do
+	local p = Instance.new("Part")
+	p.Name = "Cockpit_1Seat_RA_T1_" .. slot
+	p.Size = if slot == "Bounds" then Vector3.new(4, 8, 8) else Vector3.new(2, 2, 2)
+	p.CFrame = CFrame.new(0, 0, 0)
+	p.Position = Vector3.new(0, 0, 0)
+	p.Parent = imported
+end
+imported.Parent = folderPM
+local merged = Instance.new("Part") -- "Merge meshes" left on: one part, no slot names
+merged.Name = "Hull_RA_Frame_T1"
+merged.Size = Vector3.new(4, 4, 4)
+merged.Position = Vector3.new(0, 0, 0)
+merged.Parent = folderPM
+PV.gatherModels() -- emulator has no DescendantAdded, so refresh like the server does
+local raCockpit = Parts.get("cockpit_ra_t1")
+assert(raCockpit and PV.hasMesh(raCockpit), "imported RA cockpit should be found")
+local cm = PV.create(raCockpit :: any, { main = "#3B4654", accent = "#E3E8EE" })
+assert(cm:FindFirstChild("Mesh"), "RA cockpit should use the imported model")
+local glass = cm:FindFirstChild("Mesh"):FindFirstChild("Cockpit_1Seat_RA_T1_Glass")
+assert(glass and glass.Transparency >= 0.5, "glass slot should be see-through")
+local raHull = nil
+for _, d in Parts.list do
+	if d.mesh == "Hull_RA_Frame_T1" then raHull = d break end
+end
+assert(raHull and PV.hasMesh(raHull), "merged single-part model should be found")
+assert(PV.create(raHull, { main = "#3B4654" }):FindFirstChild("Mesh"), "merged model should be used")
+print("imported models found:", PV.meshReport().found, "hint:", PV.meshHint(nil))

@@ -28,6 +28,7 @@ export type PartDef = {
 	mirror: boolean?, -- right-hand version of a left/right part
 	seats: number?, -- cockpits: pilot + passengers (up to 4)
 	seatSpots: { { number } }?, -- cockpits: seat positions in studs from the part center (pilot first)
+	frontSocket: { number }?, -- cockpits: flat nose mount on the front face, { width, height } in cells, bottom centre
 	starter: boolean,
 }
 
@@ -349,6 +350,7 @@ local function addTiered(b: Base, line: string, mesh: string?)
 			look = b.look,
 			seats = b.seats,
 			seatSpots = b.seatSpots,
+			frontSocket = if b.type == "cockpit" then { 2, 2 } else nil,
 			starter = STARTER[id] == true,
 		})
 	end

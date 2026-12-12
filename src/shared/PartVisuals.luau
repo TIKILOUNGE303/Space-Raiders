@@ -287,30 +287,216 @@ end
 ----------------------------------------------------------------------------------------
 -- Imported Blender models
 ----------------------------------------------------------------------------------------
-local function findMesh(def: Parts.PartDef): Model?
+-- Name used to match imported models: lower case, no ".fbx", no Studio copy suffix.
+local function meshKey(name: string): string
+	local n = string.lower(name)
+	n = n:gsub("%.fbx$", ""):gsub("%s*%(%d+%)$", ""):gsub("^%s+", ""):gsub("%s+$", "")
+	return n
+end
+
+-- Every imported model we can find, by meshKey. Rebuilt when ReplicatedStorage changes.
+local meshIndex: { [string]: Instance }? = nil
+local meshVersion = 0
+local watching = false
+
+local function indexInto(index: { [string]: Instance }, container: Instance, deep: boolean)
+	local list: { Instance } = if deep then container:GetDescendants() else container:GetChildren()
+	for _, d in list do
+		if d:IsA("Model") or d:IsA("BasePart") then
+			local key = meshKey(d.Name)
+			if not index[key] then
+				index[key] = d
+			end
+		end
+	end
+end
+
+local function getIndex(): { [string]: Instance }
+	if meshIndex then
+		return meshIndex
+	end
+	local index: { [string]: Instance } = {}
+	local folder = ReplicatedStorage:FindFirstChild("PartModels")
+	if folder then
+		indexInto(index, folder, true)
+	end
+	-- models dropped straight into ReplicatedStorage (no folder) still count
+	indexInto(index, ReplicatedStorage, false)
+	meshIndex = index
+	if not watching then
+		watching = true
+		pcall(function()
+			local function dirty()
+				meshIndex = nil
+				meshVersion += 1
+			end
+			ReplicatedStorage.DescendantAdded:Connect(dirty)
+			ReplicatedStorage.DescendantRemoving:Connect(dirty)
+		end)
+	end
+	return index
+end
+
+local function findMesh(def: Parts.PartDef): Instance?
 	if not def.mesh then
 		return nil
 	end
+	return getIndex()[meshKey(def.mesh :: string)]
+end
+
+-- Goes up by one every time the imported models change (lets UI caches refresh).
+function PartVisuals.meshVersion(): number
+	return meshVersion
+end
+
+-- True when this part has an imported 3D model ready to use.
+function PartVisuals.hasMesh(def: Parts.PartDef): boolean
+	return findMesh(def) ~= nil
+end
+
+export type MeshReport = {
+	folder: boolean, -- ReplicatedStorage.PartModels exists
+	inFolder: number, -- models inside it
+	needed: number, -- different model names the parts use
+	found: number, -- of those, how many were found
+	missingExample: string?, -- a model name we looked for and did not find
+	strayExample: string?, -- a model in the folder whose name matches no part
+}
+
+-- What the game can see of the imported models, for hints and the Output window.
+function PartVisuals.meshReport(): MeshReport
+	local index = getIndex()
 	local folder = ReplicatedStorage:FindFirstChild("PartModels")
-	local m = folder and folder:FindFirstChild(def.mesh :: string, true)
-	if m and m:IsA("Model") then
-		return m
+	local needed: { [string]: string } = {}
+	for _, def in Parts.list do
+		if def.mesh then
+			needed[meshKey(def.mesh :: string)] = def.mesh :: string
+		end
+	end
+	local r: MeshReport = { folder = folder ~= nil, inFolder = 0, needed = 0, found = 0 }
+	local firstMissing: string? = nil
+	for key, name in needed do
+		r.needed += 1
+		if index[key] then
+			r.found += 1
+		elseif firstMissing == nil or name < firstMissing then
+			firstMissing = name
+		end
+	end
+	r.missingExample = firstMissing
+	if folder then
+		for _, d in folder:GetChildren() do
+			if d:IsA("Model") or d:IsA("BasePart") or d:IsA("Folder") then
+				r.inFolder += 1
+				if not d:IsA("Folder") and needed[meshKey(d.Name)] == nil and r.strayExample == nil then
+					r.strayExample = d.Name
+				end
+			end
+		end
+	end
+	return r
+end
+
+-- One line of plain advice when models are missing, or nil when everything is fine.
+function PartVisuals.meshHint(def: Parts.PartDef?): string?
+	local r = PartVisuals.meshReport()
+	if r.found == 0 then
+		if not r.folder then
+			return "3D models not imported yet, so parts use simple stand-in shapes. Import the FBX files, then put them in a folder named PartModels inside ReplicatedStorage. Example name: "
+				.. (r.missingExample or "Cockpit_1Seat_SM_T1")
+		elseif r.inFolder == 0 then
+			return "The PartModels folder is empty. Drag the imported models into ReplicatedStorage > PartModels."
+		elseif r.strayExample then
+			return string.format("Models in PartModels have the wrong names (found \"%s\"). Keep the FBX file names, like %s.", r.strayExample, r.missingExample or "Cockpit_1Seat_SM_T1")
+		end
+		return "No matching 3D models found in ReplicatedStorage > PartModels."
+	end
+	if def and def.mesh and not PartVisuals.hasMesh(def) then
+		return "No 3D model for this part yet (showing a stand-in). Import " .. (def.mesh :: string) .. ".fbx into ReplicatedStorage > PartModels."
 	end
 	return nil
 end
 
-local function useMesh(k: Kit, template: Model)
-	local m = template:Clone()
+-- Server, at startup: tidies imported models into ReplicatedStorage.PartModels so they are
+-- found even if they were left in Workspace or loose in ReplicatedStorage. Prints a report.
+function PartVisuals.gatherModels()
+	local needed: { [string]: boolean } = {}
+	for _, def in Parts.list do
+		if def.mesh then
+			needed[meshKey(def.mesh :: string)] = true
+		end
+	end
+	local folder = ReplicatedStorage:FindFirstChild("PartModels")
+	if not folder then
+		folder = Instance.new("Folder")
+		folder.Name = "PartModels"
+		folder.Parent = ReplicatedStorage
+	end
+	local moved = 0
+	local function sweep(container: Instance?)
+		if not container then
+			return
+		end
+		for _, child in container:GetChildren() do
+			local d: any = child
+			if (d:IsA("Model") or d:IsA("BasePart")) and needed[meshKey(d.Name)] then
+				if d:IsA("BasePart") then
+					d.Anchored = true
+				end
+				d.Parent = folder
+				moved += 1
+			end
+		end
+	end
+	sweep(workspace)
+	sweep(workspace:FindFirstChild("PartModels"))
+	sweep(ReplicatedStorage)
+	meshIndex = nil
+	meshVersion += 1
+	local r = PartVisuals.meshReport()
+	if moved > 0 then
+		print(string.format("[PartModels] moved %d imported models into ReplicatedStorage.PartModels", moved))
+	end
+	print(string.format("[PartModels] 3D models found for %d of %d part models.", r.found, r.needed))
+	if r.found < r.needed then
+		local hint = PartVisuals.meshHint(nil)
+		print("[PartModels] " .. (hint or ("Missing for example: " .. tostring(r.missingExample))))
+	end
+end
+
+local function slotOf(name: string): string?
+	local n = string.lower(name):gsub("%.%d+$", "")
+	for _, slot in { "main", "accent", "trim", "light", "glass", "bounds" } do
+		if n:sub(-#slot - 1) == "_" .. slot then
+			return slot
+		end
+	end
+	return nil
+end
+
+local function useMesh(k: Kit, template: Instance)
+	local m: Model
+	if template:IsA("Model") then
+		m = template:Clone()
+	else
+		-- a single merged mesh ("Merge meshes" was on): wrap it so it still works
+		m = Instance.new("Model")
+		local p = template:Clone()
+		p.Parent = m
+	end
 	-- line the imported model up with the cell box (pivot = center of _Bounds if present)
 	local bounds: BasePart? = nil
 	for _, d in m:GetDescendants() do
-		if d:IsA("BasePart") and d.Name:match("_Bounds$") then
+		if d:IsA("BasePart") and slotOf(d.Name) == "bounds" then
 			bounds = d
 		end
 	end
 	local boxCF, boxSize
 	if bounds then
 		boxCF, boxSize = bounds.CFrame, bounds.Size
+		if boxSize.Magnitude < 0.01 then
+			boxCF, boxSize = m:GetBoundingBox()
+		end
 	else
 		boxCF, boxSize = m:GetBoundingBox()
 	end
@@ -327,29 +513,30 @@ local function useMesh(k: Kit, template: Model)
 	m:PivotTo(CFrame.new() * offset)
 	for _, d in m:GetDescendants() do
 		if d:IsA("BasePart") then
-			local name = d.Name
+			local slot = slotOf(d.Name)
 			d.Anchored = false
 			d.CanCollide = false
 			d.CanQuery = false
 			d.CanTouch = false
 			d.Massless = true
-			if name:match("_Main$") then
-				d.Color = k.main
-			elseif name:match("_Accent$") then
+			if slot == "accent" then
 				d.Color = k.accent
-			elseif name:match("_Trim$") then
+			elseif slot == "trim" then
 				d.Color = TRIM
-			elseif name:match("_Light$") then
+			elseif slot == "light" then
 				d.Color = k.glow
 				d.Material = NEON
-			elseif name:match("_Glass$") then
+			elseif slot == "glass" then
 				-- cockpit canopies: see-through, tintable
 				d.Color = k.glass
 				d.Material = Enum.Material.Glass
 				d.Transparency = math.max(d.Transparency, 0.5)
 				d.CastShadow = false
-			elseif name:match("_Bounds$") then
+			elseif slot == "bounds" then
 				d.Transparency = 1
+			else
+				-- _Main, or a piece with no slot name: use the main paint (never plain gray)
+				d.Color = k.main
 			end
 			if k.ghost then
 				d.Transparency = math.max(d.Transparency, 0.45)
@@ -367,6 +554,39 @@ local function useMesh(k: Kit, template: Model)
 end
 
 ----------------------------------------------------------------------------------------
+
+-- Stand-in shapes only: a small touch per design line, so lines differ before the
+-- Blender models are imported. Star Patrol keeps the plain look.
+local lineFlair: { [string]: (Kit) -> () } = {}
+lineFlair.RA = function(k) -- Rocket Age: retro bands and a round porthole
+	local S = k.S
+	for _, z in { -0.3, 0.3 } do
+		k.add("Part", Vector3.new(S.X * 1.02, S.Y * 1.02, 0.25), CFrame.new(0, 0, S.Z * z), Color3.fromRGB(214, 64, 52), SMOOTH)
+	end
+	local p = k.add("Part", Vector3.new(0.2, math.min(S.X, S.Y) * 0.35, math.min(S.X, S.Y) * 0.35), CFrame.new(0, S.Y * 0.5 + 0.05, 0) * CYL_Y, k.accent, SMOOTH)
+	;(p :: Part).Shape = Enum.PartType.Cylinder
+end
+lineFlair.NN = function(k) -- Neon Nova: glowing edges
+	local S = k.S
+	for _, sx in { -1, 1 } do
+		for _, sy in { -1, 1 } do
+			k.add("Part", Vector3.new(0.15, 0.15, S.Z * 1.01), CFrame.new(sx * S.X * 0.5, sy * S.Y * 0.5, 0), k.glow, NEON)
+		end
+	end
+end
+lineFlair.CC = function(k) -- Cosmic Critter: round bumps like spots
+	local S = k.S
+	local d = math.min(S.X, S.Z) * 0.3
+	for i, z in { -0.25, 0.1, 0.35 } do
+		local p = k.add("Part", Vector3.new(d, d, d) * (1 - i * 0.15), CFrame.new((i - 2) * S.X * 0.2, S.Y * 0.5, S.Z * z), k.accent, SMOOTH)
+		;(p :: Part).Shape = Enum.PartType.Ball
+	end
+end
+lineFlair.SS = function(k) -- Space Shark: a dorsal fin
+	local S = k.S
+	local h = math.max(1, S.Y * 0.45)
+	k.add("WedgePart", Vector3.new(0.3, h, S.Z * 0.45), CFrame.new(0, S.Y * 0.5 + h / 2, S.Z * 0.1), k.main, METAL)
+end
 
 -- Cockpit seats (pilot first, then passengers). Works for both drawn and imported cockpits.
 local function addSeats(k: Kit, def: Parts.PartDef)
@@ -441,6 +661,10 @@ function PartVisuals.create(def: Parts.PartDef, colors: Colors, opts: Options?):
 	else
 		local build = builders[def.kind] or (def.look and builders[def.look :: string]) or builders[def.type] or builders.hull
 		build(kit, def, o)
+		local flair = lineFlair[def.line]
+		if flair then
+			flair(kit)
+		end
 	end
 	if def.type == "cockpit" and not o.noSeat and not ghost then
 		addSeats(kit, def)

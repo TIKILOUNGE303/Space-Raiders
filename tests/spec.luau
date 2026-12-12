@@ -214,6 +214,19 @@ test("items config", function()
 	end
 end)
 
+test("every cockpit has a 2x2 front nose socket", function()
+	local n = 0
+	for _, d in Parts.list do
+		if d.type == "cockpit" then
+			n += 1
+			assert(d.frontSocket and d.frontSocket[1] == 2 and d.frontSocket[2] == 2, d.id .. " has no front socket")
+		else
+			assert(d.frontSocket == nil, d.id .. " should not have a front socket")
+		end
+	end
+	assert(n == 90, "cockpits: " .. n)
+end)
+
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then
 	error("tests failed")

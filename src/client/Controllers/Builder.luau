@@ -74,6 +74,8 @@ local toughBar: Kit.Bar
 local starsLabel: TextLabel
 local cargoLabel: TextLabel
 local warningsLabel: TextLabel
+local modelHint: TextLabel? -- explains missing imported 3D models
+local statsPanel: Frame?
 local slotRow: Frame
 local nameBox: TextBox
 local deleteBtn: TextButton
@@ -240,6 +242,15 @@ local function refreshStats()
 		warningsLabel.Text = table.concat(lines, "\n")
 		warningsLabel.TextColor3 = if not ok or not stats.canFly then T.bad else T.warn
 	end
+	if modelHint then
+		local okHint, hint = pcall(PartVisuals.meshHint, if selectedId then Parts.get(selectedId) else nil)
+		local text = if okHint and hint then hint else ""
+		modelHint.Text = text
+		modelHint.Visible = text ~= ""
+		if statsPanel then
+			statsPanel.Size = UDim2.new(0, 290, 0, if text ~= "" then 450 else 360)
+		end
+	end
 end
 
 ----------------------------------------------------------------------------------------
@@ -267,7 +278,8 @@ local function partThumb(def: Parts.PartDef, parent: GuiObject, glow: Color3)
 	Kit.corner(8).Parent = vp
 	Kit.stroke(glow, 1, 0.4).Parent = vp
 	local ok = pcall(function()
-		local template: Model? = thumbCache[def.id]
+		local key = def.id .. "#" .. PartVisuals.meshVersion()
+		local template: Model? = thumbCache[key]
 		if not template then
 			local colors = table.clone(THUMB_COLORS)
 			if design and design.colors then
@@ -276,7 +288,7 @@ local function partThumb(def: Parts.PartDef, parent: GuiObject, glow: Color3)
 			end
 			local made = PartVisuals.create(def, colors, { noSeat = true })
 			anchorAll(made)
-			thumbCache[def.id] = made
+			thumbCache[key] = made
 			template = made
 		end
 		local m = (template :: any):Clone() :: Model
@@ -335,6 +347,7 @@ local function partButton(def: Parts.PartDef, order: number, unlocked: boolean)
 			deleteBtn.Text = "Delete: Off  [X]"
 			clearGhost()
 			refreshPalette()
+			pcall(refreshStats)
 		else
 			local ok, msg = Remotes.func("BuyBlueprint"):InvokeServer(def.id)
 			Toast.show(msg, if ok then "good" else "bad")
@@ -1212,6 +1225,7 @@ local function buildUI()
 
 	-- right: stats
 	local right = Kit.panel({ Size = UDim2.new(0, 290, 0, 360), Position = UDim2.new(1, -302, 0, 12), Parent = gui })
+	statsPanel = right
 	Kit.padding(14).Parent = right
 	Kit.list(Enum.FillDirection.Vertical, 6).Parent = right
 	Kit.label("SHIP STATS", { Font = T.bold, TextColor3 = T.edge, TextSize = 18, LayoutOrder = 0, Parent = right })
@@ -1226,6 +1240,16 @@ local function buildUI()
 		TextYAlignment = Enum.TextYAlignment.Top,
 		Size = UDim2.new(1, 0, 0, 80),
 		LayoutOrder = 6,
+		Parent = right,
+	})
+	modelHint = Kit.label("", {
+		TextSize = 13,
+		TextWrapped = true,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Size = UDim2.new(1, 0, 0, 84),
+		TextColor3 = T.gold,
+		LayoutOrder = 7,
+		Visible = false,
 		Parent = right,
 	})
 

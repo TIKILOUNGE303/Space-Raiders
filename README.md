@@ -83,6 +83,13 @@ optional and can be done a few at a time: any part without a model keeps the dra
    them** (e.g. `Hull_SM_Large_T1`, `Cockpit_1Seat_SM_T1`). The game matches parts by name.
 5. Save the place (File > Save to Roblox). Press Play: the builder and ships now use the models.
 
+If parts still look like simple stand-ins, check the builder's stats panel (gold text) or the
+Output window (`[PartModels] 3D models found for X of Y`). It names an example model it looked
+for. The server also moves matching models left in Workspace into `PartModels` when you press
+Play, and accepts names in any upper/lower case. Until models are imported, each design line
+gets a small stand-in touch (Rocket Age bands, Neon Nova glowing edges, Cosmic Critter bumps,
+Space Shark fin) so the lines can be told apart.
+
 The game recolors them through the `_Main / _Accent / _Trim / _Light` pieces, shows `_Glass`
 canopies as tinted glass, and hides `_Bounds`. Seats are added by the game, so cockpits work
 with or without a model.
