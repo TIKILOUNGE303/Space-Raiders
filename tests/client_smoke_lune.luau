@@ -148,6 +148,8 @@ local sp = { Name = "Tester", DisplayName = "Tester", UserId = 1 }
 Station.spawn(sp, { station = StationCfg.defaultData() })
 local info = Station.get(sp)
 hrp.CFrame = info.plate.CFrame * roblox.CFrame.new(0, 5, 30)
+hrp.Position = hrp.CFrame.Position
+info.plate.Position = info.plate.CFrame.Position
 print("station ok; plate", info.plate.Name, info.plate.Parent and info.plate.Parent.Name)
 
 -- client modules
@@ -204,6 +206,7 @@ assert(#Builder._design().parts == 4, "scratch build should have 4 parts")
 
 -- inventory window: bag + ship + vault grids at the storage bay
 hrp.Position = hrp.CFrame.Position
+info.plate.Position = info.plate.CFrame.Position
 local CargoUI = req(Controllers.CargoUI)
 CargoUI.init()
 CargoUI.open(true)
@@ -216,3 +219,14 @@ for _, d in inv:GetDescendants() do
 end
 print("inventory tiles:", tiles)
 assert(tiles >= 2, "bag and ship items should be drawn")
+
+-- builder closes by itself once you fly off
+Builder.close()
+local hum = Instance.new("Humanoid"); hum.Sit = false; hum.Parent = character
+Builder.open()
+print("builder reopened:", Builder.isOpen())
+hum.Sit = true
+RunService.RenderStepped:Fire(1 / 60)
+task.wait()
+print("builder open after sitting:", Builder.isOpen())
+assert(not Builder.isOpen(), "builder should close when you board your ship")

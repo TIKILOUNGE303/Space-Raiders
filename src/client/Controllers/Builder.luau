@@ -763,7 +763,17 @@ local function openInner()
 	refreshPalette()
 	Builder.loadSlot(p.data.activeDesign or 1)
 
+	local lastAwayCheck = 0
 	renderConn = RunService.RenderStepped:Connect(function()
+		-- close automatically once you sit in your ship or leave the hangar
+		if os.clock() - lastAwayCheck > 0.25 then
+			lastAwayCheck = os.clock()
+			local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+			if (hum and hum.Sit) or not Builder.nearHangar() then
+				task.defer(Builder.close)
+				return
+			end
+		end
 		local ok, err = pcall(function()
 			updateCamera()
 			updateGhost()
