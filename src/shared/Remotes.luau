@@ -10,10 +10,11 @@ local EVENTS = {
 	"OpenUI", -- server -> client: open a window ("builder", "storage")
 	"FireWeapons", -- client -> server: pilot fires (aim direction)
 	"UseGear", -- client -> server: use the gear in your hand (gear id, aim point)
+	"OfferMaterials", -- server -> client: short on materials to build; offer to buy them (quote)
 }
 local FUNCTIONS = {
 	"SaveDesign", -- (slot, design) -> ok, message
-	"LaunchShip", -- (slot) -> ok, message
+	"LaunchShip", -- (slot, buyMissing?) -> ok, message
 	"BuyBlueprint", -- (partId) -> ok, message
 	"CargoAction", -- (action, ...) -> ok, message
 	"SetStationPaint", -- (slot, hex) -> ok, message

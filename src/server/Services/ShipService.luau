@@ -279,7 +279,7 @@ local function onSeatChanged(player: Player, info: ShipInfo)
 	end
 end
 
-function ShipService.launch(player: Player, slot: number): (boolean, string)
+function ShipService.launch(player: Player, slot: number, buyMissing: boolean?): (boolean, string)
 	local data = S.Data.get(player)
 	local station = S.Station.get(player)
 	if not data or not station then
@@ -318,9 +318,38 @@ function ShipService.launch(player: Player, slot: number): (boolean, string)
 		local holds = { data.vault, data.backpack, data.cargo }
 		local missing = ShipCost.missing(cost, holds)
 		if not ShipCost.isFree(missing) then
-			return false, "Need materials to build this ship: " .. ShipCost.describe(missing) .. ". Find them in loot crates."
+			-- short on materials: the market sells the missing ones (2x price, limited supply)
+			local market = S.Market
+			local quote = if market then market.quote(missing) else nil
+			if not buyMissing or not quote then
+				if quote then
+					pcall(function()
+						Remotes.event("OfferMaterials"):FireClient(player, { slot = slot, quote = quote, coins = data.coins or 0 })
+					end)
+				end
+				return false, "Need materials to build this ship: " .. ShipCost.describe(missing) .. "."
+			end
+			if not quote.ok then
+				return false, quote.why or "The market can't sell that right now."
+			end
+			if (data.coins or 0) < quote.total then
+				return false, "You need " .. quote.total .. " coins to buy the missing materials."
+			end
+			data.coins -= quote.total
+			market.take(missing)
+			-- pay what you have; the bought units go straight into the ship
+			local fromHolds: { [string]: number } = {}
+			for id, n in cost do
+				local left = n - (missing[id] or 0)
+				if left > 0 then
+					fromHolds[id] = left
+				end
+			end
+			ShipCost.pay(fromHolds, holds)
+			notify(player, "Bought " .. ShipCost.describe(missing) .. " for " .. quote.total .. " coins.", "good")
+		else
+			ShipCost.pay(cost, holds)
 		end
-		ShipCost.pay(cost, holds)
 		notify(player, "Built with " .. ShipCost.describe(cost) .. ".", "info")
 	end
 	local builtParts = {}
@@ -520,14 +549,14 @@ function ShipService.init(services: any)
 		return true, "Saved " .. design.name .. " to slot " .. slot
 	end
 
-	Remotes.func("LaunchShip").OnServerInvoke = function(player: Player, slot: any)
+	Remotes.func("LaunchShip").OnServerInvoke = function(player: Player, slot: any, buyMissing: any)
 		if type(slot) ~= "number" then
 			return false, "Bad slot"
 		end
 		if not S.Station.isNear(player, 120) then
 			return false, "Go back to your hangar to launch."
 		end
-		return ShipService.launch(player, slot)
+		return ShipService.launch(player, slot, buyMissing == true)
 	end
 
 	Remotes.event("ExitShip").OnServerEvent:Connect(function(player: Player)

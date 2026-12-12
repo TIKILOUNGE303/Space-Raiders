@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Parts = require(Config:WaitForChild("Parts"))
+local Items = require(Config:WaitForChild("Items"))
 local Market = require(Shared:WaitForChild("Market"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
@@ -72,6 +73,67 @@ actions.sell = function(player, data, cname, index)
 	local got = if crystals > 0 then (crystals * n) .. " crystals" else (coins * n) .. " coins"
 	return true, "Sold " .. n .. "x " .. (if part then part.name else "copy") .. " for " .. got .. "."
 end
+
+----------------------------------------------------------------------------------------
+-- Material shelf: limited supply per server, restocks over time
+----------------------------------------------------------------------------------------
+local shelf: { [string]: { n: number, t: number } } = {}
+
+-- Units of material `id` for sale right now.
+function MarketService.stock(id: string): number
+	local tier = math.clamp(Market.materialTier(id), 1, 3)
+	local max, every = Market.MATERIAL_STOCK[tier], Market.MATERIAL_RESTOCK[tier]
+	local s = shelf[id]
+	local t = now()
+	if not s then
+		s = { n = max, t = t }
+		shelf[id] = s
+	end
+	local gained = math.floor((t - s.t) / every)
+	if gained > 0 then
+		s.n = math.min(max, s.n + gained)
+		s.t = if s.n >= max then t else s.t + gained * every
+	end
+	return s.n
+end
+
+export type Quote = { items: { { id: string, name: string, n: number, price: number, stock: number } }, total: number, ok: boolean, why: string? }
+
+-- What buying `missing` (item id -> count) would cost, and whether the shelf has enough.
+function MarketService.quote(missing: { [string]: number }): Quote
+	local q: Quote = { items = {}, total = 0, ok = true, why = nil }
+	local ids = {}
+	for id in missing do
+		table.insert(ids, id)
+	end
+	table.sort(ids)
+	for _, id in ids do
+		local n = missing[id]
+		local price = Market.materialPrice(id)
+		local stock = if price then MarketService.stock(id) else 0
+		local def = Items.byId[id]
+		table.insert(q.items, { id = id, name = if def then def.name else id, n = n, price = (price or 0) * n, stock = stock })
+		q.total += (price or 0) * n
+		if not price then
+			q.ok, q.why = false, (if def then def.name else id) .. " can't be bought. Find it in loot."
+		elseif stock < n then
+			q.ok, q.why = false, "The market only has " .. stock .. " " .. (if def then def.name else id) .. " right now. More arrive soon."
+		end
+	end
+	return q
+end
+
+-- Take the quoted units off the shelf (call quote first and check ok).
+function MarketService.take(missing: { [string]: number })
+	for id, n in missing do
+		MarketService.stock(id)
+		local s = shelf[id]
+		if s then
+			s.n = math.max(0, s.n - n)
+		end
+	end
+end
+MarketService._shelf = shelf
 
 function MarketService.init(services: any)
 	S = services

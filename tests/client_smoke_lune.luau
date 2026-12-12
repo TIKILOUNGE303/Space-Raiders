@@ -79,6 +79,7 @@ end)
 local RS = place:GetService("ReplicatedStorage")
 local remotes = Instance.new("Folder"); remotes.Name = "Remotes"; remotes.Parent = RS
 for _, n in { "Profile", "Notify", "ExitShip", "OpenUI" } do local e = Instance.new("RemoteEvent"); e.Name = n; e.Parent = remotes end
+for _, n in { "OfferMaterials" } do local e = Instance.new("RemoteEvent"); e.Name = n; e.Parent = remotes end
 for _, n in { "SaveDesign", "LaunchShip", "BuyBlueprint", "CargoAction", "SetStationPaint", "GetProfile" } do local e = Instance.new("RemoteFunction"); e.Name = n; e.Parent = remotes end
 
 -- fake player
@@ -451,6 +452,19 @@ do
 	end
 	print("gear locker: buy", buys, "upgrade", ups)
 	assert(buys == 4 and ups == 3, "4 to buy (scatter, sword, shield, scanner), 3 owned (blaster, dash, booster)")
+end
+
+-- missing materials window: lists what to buy and offers Buy and Launch
+do
+	local BuyUI = req(Controllers.BuyMaterialsUI)
+	BuyUI.init()
+	BuyUI.show({ slot = 1, coins = 500, quote = { ok = true, total = 60, items = { { id = "cogs_1", name = "Cogs", n = 5, price = 60, stock = 40 } } } })
+	local buyBtn = nil
+	for _, c in BuyUI._content():GetDescendants() do
+		if c:IsA("TextButton") and string.find(c.Text, "Buy for 60") then buyBtn = c end
+	end
+	print("buy materials window:", buyBtn ~= nil)
+	assert(buyBtn, "offers to buy the missing cogs for 60 coins")
 end
 
 -- loot icons: a loose Decal left in Workspace ("Cogs_2.png") and one in ReplicatedStorage.ItemIcons

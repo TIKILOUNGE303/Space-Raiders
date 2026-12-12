@@ -360,6 +360,17 @@ do
 	local okSell, msgSell = Market._actions.sell(p3, data, "bag", 1)
 	print("trader:", okSell, msgSell)
 	assert(okSell and data.coins == 3 * MarketCfg.COPY_COINS[2] and #data.backpack.items == 0, "trader buys copies")
+	-- material shelf: 2x the sell price, limited supply that the buy takes from
+	local q = Market.quote({ cogs_1 = 5, metal_3 = 20 })
+	print("materials quote:", q.total, q.ok, q.why)
+	local Items = req(Shared.Config.Items)
+	assert(q.items[1].price == 5 * 2 * Items.byId.cogs_1.value, "cogs cost 2x their sell value")
+	assert(not q.ok, "only 8 advanced metal on the shelf, 20 is too many")
+	local q2 = Market.quote({ cogs_1 = 5 })
+	assert(q2.ok, "5 cogs are in stock")
+	local before = Market.stock("cogs_1")
+	Market.take({ cogs_1 = 5 })
+	assert(Market.stock("cogs_1") == before - 5, "buying takes from the shelf")
 end
 
 

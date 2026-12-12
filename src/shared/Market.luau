@@ -3,6 +3,7 @@
 -- 2 hours, paid in crystals. Also the trader's prices for spare blueprint copies.
 local Config = script.Parent:WaitForChild("Config")
 local Parts = require(Config:WaitForChild("Parts"))
+local Items = require(Config:WaitForChild("Items"))
 
 local Market = {}
 
@@ -66,6 +67,26 @@ end
 function Market.price(partId: string): number
 	local def = Parts.byId[partId]
 	return if def then Market.CRYSTAL_PRICE[math.clamp(def.tier, 1, 6)] else 999
+end
+
+-- Materials for sale (Ryan, Dec 12): when you're short on materials to build a ship you can
+-- buy the missing ones. Costs 2x what they sell for; each server has a limited supply that
+-- slowly restocks. Index = material tier (basic, refined, advanced).
+Market.MATERIAL_MARKUP = 2
+Market.MATERIAL_STOCK = { 40, 20, 8 } -- most the shelf holds
+Market.MATERIAL_RESTOCK = { 30, 90, 300 } -- seconds per unit restocked
+
+function Market.materialTier(id: string): number
+	return tonumber(string.match(id, "_(%d)$")) or 1
+end
+
+-- Coins for one unit of a material (nil if it isn't for sale).
+function Market.materialPrice(id: string): number?
+	local def = Items.byId[id]
+	if not def or def.category ~= "material" or def.value <= 0 then
+		return nil
+	end
+	return def.value * Market.MATERIAL_MARKUP
 end
 
 -- Trader value of one copy: coins, crystals.
