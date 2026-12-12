@@ -70,8 +70,9 @@ function RandomShim:NextNumber(a, b) a = a or 0; b = b or 1; return a + math.ran
 function RandomShim:NextInteger(a, b) return math.random(a, b) end
 env.Random = RandomShim
 env.RaycastParams = { new = function() return {} end }
+env.TweenInfo = { new = function() return {} end }
 -- expose standard globals
-for _, k in { "Vector3", "Vector2", "CFrame", "Color3", "UDim", "UDim2", "Enum", "NumberRange", "BrickColor", "Ray" } do
+for _, k in { "Vector3", "Vector2", "CFrame", "Color3", "UDim", "UDim2", "Enum", "NumberRange", "BrickColor", "Ray", "ColorSequence", "NumberSequence" } do
 	env[k] = roblox[k]
 end
 for k, v in { print = print, warn = print, pcall = pcall, error = error, assert = assert, type = type, typeof = typeof, tostring = tostring, tonumber = tonumber, pairs = pairs, ipairs = ipairs, table = table, string = string, math = math, setmetatable = setmetatable, select = select, next = next, os = os } do
@@ -147,3 +148,17 @@ local after = 0
 for _, c in game.Workspace:GetChildren() do if c.Name == "Bolt" then after += 1 end end
 print("bolts fired:", after - before)
 assert(after - before == 1, "one laser should fire one bolt")
+
+-- missile pod: a burst of rockets (no beam)
+local m2 = Parts.starterDesign()
+table.insert(m2.parts, { id = "missile_t1", x = 8, y = 2, z = 10, r = 0 })
+local mShip, _ = ShipAssembler.assemble(m2, o2)
+mShip.Parent = shipsFolder
+pcall(Weapon.init, { Ship = { get = function() return { model = mShip, root = mShip.PrimaryPart, seat = fakeSeat } end } })
+task.wait(0.5)
+Weapon.fire(shooter, nil)
+task.wait(0.4)
+local rockets = 0
+for _, c in game.Workspace:GetChildren() do if c.Name == "Rocket" then rockets += 1 end end
+print("rockets launched:", rockets, "(flight needs RunService.Heartbeat, which this emulator lacks)")
+assert(rockets == 4, "missile pod should fire a burst of 4 rockets")

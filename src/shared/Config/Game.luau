@@ -28,6 +28,10 @@ Game.Weapons = {
 	range = 400, -- studs
 	assistAngle = 18, -- degrees: targets inside this cone pull your shots onto them
 	freeAimAngle = 35, -- degrees: PC mouse aim allowed this far off your nose
+	missileBurst = 4, -- rockets per missile pod shot
+	missileGap = 0.07, -- seconds between rockets in a burst
+	missileSpeed = 180, -- studs/s
+	missileTurn = 4, -- how hard rockets steer toward an aim-assist target
 }
 
 -- Jetpack (everyone gets the T1 booster pack for free; better packs come from blueprints later)

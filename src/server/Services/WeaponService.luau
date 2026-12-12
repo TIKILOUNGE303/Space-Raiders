@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
@@ -74,7 +75,91 @@ local function bolt(from: Vector3, to: Vector3, color: Color3, thick: number)
 	Debris:AddItem(p, 0.09)
 end
 
-local function shipOf(inst: Instance): Model?
+local function boom(at: Vector3)
+	local p = Instance.new("Part")
+	p.Name = "Boom"
+	p.Shape = Enum.PartType.Ball
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Material = Enum.Material.Neon
+	p.Color = Color3.fromRGB(255, 200, 60)
+	p.Size = Vector3.one * 2.5
+	p.Position = at
+	p.Parent = workspace
+	local ok = pcall(function()
+		game:GetService("TweenService"):Create(p, TweenInfo.new(0.25), { Size = Vector3.one * 7, Transparency = 1 }):Play()
+	end)
+	Debris:AddItem(p, if ok then 0.3 else 0.15)
+end
+
+local shipOf: (Instance) -> Model?
+
+-- One small yellow rocket with a smoke trail. Flies fast, steers toward its target (aim
+-- assist), and pops in a little explosion where it hits.
+local function rocket(owner: Player, from: Vector3, dir: Vector3, target: Model?, damage: number, params: RaycastParams)
+	local body = Instance.new("Part")
+	body.Name = "Rocket"
+	body.Anchored = true
+	body.CanCollide = false
+	body.CanQuery = false
+	body.CanTouch = false
+	body.CastShadow = false
+	body.Material = Enum.Material.Neon
+	body.Color = Color3.fromRGB(255, 215, 70)
+	body.Size = Vector3.new(0.45, 0.45, 1.6)
+	body.CFrame = CFrame.lookAt(from, from + dir)
+	local a0 = Instance.new("Attachment")
+	a0.Position = Vector3.new(0, 0.2, 0.8)
+	a0.Parent = body
+	local a1 = Instance.new("Attachment")
+	a1.Position = Vector3.new(0, -0.2, 0.8)
+	a1.Parent = body
+	local trail = Instance.new("Trail")
+	trail.Attachment0 = a0
+	trail.Attachment1 = a1
+	trail.Lifetime = 0.35
+	trail.Color = ColorSequence.new(Color3.fromRGB(255, 220, 120), Color3.fromRGB(150, 150, 150))
+	trail.Transparency = NumberSequence.new(0.2, 1)
+	trail.Parent = body
+	body.Parent = workspace
+	local pos, vel = from, dir.Unit * W.missileSpeed
+	local travelled = 0
+	local conn: RBXScriptConnection? = nil
+	conn = RunService.Heartbeat:Connect(function(dt: number)
+		if target and target.Parent and target.PrimaryPart then
+			local want = ((target.PrimaryPart :: BasePart).Position - pos).Unit * W.missileSpeed
+			vel = vel:Lerp(want, math.min(1, dt * W.missileTurn))
+		end
+		local step = vel * dt
+		local hit = workspace:Raycast(pos, step, params)
+		travelled += step.Magnitude
+		if hit or travelled > W.range then
+			if conn then
+				conn:Disconnect()
+			end
+			local at = if hit then hit.Position else pos
+			body:Destroy()
+			boom(at)
+			if hit then
+				local victim = shipOf(hit.Instance)
+				if victim then
+					local hp = (victim:GetAttribute("Health") :: number?) or 0
+					victim:SetAttribute("Health", math.max(0, hp - damage))
+					victim:SetAttribute("LastHitBy", owner.UserId)
+				end
+			end
+			return
+		end
+		pos += step
+		body.CFrame = CFrame.lookAt(pos, pos + vel)
+	end)
+	Debris:AddItem(body, W.range / W.missileSpeed + 1)
+end
+
+function shipOf(inst: Instance): Model?
 	local node: Instance? = inst
 	while node and node.Parent do
 		if node:IsA("Model") and (node:GetAttribute("Health") ~= nil) and (node.Parent :: Instance).Name == "Ships" or (node:IsA("Model") and CollectionService:HasTag(node, "ShipTarget")) then
@@ -115,11 +200,25 @@ function WeaponService.fire(player: Player, aim: any)
 			local muzzle = (pr.CFrame * CFrame.new(0, 0, -pr.Size.Z / 2 - 0.5)).Position
 			local target = assistTarget(model, muzzle, wanted)
 			local dir = if target then ((target.PrimaryPart :: BasePart).Position - muzzle).Unit else wanted
+			fired += 1
+			if def.kind == "missile" then
+				-- a quick burst of rockets instead of a beam (damage split between them)
+				local n = W.missileBurst
+				for i = 1, n do
+					local spread = CFrame.Angles((math.random() - 0.5) * 0.08, (math.random() - 0.5) * 0.08, 0)
+					local d2 = (CFrame.lookAt(Vector3.zero, dir) * spread).LookVector
+					task.delay((i - 1) * W.missileGap, function()
+						if pr.Parent then
+							local m2 = (pr.CFrame * CFrame.new((i % 2 - 0.5) * 0.8, 0, -pr.Size.Z / 2 - 0.5)).Position
+							rocket(player, m2, d2, target, def.damage / n, params)
+						end
+					end)
+				end
+				continue
+			end
 			local hit = workspace:Raycast(muzzle, dir * W.range, params)
 			local endPos = if hit then hit.Position else muzzle + dir * W.range
-			local isMissile = def.kind == "missile"
-			bolt(muzzle, endPos, if isMissile then Color3.fromRGB(255, 150, 60) else Color3.fromRGB(255, 70, 90), if isMissile then 0.8 else 0.35)
-			fired += 1
+			bolt(muzzle, endPos, Color3.fromRGB(255, 70, 90), 0.35)
 			if hit then
 				local victim = shipOf(hit.Instance)
 				if victim then
