@@ -11,6 +11,7 @@ local StationConfig = require(Config:WaitForChild("Station"))
 local CargoGrid = require(Shared:WaitForChild("CargoGrid"))
 local Util = require(Shared:WaitForChild("Util"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local WorldArt = require(Shared:WaitForChild("WorldArt"))
 
 local CrateService = {}
 local S: any
@@ -143,6 +144,13 @@ function CrateService.setup(owner: Player)
 			siren.Color = Color3.fromRGB(255, 160, 40)
 			siren.Material = Enum.Material.Neon
 			siren.Parent = m
+		end
+		do
+			local hide: { BasePart } = { box, band }
+			if c.alarm then
+				-- keep the built-in siren light; the imported crate goes under it
+			end
+			pcall(WorldArt.skin, m, "StorageCrate_" .. (c.size or "S"), cf, box.Size * 1.05, hide, glow.Color)
 		end
 		-- raiders: hold to break it open
 		local pp = Instance.new("ProximityPrompt")

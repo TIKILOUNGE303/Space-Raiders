@@ -14,6 +14,7 @@ local Items = require(Config:WaitForChild("Items"))
 local CargoGrid = require(Shared:WaitForChild("CargoGrid"))
 local Util = require(Shared:WaitForChild("Util"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local WorldArt = require(Shared:WaitForChild("WorldArt"))
 
 local FarmService = {}
 local S: any
@@ -45,6 +46,15 @@ local function notify(player: Player, text: string, kind: string?)
 end
 
 local function plantModel(seedId: string, cf: CFrame, g: number): Model
+	-- imported plant model for this growth stage (Plant_Glowmoss_S1..S4), if there is one
+	local base = string.gsub(seedId, "^seed_", "")
+	local stageN = if g >= 1 then 4 elseif g >= 0.5 then 3 elseif g >= 0.25 then 2 else 1
+	local art = WorldArt.clone("Plant_" .. string.upper(base:sub(1, 1)) .. base:sub(2) .. "_S" .. stageN)
+	if art and art.PrimaryPart then
+		art:PivotTo(cf * CFrame.new(0, art.PrimaryPart.Size.Y / 2, 0))
+		art.Name = "Plant"
+		return art
+	end
 	local seed = (Game.Farm.seeds :: any)[seedId]
 	local plantDef = seed and Items.byId[seed.plant]
 	local color = if plantDef then Util.color(plantDef.color) else Color3.fromRGB(90, 255, 180)

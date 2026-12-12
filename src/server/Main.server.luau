@@ -178,6 +178,15 @@ local function attachBoosterPack(character: Model)
 		flame.Transparency = 1
 	end
 	piece("Light", Vector3.new(0.9, 0.12, 0.05), back * CFrame.new(0, 0.4, 0.31), light, Enum.Material.Neon)
+	-- imported booster pack model (Jetpack_T1), if there is one; flames stay
+	local hide = {}
+	for _, p in pack:GetChildren() do
+		if p:IsA("BasePart") and p.Name ~= "Flame" then
+			table.insert(hide, p)
+		end
+	end
+	local WorldArt = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("WorldArt"))
+	pcall(WorldArt.skin, pack, "Jetpack_T1", back * CFrame.new(0, 0, 0.15), Vector3.new(3.2, 2.9, 1.55) * 0.6, hide, light, torso)
 	pack.Parent = character
 end
 

@@ -11,6 +11,7 @@ local StationConfig = require(Config:WaitForChild("Station"))
 local Util = require(Shared:WaitForChild("Util"))
 local CargoGrid = require(Shared:WaitForChild("CargoGrid"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local WorldArt = require(Shared:WaitForChild("WorldArt"))
 
 local StationService = {}
 
@@ -239,11 +240,22 @@ local function buildDefense(model: Model, cf: CFrame, module: any, accent: Color
 	for i = 1, count do
 		local a = 45 + (i - 1) * (360 / count)
 		local tcf = cf * CFrame.Angles(0, -math.rad(a), 0) * CFrame.new(0, 0, -(DECK_RADIUS - 3))
-		cylinder(model, tcf * CFrame.new(0, 1.5, 0), 3, 3, TRIM, Enum.Material.Metal)
+		local post = cylinder(model, tcf * CFrame.new(0, 1.5, 0), 3, 3, TRIM, Enum.Material.Metal)
 		local head = part(model, tcf * CFrame.new(0, 3.8, 0), Vector3.new(2.6, 1.8, 2.6), accent, Enum.Material.Metal)
 		head.Name = "TurretHead"
-		part(model, tcf * CFrame.new(0, 3.8, -2), Vector3.new(0.5, 0.5, 2.4), TRIM, Enum.Material.Metal, { CanCollide = false })
-		part(model, tcf * CFrame.new(0, 4.8, 0), Vector3.new(1, 0.2, 1), light, Enum.Material.Neon, { CanCollide = false })
+		-- barrel and light ride on the head so they turn with it
+		local barrel = part(model, tcf * CFrame.new(0, 3.8, -2), Vector3.new(0.5, 0.5, 2.4), TRIM, Enum.Material.Metal, { CanCollide = false, Anchored = false })
+		local lamp = part(model, tcf * CFrame.new(0, 4.8, 0), Vector3.new(1, 0.2, 1), light, Enum.Material.Neon, { CanCollide = false, Anchored = false })
+		for _, piece in { barrel, lamp } do
+			local w = Instance.new("WeldConstraint")
+			w.Part0 = head
+			w.Part1 = piece
+			w.Parent = piece
+		end
+		-- imported turret models, if there are any
+		local tier = math.clamp(module.tier, 1, 5)
+		pcall(WorldArt.skin, model, "Turret_Base_T" .. tier, tcf * CFrame.new(0, 1.25, 0), Vector3.new(3.95, 2.45, 3.95), { post })
+		pcall(WorldArt.skin, model, "Turret_Head_T" .. tier, head.CFrame * CFrame.new(0, 0, -1.2), Vector3.new(3.65, 2.8, 6.9), { head, barrel, lamp }, light, head)
 		table.insert(heads, head)
 	end
 	return heads

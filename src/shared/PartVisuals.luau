@@ -429,6 +429,17 @@ end
 
 -- Server, at startup: tidies imported models into ReplicatedStorage.PartModels so they are
 -- found even if they were left in Workspace or loose in ReplicatedStorage. Prints a report.
+-- World art names (drones, blasters, crates, plants, turrets...) that WorldArt can use.
+local WORLD_PREFIXES = { "drone_guardian_", "blaster_", "jetpack_", "crate_", "storagecrate_", "plant_", "turret_", "mod_", "market_", "wreck_" }
+local function isWorldArt(key: string): boolean
+	for _, pre in WORLD_PREFIXES do
+		if key:sub(1, #pre) == pre then
+			return true
+		end
+	end
+	return false
+end
+
 function PartVisuals.gatherModels()
 	local needed: { [string]: boolean } = {}
 	for _, def in Parts.list do
@@ -449,7 +460,7 @@ function PartVisuals.gatherModels()
 		end
 		for _, child in container:GetChildren() do
 			local d: any = child
-			if (d:IsA("Model") or d:IsA("BasePart")) and needed[meshKey(d.Name)] then
+			if (d:IsA("Model") or d:IsA("BasePart")) and (needed[meshKey(d.Name)] or isWorldArt(meshKey(d.Name))) then
 				if d:IsA("BasePart") then
 					d.Anchored = true
 				end
@@ -468,6 +479,13 @@ function PartVisuals.gatherModels()
 		print(string.format("[PartModels] moved %d imported models into ReplicatedStorage.PartModels", moved))
 	end
 	print(string.format("[PartModels] 3D models found for %d of %d part models.", r.found, r.needed))
+	local world = 0
+	for key in getIndex() do
+		if isWorldArt(key) then
+			world += 1
+		end
+	end
+	print(string.format("[PartModels] world models (drones, crates, plants, turrets, blaster...): %d found", world))
 	if r.found < r.needed then
 		local hint = PartVisuals.meshHint(nil)
 		print("[PartModels] " .. (hint or ("Missing for example: " .. tostring(r.missingExample))))

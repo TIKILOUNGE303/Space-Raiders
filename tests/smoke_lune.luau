@@ -343,6 +343,27 @@ do
 end
 
 
+-- imported world art: a Crate_S model in PartModels replaces the built-in loot crate look
+do
+	local folderPM = RS:FindFirstChild("PartModels") or Instance.new("Folder")
+	folderPM.Name = "PartModels"; folderPM.Parent = RS
+	local art = Instance.new("Model"); art.Name = "Crate_S"
+	local main = Instance.new("Part"); main.Name = "Crate_S_Main"; main.Size = Vector3.new(2, 1.8, 2.1); main.CFrame = roblox.CFrame.new(50, 0, 0); main.Parent = art
+	local lightP = Instance.new("Part"); lightP.Name = "Crate_S_Light"; lightP.Size = Vector3.new(2, 0.2, 0.2); lightP.CFrame = roblox.CFrame.new(50, 0.5, -1); lightP.Parent = art
+	local bnd = Instance.new("Part"); bnd.Name = "Crate_S_Bounds"; bnd.Size = Vector3.new(2, 1.8, 2.1); bnd.CFrame = roblox.CFrame.new(50, 0, 0); bnd.Parent = art
+	art.Parent = folderPM
+	local WorldArt = req(Shared.WorldArt)
+	local c = WorldArt.clone("crate_s")
+	assert(c and c.PrimaryPart and c.PrimaryPart.Name == "Root", "WorldArt should find Crate_S case-insensitively")
+	local Loot = req(Services.LootService)
+	local crate = Loot.spawnCrate(roblox.CFrame.new(0, 900, 0), { { id = "cogs_1", n = 1 } }, nil)
+	local skinned = crate:FindFirstChild("Crate_S")
+	print("world art: crate skinned", skinned ~= nil, "box hidden", crate.Box.Transparency)
+	assert(skinned and crate.Box.Transparency == 1, "loot crate should use the imported Crate_S model")
+	art:Destroy()
+end
+
+
 -- parties: invite, accept, partners can't raid each other, leave
 do
 	local Party = req(Services.PartyService)

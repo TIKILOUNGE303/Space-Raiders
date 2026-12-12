@@ -12,6 +12,7 @@ local Tiers = require(Config:WaitForChild("Tiers"))
 local CargoGrid = require(Shared:WaitForChild("CargoGrid"))
 local Util = require(Shared:WaitForChild("Util"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local WorldArt = require(Shared:WaitForChild("WorldArt"))
 
 local LootService = {}
 
@@ -139,8 +140,10 @@ local function makeCrate(cf: CFrame, contents: { Content }, opts: CrateOptions?)
 	box.Anchored = true
 	box.Parent = model
 	model.PrimaryPart = box
+	local decos: { BasePart } = { box }
 	local function deco(size: Vector3, offset: CFrame, color: Color3, material: Enum.Material)
 		local p = Instance.new("Part")
+		table.insert(decos, p)
 		p.Size = size * scale
 		p.CFrame = cf * (offset - offset.Position + offset.Position * scale)
 		p.Color = color
@@ -157,6 +160,10 @@ local function makeCrate(cf: CFrame, contents: { Content }, opts: CrateOptions?)
 	deco(Vector3.new(3.1, 0.2, 0.3), CFrame.new(0, 0.3, 1.45), glow, Enum.Material.Neon)
 	deco(Vector3.new(0.3, 0.2, 3.1), CFrame.new(1.45, 0.3, 0), glow, Enum.Material.Neon)
 	deco(Vector3.new(0.3, 0.2, 3.1), CFrame.new(-1.45, 0.3, 0), glow, Enum.Material.Neon)
+	-- imported crate model, if there is one (Crate_S/M/L by tier, Crate_Legendary)
+	local tierN = crateTier(contents)
+	local artName = if o.legendary then "Crate_Legendary" elseif tierN >= 5 then "Crate_L" elseif tierN >= 3 then "Crate_M" else "Crate_S"
+	pcall(WorldArt.skin, model, artName, cf, box.Size * 1.05, decos, glow)
 	local light = Instance.new("PointLight")
 	light.Color = glow
 	light.Range = if o.legendary then 30 else 10

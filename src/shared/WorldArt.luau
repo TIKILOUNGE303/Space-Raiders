@@ -56,9 +56,13 @@ function WorldArt.clone(name: string, opts: Options?): Model?
 			local want = o.size :: Vector3
 			local fit = math.min(want.X / boxSize.X, want.Y / boxSize.Y, want.Z / boxSize.Z)
 			if math.abs(fit - 1) > 0.02 then
-				src:ScaleTo(src:GetScale() * fit)
-				boxSize *= fit
-				boxCF = if bounds then bounds.CFrame else src:GetBoundingBox()
+				local scaled = pcall(function()
+					src:ScaleTo(src:GetScale() * fit)
+				end)
+				if scaled then
+					boxSize *= fit
+					boxCF = if bounds then bounds.CFrame else src:GetBoundingBox()
+				end
 			end
 		end
 		local out = Instance.new("Model")
@@ -115,6 +119,41 @@ function WorldArt.clone(name: string, opts: Options?): Model?
 		return nil
 	end
 	return result
+end
+
+-- Swap a built-in look for the imported model `name` if Ryan has imported it.
+-- Places the art at `cf` (box centre), hides the `hide` parts (they keep collisions and
+-- prompts), and welds the art to `weldTo` when that part moves (turret heads, characters).
+-- Returns the art, or nil when there's no imported model (built-in look stays).
+function WorldArt.skin(parent: Instance, name: string, cf: CFrame, size: Vector3?, hide: { BasePart }, light: Color3?, weldTo: BasePart?): Model?
+	local art = WorldArt.clone(name, { size = size, light = light, anchored = weldTo == nil })
+	if not art then
+		return nil
+	end
+	art:PivotTo(cf)
+	if weldTo then
+		local w = Instance.new("WeldConstraint")
+		w.Part0 = weldTo
+		w.Part1 = art.PrimaryPart :: BasePart
+		w.Parent = art.PrimaryPart :: BasePart
+		for _, d in art:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.CanCollide = false
+				d.CanQuery = false
+				d.Massless = true
+			end
+		end
+	end
+	art.Parent = parent
+	for _, p in hide do
+		p.Transparency = 1
+		for _, d in p:GetChildren() do
+			if d:IsA("Decal") then
+				(d :: Decal).Transparency = 1
+			end
+		end
+	end
+	return art
 end
 
 return WorldArt
