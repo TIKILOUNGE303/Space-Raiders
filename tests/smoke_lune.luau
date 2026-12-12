@@ -24,6 +24,9 @@ roblox.implementMethod("RunService", "IsServer", function() return true end)
 roblox.implementMethod("CollectionService", "GetTagged", function() return {} end)
 roblox.implementMethod("CollectionService", "HasTag", function() return false end)
 roblox.implementMethod("Debris", "AddItem", function() end)
+local function stubSignal() return { Connect = function() return { Disconnect = function() end } end } end
+roblox.implementProperty("ProximityPrompt", "Triggered", function() return stubSignal() end)
+roblox.implementMethod("Players", "GetPlayers", function() return {} end)
 roblox.implementMethod("Model", "GetPivot", function(self)
 	if self.PrimaryPart then
 		local ok, off = pcall(function() return self.PrimaryPart.PivotOffset end)
@@ -173,3 +176,32 @@ do
 	assert(last.id == "paint_can", "top roll should drop the paint")
 	print("wreck drops:", first.id, first.data, last.id, last.data)
 end
+
+-- loot areas and the crash-site event
+do
+	local Loot = req(Services.LootService)
+	local POI = req(Services.POIService)
+	POI.init({ Loot = Loot, Data = { get = function() return nil end } })
+	local markersF = game.Workspace:FindFirstChild("Markers")
+	local names = {}
+	for _, m in markersF:GetChildren() do table.insert(names, m.Name) end
+	print("places:", table.concat(names, ", "))
+	assert(#names >= 7, "expected 7 places")
+	local crates = 0
+	for _, c in game.Workspace.Loot:GetChildren() do
+		if c:GetAttribute("Area") then crates += 1 end
+	end
+	print("area crates:", crates)
+	assert(crates >= 20, "areas should fill with crates")
+	local site = POI.startCrash()
+	assert(site, "crash event should start")
+	local legend = game.Workspace.Loot:FindFirstChild("LegendaryCrate")
+	assert(legend, "crash site should have a legendary cache")
+	local ev = 0
+	for _, m in markersF:GetChildren() do if m:GetAttribute("MarkerKind") == "event" then ev += 1 end end
+	print("crash site markers:", ev, "legendary contents roll ok")
+	assert(ev == 1, "crash site should be on the compass")
+end
+
+print("smoke OK")
+process.exit(0)

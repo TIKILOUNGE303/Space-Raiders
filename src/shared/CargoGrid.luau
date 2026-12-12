@@ -89,12 +89,12 @@ function CargoGrid.add(hold: Hold, rows: number, id: string, n: number, data: st
 		return 0
 	end
 	local left = n
-	if data == nil then
+	if def.stack > 1 then
 		for _, e in hold.items do
 			if left <= 0 then
 				break
 			end
-			if e.id == id and e.data == nil and e.n < def.stack then
+			if e.id == id and e.data == data and e.n < def.stack then
 				local add = math.min(def.stack - e.n, left)
 				e.n += add
 				left -= add
@@ -107,7 +107,8 @@ function CargoGrid.add(hold: Hold, rows: number, id: string, n: number, data: st
 			break
 		end
 		local add = math.min(def.stack, left)
-		table.insert(hold.items, { id = id, x = x :: number, y = y :: number, r = r :: number, n = add, data = data })
+		local entry: any = { id = id, x = x :: number, y = y :: number, r = r :: number, n = add, data = data }
+		table.insert(hold.items, entry)
 		left -= add
 	end
 	return n - left

@@ -356,3 +356,6 @@ do
 	print("compass base marker:", Compass._markers.base.Visible, Compass._markers.base.Text)
 	assert(Compass._markers.base.Visible and Compass._markers.base.Text:find("BASE"), "compass should point to base")
 end
+
+print("client smoke OK")
+process.exit(0)

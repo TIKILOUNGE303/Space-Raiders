@@ -1,0 +1,592 @@
+--!strict
+-- Loot areas around the world and crash-site events.
+--
+-- Areas (always there, crates refill over time):
+--   * Derelict wrecks floating in the asteroid belt
+--   * Rundown outpost on the grey moon
+--   * Crystal cave on the red moon (on foot only: ships don't fit)
+--   * Alien ruins on the blue moon
+--   * Ember, a second planet, with a mining camp and its own cave
+--   * A frozen wreck on the ice moon
+-- Crystal deposits in caves and ruins can be mined (hold "Mine") and regrow.
+--
+-- Events: every few minutes a ship crashes somewhere in the belt. Everyone is told, the site
+-- shows on the compass, and the first to grab its legendary cache wins the big loot.
+--
+-- Every place and event gets a marker part in workspace.Markers (attributes MarkerText,
+-- MarkerColor, MarkerKind) that the client compass shows.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = Shared:WaitForChild("Config")
+local Game = require(Config:WaitForChild("Game"))
+local CargoGrid = require(Shared:WaitForChild("CargoGrid"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+
+local POIService = {}
+
+local S: any
+local rng = Random.new()
+local folder: Folder
+local markers: Folder
+
+local ROCK = Color3.fromRGB(96, 88, 84)
+local DARK = Color3.fromRGB(40, 42, 48)
+local METAL = Color3.fromRGB(110, 118, 128)
+local RUST = Color3.fromRGB(140, 86, 52)
+
+-- Places (moons and planet) shared with WorldService: center, size, name.
+POIService.BODIES = {
+	outpostMoon = { pos = Vector3.new(1900, 700, -400), size = 300, color = Color3.fromRGB(170, 170, 185), name = "Grey Moon" },
+	caveMoon = { pos = Vector3.new(-1700, 520, 1300), size = 220, color = Color3.fromRGB(190, 120, 90), name = "Red Moon" },
+	ruinsMoon = { pos = Vector3.new(-500, 950, -2000), size = 260, color = Color3.fromRGB(120, 140, 200), name = "Blue Moon" },
+	iceMoon = { pos = Vector3.new(2300, 1150, 1500), size = 200, color = Color3.fromRGB(200, 230, 245), name = "Ice Moon" },
+	ember = { pos = Vector3.new(3000, 150, 2400), size = 1000, color = Color3.fromRGB(170, 70, 40), name = "Ember" },
+}
+
+local function part(parent: Instance, props: { [string]: any }): BasePart
+	local className = props.ClassName or "Part"
+	local p = Instance.new(className) :: BasePart
+	p.Anchored = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	for k, v in props do
+		if k ~= "ClassName" then
+			(p :: any)[k] = v
+		end
+	end
+	p.Parent = parent
+	return p
+end
+
+local function marker(pos: Vector3, text: string, color: Color3, kind: string): BasePart
+	local m = part(markers, {
+		Name = text,
+		Size = Vector3.new(1, 1, 1),
+		Position = pos,
+		Transparency = 1,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+	})
+	m:SetAttribute("MarkerText", text)
+	m:SetAttribute("MarkerColor", color)
+	m:SetAttribute("MarkerKind", kind)
+	return m
+end
+
+-- Where a crate sits on whatever is below `pos` (so it never ends up inside a rock).
+local function groundSpot(pos: Vector3, within: Instance): CFrame
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { within }
+	local hit = workspace:Raycast(pos + Vector3.new(0, 40, 0), Vector3.new(0, -120, 0), params)
+	if hit then
+		return CFrame.new(hit.Position + Vector3.new(0, 1.3, 0))
+	end
+	return CFrame.new(pos)
+end
+
+-- Flat landing disc on top of a round body. Returns the top center (ground level).
+local function pad(parent: Instance, body: any, diameter: number, color: Color3): Vector3
+	local top = body.pos + Vector3.new(0, body.size / 2, 0)
+	local disc = part(parent, {
+		Name = "Pad",
+		Size = Vector3.new(6, diameter, diameter),
+		CFrame = CFrame.new(top - Vector3.new(0, 1.5, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = color,
+		Material = Enum.Material.Slate,
+	})
+	;(disc :: Part).Shape = Enum.PartType.Cylinder
+	return top + Vector3.new(0, 1.5, 0)
+end
+
+local function body(parent: Instance, b: any)
+	local p = part(parent, {
+		Name = b.name,
+		Size = Vector3.one * b.size,
+		Position = b.pos,
+		Color = b.color,
+		Material = if b.size > 600 then Enum.Material.Basalt else Enum.Material.Slate,
+	})
+	;(p :: Part).Shape = Enum.PartType.Ball
+end
+
+----------------------------------------------------------------------------------------
+-- Crystal deposits (mine for crystal shards; they regrow)
+----------------------------------------------------------------------------------------
+local function deposit(parent: Instance, cf: CFrame)
+	local m = Instance.new("Model")
+	m.Name = "CrystalDeposit"
+	local colors = { Color3.fromRGB(212, 107, 255), Color3.fromRGB(80, 230, 255) }
+	local crystals: { BasePart } = {}
+	local base = part(m, { Name = "Base", Size = Vector3.new(4, 1.2, 4), CFrame = cf, Color = DARK, Material = Enum.Material.Basalt })
+	for i = 1, 4 do
+		local c = part(m, {
+			ClassName = "WedgePart",
+			Name = "Crystal",
+			Size = Vector3.new(1.2, rng:NextNumber(2.5, 4.5), 1.6),
+			CFrame = cf * CFrame.new(rng:NextNumber(-1.2, 1.2), 2, rng:NextNumber(-1.2, 1.2)) * CFrame.Angles(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0, 6.2), rng:NextNumber(-0.3, 0.3)),
+			Color = colors[(i % 2) + 1],
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+		})
+		table.insert(crystals, c)
+	end
+	local light = Instance.new("PointLight")
+	light.Color = colors[1]
+	light.Range = 14
+	light.Brightness = 2
+	light.Parent = base
+	local pp = Instance.new("ProximityPrompt")
+	pp.ActionText = "Mine"
+	pp.ObjectText = "Crystal Deposit"
+	pp.HoldDuration = 2
+	pp.MaxActivationDistance = 12
+	pp.RequiresLineOfSight = false
+	pp.Parent = base
+	pp.Triggered:Connect(function(player: Player)
+		local data = S.Data.get(player)
+		if not data or not pp.Enabled then
+			return
+		end
+		local n = rng:NextInteger(1, 2)
+		local added = CargoGrid.add(data.backpack, S.Data.backpackRows(data), "crystal_shard", n)
+		if added == 0 then
+			Remotes.event("Notify"):FireClient(player, "Your bag is full!", "bad")
+			return
+		end
+		Remotes.event("Notify"):FireClient(player, "+" .. added .. " Crystal Shard", "good")
+		S.Data.addXP(player, 6)
+		S.Data.push(player)
+		pp.Enabled = false
+		light.Enabled = false
+		for _, c in crystals do
+			c.Transparency = 1
+		end
+		task.delay(Game.Areas.depositRespawn, function()
+			pp.Enabled = true
+			light.Enabled = true
+			for _, c in crystals do
+				c.Transparency = 0
+			end
+		end)
+	end)
+	m.Parent = parent
+end
+
+----------------------------------------------------------------------------------------
+-- Building blocks
+----------------------------------------------------------------------------------------
+
+-- A broken ship hull lying at `cf` (ground level). Returns spots for crates around it.
+local function wreck(parent: Instance, cf: CFrame, scale: number, burning: boolean): { Vector3 }
+	local m = Instance.new("Model")
+	m.Name = "Wreck"
+	local tilt = cf * CFrame.Angles(math.rad(8), 0, math.rad(-12))
+	part(m, { Name = "Hull", Size = Vector3.new(10, 6, 30) * scale, CFrame = tilt * CFrame.new(0, 3 * scale, 0), Color = METAL, Material = Enum.Material.Metal })
+	part(m, { ClassName = "WedgePart", Name = "Nose", Size = Vector3.new(10, 6, 10) * scale, CFrame = tilt * CFrame.new(0, 3 * scale, -20 * scale), Color = METAL, Material = Enum.Material.Metal })
+	part(m, { Name = "Stripe", Size = Vector3.new(10.2, 1, 22) * scale, CFrame = tilt * CFrame.new(0, 4.5 * scale, 2 * scale), Color = RUST, Material = Enum.Material.CorrodedMetal })
+	part(m, { Name = "Canopy", Size = Vector3.new(7, 3, 6) * scale, CFrame = tilt * CFrame.new(0, 7 * scale, -10 * scale), Color = Color3.fromRGB(60, 120, 150), Material = Enum.Material.Glass, Transparency = 0.4 })
+	part(m, { Name = "Wing", Size = Vector3.new(16, 1, 9) * scale, CFrame = tilt * CFrame.new(-12 * scale, 2 * scale, 4 * scale) * CFrame.Angles(0, 0, math.rad(-18)), Color = DARK, Material = Enum.Material.Metal })
+	part(m, { Name = "BrokenWing", Size = Vector3.new(9, 1, 8) * scale, CFrame = cf * CFrame.new(18 * scale, 0.6 * scale, 10 * scale) * CFrame.Angles(math.rad(10), math.rad(30), math.rad(70)), Color = DARK, Material = Enum.Material.Metal })
+	for _, sx in { -2.5, 2.5 } do
+		local e = part(m, { Name = "Engine", Size = Vector3.new(8, 4.2, 4.2) * scale, CFrame = tilt * CFrame.new(sx * scale, 3 * scale, 17 * scale) * CFrame.Angles(0, math.rad(90), 0), Color = DARK, Material = Enum.Material.Metal })
+		;(e :: Part).Shape = Enum.PartType.Cylinder
+	end
+	-- debris
+	for _ = 1, 6 do
+		part(m, {
+			Name = "Debris",
+			Size = Vector3.new(rng:NextNumber(1, 3), rng:NextNumber(0.4, 1.2), rng:NextNumber(1, 4)) * scale,
+			CFrame = cf * CFrame.new(rng:NextNumber(-16, 16) * scale, 0.4, rng:NextNumber(-20, 24) * scale) * CFrame.Angles(rng:NextNumber(-0.5, 0.5), rng:NextNumber(0, 6), rng:NextNumber(-0.5, 0.5)),
+			Color = if rng:NextNumber() < 0.5 then METAL else RUST,
+			Material = Enum.Material.Metal,
+			CanCollide = false,
+		})
+	end
+	if burning then
+		local hull = m:FindFirstChild("Hull") :: BasePart
+		local fire = Instance.new("Fire")
+		fire.Size = 12
+		fire.Heat = 12
+		fire.Parent = hull
+		local smoke = Instance.new("Smoke")
+		smoke.RiseVelocity = 12
+		smoke.Size = 6
+		smoke.Opacity = 0.25
+		smoke.Parent = hull
+	end
+	m.Parent = parent
+	return {
+		(cf * CFrame.new(-8 * scale, 0, -6 * scale)).Position,
+		(cf * CFrame.new(9 * scale, 0, -2 * scale)).Position,
+		(cf * CFrame.new(-4 * scale, 0, 22 * scale)).Position,
+		(cf * CFrame.new(10 * scale, 0, 18 * scale)).Position,
+	}
+end
+
+-- Floating rock slab in space for a wreck to sit on. Returns its top-center (ground level).
+local function slab(parent: Instance, center: Vector3, size: number): Vector3
+	local m = Instance.new("Model")
+	m.Name = "Slab"
+	part(m, { Name = "Top", Size = Vector3.new(size, 4, size * 1.2), CFrame = CFrame.new(center) * CFrame.Angles(0, rng:NextNumber(0, 6), 0), Color = ROCK, Material = Enum.Material.Basalt })
+	for _ = 1, 3 do
+		part(m, {
+			Name = "Rock",
+			Size = Vector3.new(size * rng:NextNumber(0.4, 0.7), size * rng:NextNumber(0.25, 0.45), size * rng:NextNumber(0.4, 0.7)),
+			CFrame = CFrame.new(center + Vector3.new(rng:NextNumber(-size * 0.2, size * 0.2), -size * 0.18, rng:NextNumber(-size * 0.2, size * 0.2))) * CFrame.Angles(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, 6), rng:NextNumber(-0.4, 0.4)),
+			Color = ROCK,
+			Material = Enum.Material.Slate,
+		})
+	end
+	m.Parent = parent
+	return center + Vector3.new(0, 2, 0)
+end
+
+local function hut(parent: Instance, cf: CFrame, w: number, d: number, color: Color3)
+	local h = 9
+	-- back + sides, open front facing -Z
+	part(parent, { Name = "Wall", Size = Vector3.new(w, h, 1), CFrame = cf * CFrame.new(0, h / 2, d / 2), Color = color, Material = Enum.Material.CorrodedMetal })
+	part(parent, { Name = "Wall", Size = Vector3.new(1, h, d), CFrame = cf * CFrame.new(-w / 2, h / 2, 0), Color = color, Material = Enum.Material.CorrodedMetal })
+	part(parent, { Name = "Wall", Size = Vector3.new(1, h, d), CFrame = cf * CFrame.new(w / 2, h / 2, 0), Color = color, Material = Enum.Material.CorrodedMetal })
+	part(parent, { Name = "Roof", Size = Vector3.new(w + 2, 1, d + 2), CFrame = cf * CFrame.new(0, h + 0.5, 0) * CFrame.Angles(math.rad(-6), 0, 0), Color = RUST, Material = Enum.Material.CorrodedMetal })
+	part(parent, { Name = "Lamp", Size = Vector3.new(w * 0.6, 0.3, 0.3), CFrame = cf * CFrame.new(0, h - 0.6, -d / 2 + 0.6), Color = Color3.fromRGB(255, 190, 90), Material = Enum.Material.Neon, CanCollide = false })
+end
+
+-- Cave: a rocky hill with a narrow tunnel (people fit, ships don't) into a dark chamber.
+-- `cf` = entrance at ground level, tunnel runs toward +Z. Returns inside spots + deposit spots.
+local function cave(parent: Instance, cf: CFrame): ({ Vector3 }, { CFrame })
+	local m = Instance.new("Model")
+	m.Name = "Cave"
+	local W, H, L = 7, 9, 26 -- tunnel
+	local CW, CH, CL = 34, 16, 30 -- chamber
+	local rock = Color3.fromRGB(80, 66, 60)
+	local function wall(size: Vector3, offset: CFrame)
+		part(m, { Name = "CaveRock", Size = size, CFrame = cf * offset, Color = rock, Material = Enum.Material.Slate })
+	end
+	-- floor
+	wall(Vector3.new(CW + 4, 2, L + CL + 4), CFrame.new(0, -1, (L + CL) / 2))
+	-- tunnel walls + ceiling
+	wall(Vector3.new(6, H, L), CFrame.new(-(W / 2 + 3), H / 2, L / 2))
+	wall(Vector3.new(6, H, L), CFrame.new(W / 2 + 3, H / 2, L / 2))
+	wall(Vector3.new(W + 12, 6, L), CFrame.new(0, H + 3, L / 2))
+	-- chamber walls + ceiling
+	wall(Vector3.new(6, CH, CL), CFrame.new(-(CW / 2 + 3), CH / 2, L + CL / 2))
+	wall(Vector3.new(6, CH, CL), CFrame.new(CW / 2 + 3, CH / 2, L + CL / 2))
+	wall(Vector3.new(CW + 12, CH, 6), CFrame.new(0, CH / 2, L + CL + 3))
+	wall(Vector3.new((CW - W) / 2, CH, 6), CFrame.new(-(W / 2 + (CW - W) / 4), CH / 2, L + 3))
+	wall(Vector3.new((CW - W) / 2, CH, 6), CFrame.new(W / 2 + (CW - W) / 4, CH / 2, L + 3))
+	wall(Vector3.new(CW + 12, 6, CL + 6), CFrame.new(0, CH + 3, L + CL / 2))
+	-- outside: lumpy hill so it reads as a cave
+	for i = 1, 7 do
+		part(m, {
+			Name = "Hill",
+			Size = Vector3.new(rng:NextNumber(18, 30), rng:NextNumber(12, 22), rng:NextNumber(18, 30)),
+			CFrame = cf * CFrame.new(rng:NextNumber(-24, 24), CH + rng:NextNumber(-2, 6), L + rng:NextNumber(-6, CL)) * CFrame.Angles(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0, 6), rng:NextNumber(-0.3, 0.3)),
+			Color = rock,
+			Material = Enum.Material.Rock,
+		})
+		if i <= 2 then
+			part(m, {
+				Name = "Hill",
+				Size = Vector3.new(14, 14, 10),
+				CFrame = cf * CFrame.new((i == 1 and -1 or 1) * (W / 2 + 8), 6, 2) * CFrame.Angles(0, rng:NextNumber(-0.4, 0.4), 0),
+				Color = rock,
+				Material = Enum.Material.Rock,
+			})
+		end
+	end
+	-- glowing mushrooms along the tunnel so it isn't pitch black
+	for z = 6, L - 2, 8 do
+		local g = part(m, { Name = "Glow", Size = Vector3.new(0.8, 0.8, 0.8), CFrame = cf * CFrame.new((z % 16 == 6) and -2.8 or 2.8, 0.4, z), Color = Color3.fromRGB(90, 255, 180), Material = Enum.Material.Neon, CanCollide = false })
+		;(g :: Part).Shape = Enum.PartType.Ball
+		local l = Instance.new("PointLight")
+		l.Color = g.Color
+		l.Range = 10
+		l.Brightness = 1.2
+		l.Parent = g
+	end
+	m.Parent = parent
+	local crates = {
+		(cf * CFrame.new(-10, 0, L + CL - 6)).Position,
+		(cf * CFrame.new(10, 0, L + CL - 8)).Position,
+	}
+	local deposits = {
+		cf * CFrame.new(-13, 0.6, L + 8),
+		cf * CFrame.new(13, 0.6, L + 10),
+		cf * CFrame.new(0, 0.6, L + CL - 3),
+		cf * CFrame.new(-4, 0.6, L + 16),
+	}
+	return crates, deposits
+end
+
+----------------------------------------------------------------------------------------
+-- The places
+----------------------------------------------------------------------------------------
+local function areaLoot(spots: { Vector3 }, within: Instance, tableName: string, respawn: number, label: string)
+	local cfs = {}
+	for _, p in spots do
+		table.insert(cfs, groundSpot(p, within))
+	end
+	S.Loot.addArea(cfs, tableName, respawn, label)
+end
+
+local function buildBeltWrecks()
+	local W = Game.World
+	for i, angle in { 0.9, 3.7 } do
+		local r = (W.asteroidInner + W.asteroidOuter) / 2
+		local center = Vector3.new(math.cos(angle) * r, W.orbitHeight + 40, math.sin(angle) * r)
+		local m = Instance.new("Model")
+		m.Name = "DerelictWreck" .. i
+		m.Parent = folder
+		local top = slab(m, center, 80)
+		local spots = wreck(m, CFrame.new(top) * CFrame.Angles(0, angle, 0), 1, false)
+		areaLoot(spots, m, "wreck", Game.Areas.wreckRespawn, "Wreck Crate")
+		marker(top, "Wreck", Color3.fromRGB(200, 200, 210), "poi")
+	end
+end
+
+local function buildOutpost()
+	local b = POIService.BODIES.outpostMoon
+	local m = Instance.new("Model")
+	m.Name = "Outpost"
+	m.Parent = folder
+	body(m, b)
+	local top = pad(m, b, 130, Color3.fromRGB(120, 120, 132))
+	local base = CFrame.new(top)
+	local spots = {}
+	for i, off in { Vector3.new(-26, 0, -10), Vector3.new(0, 0, 22), Vector3.new(28, 0, -6) } do
+		local cf = base * CFrame.new(off) * CFrame.Angles(0, math.rad(i * 70), 0)
+		hut(m, cf, 14, 12, if i == 2 then Color3.fromRGB(90, 100, 110) else Color3.fromRGB(110, 96, 82))
+		table.insert(spots, (cf * CFrame.new(0, 0, 2)).Position)
+	end
+	table.insert(spots, (base * CFrame.new(6, 0, -24)).Position)
+	-- antenna tower with a blinking light
+	part(m, { Name = "Tower", Size = Vector3.new(1.5, 34, 1.5), CFrame = base * CFrame.new(-6, 17, 4), Color = DARK, Material = Enum.Material.Metal })
+	local blink = part(m, { Name = "Blink", Size = Vector3.new(2, 2, 2), CFrame = base * CFrame.new(-6, 35, 4), Color = Color3.fromRGB(255, 60, 60), Material = Enum.Material.Neon, CanCollide = false })
+	pcall(function()
+		TweenService:Create(blink, TweenInfo.new(0.8, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.8 }):Play()
+	end)
+	-- fuel tanks
+	for i = -1, 1 do
+		local t = part(m, { Name = "Tank", Size = Vector3.new(8, 5, 5), CFrame = base * CFrame.new(18 + i * 6, 4, 26) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(200, 180, 60), Material = Enum.Material.Metal })
+		;(t :: Part).Shape = Enum.PartType.Cylinder
+	end
+	areaLoot(spots, m, "outpost", Game.Areas.outpostRespawn, "Supply Crate")
+	marker(top, "Outpost", Color3.fromRGB(255, 190, 90), "poi")
+end
+
+local function buildCaveMoon()
+	local b = POIService.BODIES.caveMoon
+	local m = Instance.new("Model")
+	m.Name = "CrystalCave"
+	m.Parent = folder
+	body(m, b)
+	local top = pad(m, b, 110, Color3.fromRGB(150, 100, 80))
+	local crates, deposits = cave(m, CFrame.new(top + Vector3.new(0, 0, -36)))
+	for _, cf in deposits do
+		deposit(m, cf)
+	end
+	areaLoot(crates, m, "cave", Game.Areas.caveRespawn, "Cave Cache")
+	marker(top, "Crystal Cave", Color3.fromRGB(212, 107, 255), "poi")
+end
+
+local function buildRuins()
+	local b = POIService.BODIES.ruinsMoon
+	local m = Instance.new("Model")
+	m.Name = "AlienRuins"
+	m.Parent = folder
+	body(m, b)
+	local top = pad(m, b, 120, Color3.fromRGB(90, 100, 140))
+	local base = CFrame.new(top)
+	local stone = Color3.fromRGB(150, 160, 175)
+	local glyph = Color3.fromRGB(80, 255, 210)
+	for i = 1, 10 do
+		local a = i / 10 * math.pi * 2
+		local cf = base * CFrame.new(math.cos(a) * 34, 0, math.sin(a) * 34)
+		local h = if i % 3 == 0 then 6 else 16
+		part(m, { Name = "Pillar", Size = Vector3.new(4, h, 4), CFrame = cf * CFrame.new(0, h / 2, 0) * CFrame.Angles(0, a, if i % 3 == 0 then 0.2 else 0), Color = stone, Material = Enum.Material.Marble })
+		if h > 10 then
+			part(m, { Name = "Glyph", Size = Vector3.new(4.2, 1.2, 4.2), CFrame = cf * CFrame.new(0, h - 3, 0) * CFrame.Angles(0, a, 0), Color = glyph, Material = Enum.Material.Neon, CanCollide = false })
+		end
+	end
+	-- arch and altar
+	part(m, { Name = "Arch", Size = Vector3.new(4, 20, 4), CFrame = base * CFrame.new(-8, 10, -12), Color = stone, Material = Enum.Material.Marble })
+	part(m, { Name = "Arch", Size = Vector3.new(4, 20, 4), CFrame = base * CFrame.new(8, 10, -12), Color = stone, Material = Enum.Material.Marble })
+	part(m, { Name = "Arch", Size = Vector3.new(22, 4, 5), CFrame = base * CFrame.new(0, 21, -12), Color = stone, Material = Enum.Material.Marble })
+	part(m, { Name = "ArchGlyph", Size = Vector3.new(12, 1, 5.2), CFrame = base * CFrame.new(0, 21, -12), Color = glyph, Material = Enum.Material.Neon, CanCollide = false })
+	part(m, { Name = "Altar", Size = Vector3.new(12, 3, 12), CFrame = base * CFrame.new(0, 1.5, 8), Color = stone, Material = Enum.Material.Marble })
+	areaLoot({ (base * CFrame.new(0, 3, 8)).Position, (base * CFrame.new(-22, 0, 10)).Position, (base * CFrame.new(20, 0, -14)).Position }, m, "ruins", Game.Areas.ruinsRespawn, "Ancient Cache")
+	deposit(m, base * CFrame.new(-18, 0.6, -20))
+	deposit(m, base * CFrame.new(24, 0.6, 16))
+	marker(top, "Alien Ruins", glyph, "poi")
+end
+
+local function buildEmber()
+	local b = POIService.BODIES.ember
+	local m = Instance.new("Model")
+	m.Name = "Ember"
+	m.Parent = folder
+	body(m, b)
+	-- lava cracks
+	for _ = 1, 8 do
+		local dir = Vector3.new(rng:NextNumber(-0.5, 0.5), 1, rng:NextNumber(-0.5, 0.5)).Unit
+		local pos = b.pos + dir * (b.size / 2 - 1)
+		part(m, { Name = "Lava", Size = Vector3.new(2, rng:NextNumber(30, 70), 6), CFrame = CFrame.lookAt(pos, pos + dir) * CFrame.Angles(math.rad(90), 0, rng:NextNumber(0, 6)), Color = Color3.fromRGB(255, 110, 30), Material = Enum.Material.Neon, CanCollide = false })
+	end
+	local top = pad(m, b, 170, Color3.fromRGB(110, 60, 40))
+	local base = CFrame.new(top)
+	hut(m, base * CFrame.new(-40, 0, 20), 16, 12, Color3.fromRGB(120, 80, 60))
+	hut(m, base * CFrame.new(-40, 0, -10) * CFrame.Angles(0, math.rad(20), 0), 12, 10, Color3.fromRGB(100, 90, 80))
+	areaLoot({ (base * CFrame.new(-40, 0, 22)).Position, (base * CFrame.new(-40, 0, -8)).Position, (base * CFrame.new(-10, 0, 40)).Position }, m, "outpost", Game.Areas.outpostRespawn, "Mining Crate")
+	local crates, deposits = cave(m, base * CFrame.new(30, 0, -50))
+	for _, cf in deposits do
+		deposit(m, cf)
+	end
+	areaLoot(crates, m, "cave", Game.Areas.caveRespawn, "Cave Cache")
+	marker(top, "Ember", Color3.fromRGB(255, 120, 60), "poi")
+end
+
+local function buildIceMoon()
+	local b = POIService.BODIES.iceMoon
+	local m = Instance.new("Model")
+	m.Name = "FrozenWreck"
+	m.Parent = folder
+	body(m, b)
+	local top = pad(m, b, 110, Color3.fromRGB(210, 235, 250))
+	local spots = wreck(m, CFrame.new(top) * CFrame.Angles(0, 1.2, 0), 1.2, false)
+	for _ = 1, 8 do
+		part(m, { ClassName = "WedgePart", Name = "Ice", Size = Vector3.new(3, rng:NextNumber(5, 12), 4), CFrame = CFrame.new(top + Vector3.new(rng:NextNumber(-45, 45), 3, rng:NextNumber(-45, 45))) * CFrame.Angles(0, rng:NextNumber(0, 6), 0), Color = Color3.fromRGB(170, 230, 255), Material = Enum.Material.Ice, Transparency = 0.2 })
+	end
+	areaLoot(spots, m, "wreck", Game.Areas.wreckRespawn, "Frozen Crate")
+	marker(top, "Frozen Wreck", Color3.fromRGB(170, 230, 255), "poi")
+end
+
+----------------------------------------------------------------------------------------
+-- Crash-site events
+----------------------------------------------------------------------------------------
+local crashActive = false
+
+local function announce(text: string, kind: string?)
+	for _, p in Players:GetPlayers() do
+		Remotes.event("Notify"):FireClient(p, text, kind or "info")
+	end
+end
+
+function POIService.startCrash(at: Vector3?): Model?
+	if crashActive then
+		return nil
+	end
+	crashActive = true
+	local W = Game.World
+	local angle = rng:NextNumber(0, math.pi * 2)
+	local r = rng:NextNumber(W.asteroidInner - 150, W.asteroidOuter + 100)
+	local center = at or Vector3.new(math.cos(angle) * r, W.orbitHeight + rng:NextNumber(-60, 100), math.sin(angle) * r)
+	local site = Instance.new("Model")
+	site.Name = "CrashSite"
+	site.Parent = folder
+	local top = slab(site, center, 70)
+	local siteMarker = marker(top, "CRASH SITE", Color3.fromRGB(255, 80, 60), "event")
+	announce("A ship is crashing in the asteroid belt! Race to the crash site (red on your compass) for its legendary cache!", "good")
+
+	-- falling fireball
+	local ball = part(site, { Name = "Fireball", Shape = Enum.PartType.Ball, Size = Vector3.new(8, 8, 8), Position = top + Vector3.new(300, 500, 0), Color = Color3.fromRGB(255, 140, 40), Material = Enum.Material.Neon, CanCollide = false, CanQuery = false })
+	local fire = Instance.new("Fire")
+	fire.Size = 20
+	fire.Heat = 20
+	fire.Parent = ball
+	pcall(function()
+		TweenService:Create(ball, TweenInfo.new(4, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = top + Vector3.new(0, 4, 0) }):Play()
+	end)
+	task.wait(4)
+	ball:Destroy()
+
+	local spots = wreck(site, CFrame.new(top) * CFrame.Angles(0, rng:NextNumber(0, 6), 0), 0.9, true)
+	local finished = false
+	local legendary: Model? = nil
+	local function finish(winner: Player?)
+		if finished then
+			return
+		end
+		finished = true
+		if winner then
+			announce(winner.DisplayName .. " grabbed the crash site cache!", "info")
+		else
+			announce("The crash site burned out.", "info")
+		end
+		siteMarker:Destroy()
+		task.delay(if winner then 60 else 0, function()
+			if legendary and legendary.Parent then
+				S.Loot.remove(legendary)
+			end
+			site:Destroy()
+			crashActive = false
+		end)
+	end
+	legendary = S.Loot.spawnCrate(groundSpot(top, site), S.Loot.roll("crash"), nil, {
+		label = "Legendary Cache",
+		hold = Game.Events.cacheHold,
+		legendary = true,
+		onTaken = function(player: Player)
+			finish(player)
+		end,
+	})
+	for i = 1, 3 do
+		local model = S.Loot.spawnCrate(groundSpot(spots[i], site), S.Loot.roll("wreck"), nil, { label = "Wreck Crate" })
+		model.Parent = site
+	end
+	task.delay(Game.Events.crashLifetime, function()
+		finish(nil)
+	end)
+	return site
+end
+
+----------------------------------------------------------------------------------------
+function POIService.init(services: any)
+	S = services
+	folder = Instance.new("Folder")
+	folder.Name = "Places"
+	folder.Parent = workspace:FindFirstChild("World") or workspace
+	markers = Instance.new("Folder")
+	markers.Name = "Markers"
+	markers.Parent = workspace
+	local function try(name: string, fn: () -> ())
+		local ok, err = pcall(fn)
+		if not ok then
+			warn("[Places] " .. name .. " failed: " .. tostring(err))
+		end
+	end
+	try("belt wrecks", buildBeltWrecks)
+	try("outpost", buildOutpost)
+	try("cave", buildCaveMoon)
+	try("ruins", buildRuins)
+	try("ember", buildEmber)
+	try("ice moon", buildIceMoon)
+
+	-- crash-site timer (Heartbeat-driven, no endless loop)
+	pcall(function()
+		-- in Studio the first crash comes quickly so it's easy to try
+		local nextCrash = if game:GetService("RunService"):IsStudio() then 45 else Game.Events.crashFirst
+		game:GetService("RunService").Heartbeat:Connect(function(dt: number)
+			nextCrash -= dt
+			if nextCrash > 0 then
+				return
+			end
+			nextCrash = rng:NextNumber(Game.Events.crashEveryMin, Game.Events.crashEveryMax)
+			if #Players:GetPlayers() > 0 and not crashActive then
+				task.spawn(function()
+					local ok, err = pcall(POIService.startCrash)
+					if not ok then
+						warn("[Places] crash event failed: " .. tostring(err))
+						crashActive = false
+					end
+				end)
+			end
+		end)
+	end)
+end
+
+return POIService

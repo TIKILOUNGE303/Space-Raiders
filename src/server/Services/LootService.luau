@@ -16,7 +16,13 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local LootService = {}
 
 type Content = { id: string, n: number, data: string? }
-type Crate = { model: Model, contents: { Content }, spot: number? }
+export type CrateOptions = {
+	label: string?, -- prompt text, default "Loot Crate"
+	hold: number?, -- seconds to hold the prompt
+	legendary: boolean?, -- big gold crate with a beam
+	onTaken: ((Player) -> ())?, -- called when the crate is emptied
+}
+type Crate = { model: Model, contents: { Content }, spot: number?, opts: CrateOptions? }
 
 local crates: { [Model]: Crate } = {}
 local spotTaken: { [number]: boolean } = {}
@@ -48,18 +54,37 @@ local function rollBlueprint(): string
 	return pool[rng:NextInteger(1, #pool)]
 end
 
-local function rollContents(): { Content }
+-- A random real part of a tier in [lo, hi] (structure pieces excluded).
+local function rollPart(lo: number, hi: number): string
+	local tier = rng:NextInteger(lo, hi)
+	local pool = {}
+	for _, def in Parts.list do
+		if def.tier == tier then
+			table.insert(pool, def.id)
+		end
+	end
+	return pool[rng:NextInteger(1, #pool)]
+end
+
+local function rollContents(tableName: string?): { Content }
+	local lt = (Items.LOOT_TABLES :: any)[tableName or "belt"] or (Items.LOOT_TABLES :: any).belt
+	local list = lt.list
 	local total = 0
-	for _, l in Items.CRATE_LOOT do
+	for _, l in list do
 		total += l.weight
 	end
 	local out: { Content } = {}
-	for _ = 1, rng:NextInteger(1, 3) do
+	for _ = 1, rng:NextInteger(lt.rolls[1], lt.rolls[2]) do
 		local pick = rng:NextNumber() * total
-		for _, l in Items.CRATE_LOOT do
+		for _, l in list do
 			pick -= l.weight
 			if pick <= 0 then
-				if l.id == "bp_chip" then
+				if l.id == "part" then
+					local tiers = l.tiers or { 1, 2 }
+					local pid = rollPart(tiers[1], tiers[2])
+					local def = Parts.byId[pid]
+					table.insert(out, { id = Items.partItemId(if def then def.tier else 1), n = 1, data = pid })
+				elseif l.id == "bp_chip" then
 					table.insert(out, { id = tostring(l.id), n = 1, data = rollBlueprint() })
 				elseif l.id == "paint_can" then
 					table.insert(out, { id = "paint_can", n = 1, data = Items.RARE_PAINTS[rng:NextInteger(1, #Items.RARE_PAINTS)] })
@@ -97,14 +122,17 @@ local function weld(a: BasePart, b: BasePart)
 	w.Parent = b
 end
 
-local function makeCrate(cf: CFrame, contents: { Content }): Model
+local function makeCrate(cf: CFrame, contents: { Content }, opts: CrateOptions?): Model
+	local o: CrateOptions = opts or {}
 	local model = Instance.new("Model")
-	model.Name = "LootCrate"
-	local glow = Util.color(Tiers.get(crateTier(contents)).glow)
+	model.Name = if o.legendary then "LegendaryCrate" else "LootCrate"
+	local glow = if o.legendary then Color3.fromRGB(255, 205, 60) else Util.color(Tiers.get(crateTier(contents)).glow)
+	local scale = if o.legendary then 1.8 else 1
+	cf = cf * CFrame.new(0, (scale - 1) * 1.2, 0)
 
 	local box = Instance.new("Part")
 	box.Name = "Box"
-	box.Size = Vector3.new(3, 2.4, 3)
+	box.Size = Vector3.new(3, 2.4, 3) * scale
 	box.CFrame = cf
 	box.Color = Color3.fromRGB(66, 74, 86)
 	box.Material = Enum.Material.Metal
@@ -113,8 +141,8 @@ local function makeCrate(cf: CFrame, contents: { Content }): Model
 	model.PrimaryPart = box
 	local function deco(size: Vector3, offset: CFrame, color: Color3, material: Enum.Material)
 		local p = Instance.new("Part")
-		p.Size = size
-		p.CFrame = cf * offset
+		p.Size = size * scale
+		p.CFrame = cf * (offset - offset.Position + offset.Position * scale)
 		p.Color = color
 		p.Material = material
 		p.Anchored = true
@@ -131,14 +159,30 @@ local function makeCrate(cf: CFrame, contents: { Content }): Model
 	deco(Vector3.new(0.3, 0.2, 3.1), CFrame.new(-1.45, 0.3, 0), glow, Enum.Material.Neon)
 	local light = Instance.new("PointLight")
 	light.Color = glow
-	light.Range = 10
-	light.Brightness = 1.5
+	light.Range = if o.legendary then 30 else 10
+	light.Brightness = if o.legendary then 3 else 1.5
 	light.Parent = box
+	if o.legendary then
+		-- tall light beam so everyone can see where it is
+		local beam = Instance.new("Part")
+		beam.Name = "Beam"
+		beam.Size = Vector3.new(1.2, 300, 1.2)
+		beam.CFrame = cf * CFrame.new(0, 150, 0)
+		beam.Color = glow
+		beam.Material = Enum.Material.Neon
+		beam.Transparency = 0.45
+		beam.Anchored = true
+		beam.CanCollide = false
+		beam.CanQuery = false
+		beam.CanTouch = false
+		beam.CastShadow = false
+		beam.Parent = model
+	end
 
 	local pp = Instance.new("ProximityPrompt")
 	pp.ActionText = "Grab"
-	pp.ObjectText = "Loot Crate"
-	pp.HoldDuration = 0.5
+	pp.ObjectText = o.label or "Loot Crate"
+	pp.HoldDuration = o.hold or 0.5
 	pp.MaxActivationDistance = 16
 	pp.RequiresLineOfSight = false
 	pp.Parent = box
@@ -196,6 +240,9 @@ local function onGrab(crate: Crate, player: Player)
 		Remotes.event("Notify"):FireClient(player, "Some loot didn't fit and was left in the crate.", "info")
 	else
 		LootService.remove(crate.model)
+		if crate.opts and crate.opts.onTaken then
+			task.spawn(crate.opts.onTaken, player)
+		end
 	end
 	S.Data.push(player)
 	S.Ship.updateStats(player)
@@ -214,9 +261,9 @@ function LootService.remove(model: Model)
 	model:Destroy()
 end
 
-function LootService.spawnCrate(cf: CFrame, contents: { Content }, spot: number?): Model
-	local model = makeCrate(cf, contents)
-	local crate: Crate = { model = model, contents = contents, spot = spot }
+function LootService.spawnCrate(cf: CFrame, contents: { Content }, spot: number?, opts: CrateOptions?): Model
+	local model = makeCrate(cf, contents, opts)
+	local crate: Crate = { model = model, contents = contents, spot = spot, opts = opts }
 	crates[model] = crate
 	if spot then
 		spotTaken[spot] = true
@@ -237,6 +284,25 @@ function LootService.drop(position: Vector3, contents: { Content })
 			LootService.remove(model)
 		end
 	end)
+end
+
+LootService.roll = rollContents
+
+-- Loot areas (wrecks, outposts, ruins, caves): each spot keeps one crate from its own loot
+-- table and refills `respawn` seconds after it's emptied.
+function LootService.addArea(spots: { CFrame }, tableName: string, respawn: number, label: string?)
+	for _, cf in spots do
+		local function refill()
+			local model = LootService.spawnCrate(cf * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0), rollContents(tableName), nil, {
+				label = label,
+				onTaken = function()
+					task.delay(respawn, refill)
+				end,
+			})
+			model:SetAttribute("Area", tableName)
+		end
+		refill()
+	end
 end
 
 function LootService.init(services: any)

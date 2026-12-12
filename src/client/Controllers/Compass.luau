@@ -18,6 +18,8 @@ local gui: ScreenGui
 local bar: Frame
 local ticks: { [string]: TextLabel } = {}
 local markers: { [string]: TextLabel } = {}
+local extra: { TextLabel } = {} -- labels for places and events (workspace.Markers)
+local MAX_PLACES = 2 -- nearest places shown at once (events always show)
 
 -- Set by Main: hide the compass while a full-screen tool (the builder) is open.
 Compass.hidden = function(): boolean
@@ -71,7 +73,7 @@ local function placeOnBar(label: TextLabel, angle: number, text: string)
 	else
 		label.Text = text
 	end
-	label.Position = UDim2.new(0.5 + x * 0.5, 0, 0, 0)
+	label.Position = UDim2.new(0.5 + x * 0.5, 0, 0, label.Position.Y.Offset)
 	label.Visible = true
 end
 
@@ -120,6 +122,54 @@ local function update()
 	else
 		markers.ship.Visible = false
 	end
+	-- places and events from workspace.Markers
+	local list = {}
+	local folder = workspace:FindFirstChild("Markers")
+	if folder then
+		for _, m in folder:GetChildren() do
+			if m:IsA("BasePart") and m:GetAttribute("MarkerText") then
+				table.insert(list, { part = m, dist = (m.Position - here).Magnitude, event = m:GetAttribute("MarkerKind") == "event" })
+			end
+		end
+	end
+	table.sort(list, function(a, b)
+		if a.event ~= b.event then
+			return a.event
+		end
+		return a.dist < b.dist
+	end)
+	local used = 0
+	local places = 0
+	for _, it in list do
+		if it.event or places < MAX_PLACES then
+			if not it.event then
+				places += 1
+			end
+			used += 1
+			local l = extra[used]
+			if not l then
+				l = Kit.label("", {
+					AnchorPoint = Vector2.new(0.5, 0),
+					Size = UDim2.new(0, 130, 0, 20),
+					TextXAlignment = Enum.TextXAlignment.Center,
+					Font = T.bold,
+					TextSize = 13,
+					TextStrokeTransparency = 0.4,
+					ZIndex = 2,
+					Parent = bar,
+				})
+				extra[used] = l
+			end
+			local text = tostring(it.part:GetAttribute("MarkerText"))
+			l.TextColor3 = (it.part:GetAttribute("MarkerColor") :: Color3?) or T.text
+			l.TextSize = if it.event then 15 else 13
+			placeOnBar(l, bearing(camCF, it.part.Position), (if it.event then "! " else "") .. string.upper(text) .. " " .. fmtDist(it.dist))
+			l.Position = UDim2.new(l.Position.X.Scale, 0, 0, if it.event then 19 else 59)
+		end
+	end
+	for i = used + 1, #extra do
+		extra[i].Visible = false
+	end
 end
 
 local function marker(name: string, color: Color3, y: number): TextLabel
@@ -147,7 +197,7 @@ function Compass.init()
 		Name = "Bar",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 6),
-		Size = UDim2.new(0, BAR_W, 0, 62),
+		Size = UDim2.new(0, BAR_W, 0, 80),
 		BackgroundColor3 = T.panel,
 		BackgroundTransparency = 0.35,
 		BorderSizePixel = 0,

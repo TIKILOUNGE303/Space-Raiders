@@ -90,6 +90,78 @@ add({
 	vaultable = true,
 })
 add({
+	id = "seed_voidpepper",
+	name = "Voidpepper Seed",
+	category = "seed",
+	tier = 3,
+	w = 1,
+	h = 1,
+	stack = 5,
+	value = 110,
+	crystals = 0,
+	weight = 0.05,
+	color = "#7A5CFF",
+	vaultable = true,
+})
+-- Grown plants (from the farm). Long and awkward to carry, and they can be stolen.
+add({
+	id = "plant_glowmoss",
+	name = "Glowmoss",
+	category = "plant",
+	tier = 1,
+	w = 1,
+	h = 3,
+	stack = 1,
+	value = 90,
+	crystals = 0,
+	weight = 0.3,
+	color = "#5CFFC8",
+	vaultable = false,
+})
+add({
+	id = "plant_starbloom",
+	name = "Starbloom",
+	category = "plant",
+	tier = 2,
+	w = 1,
+	h = 3,
+	stack = 1,
+	value = 260,
+	crystals = 0,
+	weight = 0.3,
+	color = "#FF7AE6",
+	vaultable = false,
+})
+add({
+	id = "plant_voidpepper",
+	name = "Voidpepper",
+	category = "plant",
+	tier = 3,
+	w = 1,
+	h = 4,
+	stack = 1,
+	value = 700,
+	crystals = 1,
+	weight = 0.4,
+	color = "#7A5CFF",
+	vaultable = false,
+})
+-- Legendary crash-site salvage: sells for crystals.
+add({
+	id = "salvage_core",
+	name = "Salvage Core",
+	category = "crystal",
+	tier = 5,
+	w = 2,
+	h = 2,
+	stack = 1,
+	value = 400,
+	crystals = 8,
+	weight = 1,
+	color = "#FFD34D",
+	vaultable = false,
+})
+add({
 	id = "crystal_shard",
 	name = "Crystal Shard",
 	category = "crystal",
@@ -102,6 +174,22 @@ add({
 	weight = 0.1,
 	color = "#D46BFF",
 	vaultable = false,
+})
+-- A spare copy of a blueprint you already know (entry.data = part id). Stacks, can be
+-- traded, and sells to the trader (coins for low tiers, crystals for high tiers).
+add({
+	id = "bp_copy",
+	name = "Blueprint Copy",
+	category = "blueprint",
+	tier = 2,
+	w = 1,
+	h = 1,
+	stack = 10,
+	value = 0,
+	crystals = 0,
+	weight = 0.02,
+	color = "#7FC8FF",
+	vaultable = true,
 })
 -- Holds one blueprint (entry.data = part id). Learn it at your station.
 add({
@@ -163,8 +251,10 @@ function Items.get(id: string): ItemDef?
 	return Items.byId[id]
 end
 
+export type LootEntry = { id: string, weight: number, min: number, max: number, tiers: { number }? }
+
 -- What a loot crate can contain. weight = relative chance.
-Items.CRATE_LOOT = {
+Items.CRATE_LOOT = ({
 	{ id = "metal_1", weight = 20, min = 1, max = 3 },
 	{ id = "cogs_1", weight = 18, min = 2, max = 5 },
 	{ id = "wires_1", weight = 16, min = 2, max = 5 },
@@ -178,6 +268,67 @@ Items.CRATE_LOOT = {
 	{ id = "crystal_shard", weight = 4, min = 1, max = 3 },
 	{ id = "bp_chip", weight = 3, min = 1, max = 1 },
 	{ id = "paint_can", weight = 2, min = 1, max = 1 },
+} :: { LootEntry })
+
+-- Loot tables for each kind of place. weight = relative chance; rolls = items per crate.
+-- "part" entries roll a Found Part of that tier range (data = a random part id).
+Items.LOOT_TABLES = {
+	belt = { rolls = { 1, 3 }, list = Items.CRATE_LOOT },
+	wreck = { rolls = { 2, 4 }, list = ({
+		{ id = "metal_1", weight = 20, min = 2, max = 4 },
+		{ id = "cogs_1", weight = 16, min = 3, max = 5 },
+		{ id = "hoses_1", weight = 14, min = 1, max = 2 },
+		{ id = "wires_1", weight = 12, min = 2, max = 5 },
+		{ id = "fuel_1", weight = 10, min = 1, max = 2 },
+		{ id = "metal_2", weight = 6, min = 1, max = 2 },
+		{ id = "cogs_2", weight = 4, min = 1, max = 3 },
+		{ id = "part", weight = 3, min = 1, max = 1, tiers = { 1, 3 } },
+		{ id = "bp_chip", weight = 3, min = 1, max = 1 },
+		{ id = "paint_can", weight = 2, min = 1, max = 1 },
+	} :: { LootEntry }) },
+	outpost = { rolls = { 2, 4 }, list = ({
+		{ id = "fuel_1", weight = 14, min = 1, max = 2 },
+		{ id = "glass_1", weight = 12, min = 1, max = 2 },
+		{ id = "rubber_1", weight = 12, min = 2, max = 3 },
+		{ id = "wires_2", weight = 6, min = 1, max = 3 },
+		{ id = "hoses_2", weight = 5, min = 1, max = 2 },
+		{ id = "glass_2", weight = 4, min = 1, max = 1 },
+		{ id = "seed_glowmoss", weight = 8, min = 1, max = 3 },
+		{ id = "seed_starbloom", weight = 4, min = 1, max = 2 },
+		{ id = "bp_chip", weight = 4, min = 1, max = 1 },
+		{ id = "part", weight = 2, min = 1, max = 1, tiers = { 2, 3 } },
+	} :: { LootEntry }) },
+	ruins = { rolls = { 2, 3 }, list = ({
+		{ id = "crystal_shard", weight = 14, min = 1, max = 3 },
+		{ id = "seed_starbloom", weight = 10, min = 1, max = 2 },
+		{ id = "seed_voidpepper", weight = 5, min = 1, max = 1 },
+		{ id = "glass_2", weight = 6, min = 1, max = 2 },
+		{ id = "wires_2", weight = 6, min = 1, max = 3 },
+		{ id = "fuel_2", weight = 4, min = 1, max = 2 },
+		{ id = "bp_chip", weight = 6, min = 1, max = 1 },
+		{ id = "paint_can", weight = 3, min = 1, max = 1 },
+	} :: { LootEntry }) },
+	cave = { rolls = { 2, 3 }, list = ({
+		{ id = "crystal_shard", weight = 18, min = 2, max = 4 },
+		{ id = "metal_2", weight = 8, min = 1, max = 2 },
+		{ id = "cogs_2", weight = 8, min = 2, max = 4 },
+		{ id = "fuel_2", weight = 5, min = 1, max = 2 },
+		{ id = "metal_3", weight = 1, min = 1, max = 1 },
+		{ id = "seed_voidpepper", weight = 3, min = 1, max = 1 },
+		{ id = "bp_chip", weight = 4, min = 1, max = 1 },
+	} :: { LootEntry }) },
+	-- the legendary crash-site cache everybody races for
+	crash = { rolls = { 4, 5 }, list = ({
+		{ id = "part", weight = 10, min = 1, max = 1, tiers = { 3, 5 } },
+		{ id = "bp_chip", weight = 10, min = 1, max = 1 },
+		{ id = "salvage_core", weight = 6, min = 1, max = 1 },
+		{ id = "crystal_shard", weight = 10, min = 3, max = 6 },
+		{ id = "fuel_2", weight = 6, min = 2, max = 2 },
+		{ id = "cogs_3", weight = 3, min = 1, max = 3 },
+		{ id = "wires_3", weight = 3, min = 1, max = 3 },
+		{ id = "metal_3", weight = 3, min = 1, max = 2 },
+		{ id = "paint_can", weight = 4, min = 1, max = 1 },
+	} :: { LootEntry }) },
 }
 
 -- Rare paint colors that only come from loot (paint cans).

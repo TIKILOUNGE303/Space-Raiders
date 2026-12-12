@@ -87,22 +87,7 @@ local function buildPlanet(folder: Folder)
 	end
 	planet.Parent = folder
 
-	-- moons far out (POIs come later)
-	local moons = {
-		{ pos = Vector3.new(1900, 700, -400), size = 300, color = Color3.fromRGB(170, 170, 185) },
-		{ pos = Vector3.new(-1700, 520, 1300), size = 220, color = Color3.fromRGB(190, 120, 90) },
-		{ pos = Vector3.new(-500, 950, -2000), size = 260, color = Color3.fromRGB(120, 140, 200) },
-	}
-	for i, m in moons do
-		local moon = part(folder, {
-			Name = "Moon" .. i,
-			Size = Vector3.one * m.size,
-			Position = m.pos,
-			Color = m.color,
-			Material = Enum.Material.Slate,
-		})
-		;(moon :: Part).Shape = Enum.PartType.Ball
-	end
+	-- moons, the second planet and the places on them are built by POIService
 end
 
 -- Low-poly asteroids: a few overlapping rotated blocks plus glowing crystals.

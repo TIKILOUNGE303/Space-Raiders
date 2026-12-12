@@ -58,6 +58,25 @@ Game.World = {
 	crateRespawn = 15,
 }
 
+-- World events: crash sites. A ship crashes somewhere in the belt; the whole server races
+-- for its legendary cache. Times in seconds.
+Game.Events = {
+	crashFirst = 150, -- first crash after server start
+	crashEveryMin = 420,
+	crashEveryMax = 720,
+	crashLifetime = 300, -- the site disappears after this if nobody empties the cache
+	cacheHold = 3, -- seconds to hold Grab on the legendary cache (so others can fight for it)
+}
+
+-- Loot areas: how long until an emptied crate refills, and crystal deposits regrow.
+Game.Areas = {
+	wreckRespawn = 75,
+	outpostRespawn = 90,
+	ruinsRespawn = 120,
+	caveRespawn = 120,
+	depositRespawn = 90,
+}
+
 -- Player progression
 Game.Progress = {
 	startCoins = 250,
