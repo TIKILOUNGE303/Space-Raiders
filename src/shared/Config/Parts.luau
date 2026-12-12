@@ -50,13 +50,13 @@ for _, l in Parts.LINES do
 end
 Parts.STYLES = { SM = { name = "Sleek Military", meshPrefix = "SM" } } -- kept for older code
 
-Parts.TYPE_ORDER = { "cockpit", "hull", "reactor", "engine", "armor", "utility", "weapon", "structure" }
+Parts.TYPE_ORDER = { "cockpit", "hull", "cargo", "reactor", "engine", "armor", "utility", "weapon", "structure" }
 Parts.TYPE_NAMES = {
 	cockpit = "Cockpits",
-	hull = "Hull & Cargo",
+	hull = "Hull",
+	cargo = "Cargo",
 	reactor = "Reactors",
 	engine = "Engines",
-	cargo = "Cargo",
 	armor = "Armor",
 	utility = "Utility",
 	weapon = "Weapons",
@@ -127,9 +127,9 @@ local BASE: { Base } = {
 	{ type = "engine", kind = "dual", name = "Dual Engine", size = { 3, 2, 4 }, mass = 3.5, health = 90, thrust = 40, power = -8, price = 1.8, mesh = "Engine_SM_Dual_T%d" },
 	{ type = "engine", kind = "quad", name = "Quad Engine", size = { 3, 3, 4 }, mass = 7, health = 160, thrust = 90, power = -16, price = 3, mesh = "Engine_SM_Quad_T%d" },
 	-- cargo blocks are hull blocks with storage inside: they add cargo slots but are weaker
-	{ type = "hull", kind = "cargo_s", name = "Cargo Hull", size = { 2, 2, 2 }, mass = 1, health = 30, cargo = 5, price = 0.6, look = "cargo", mesh = "Cargo_Hull_SM_T%d" },
-	{ type = "hull", kind = "cargo", name = "Long Cargo Hull", size = { 2, 2, 4 }, mass = 2, health = 55, cargo = 10, look = "cargo", mesh = "Cargo_Hull_Long_SM_T%d" },
-	{ type = "hull", kind = "cargo_big", name = "Wide Cargo Hull", size = { 4, 2, 4 }, mass = 4, health = 110, cargo = 22, price = 2, look = "cargo", mesh = "Cargo_Hull_Wide_SM_T%d" },
+	{ type = "cargo", kind = "cargo_s", name = "Cargo Hull", size = { 2, 2, 2 }, mass = 1, health = 30, cargo = 5, price = 0.6, look = "cargo", mesh = "Cargo_Hull_SM_T%d" },
+	{ type = "cargo", kind = "cargo", name = "Long Cargo Hull", size = { 2, 2, 4 }, mass = 2, health = 55, cargo = 10, look = "cargo", mesh = "Cargo_Hull_Long_SM_T%d" },
+	{ type = "cargo", kind = "cargo_big", name = "Wide Cargo Hull", size = { 4, 2, 4 }, mass = 4, health = 110, cargo = 22, price = 2, look = "cargo", mesh = "Cargo_Hull_Wide_SM_T%d" },
 	-- wedges: sloped hull blocks (connect on the bottom and back)
 	{ type = "hull", kind = "wedge_s", name = "Small Wedge", size = { 1, 1, 1 }, mass = 0.15, health = 12, price = 0.15, look = "nose" },
 	{ type = "hull", kind = "wedge", name = "Wedge", size = { 2, 2, 2 }, mass = 0.8, health = 40, price = 0.3, look = "nose" },
