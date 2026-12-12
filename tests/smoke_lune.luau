@@ -1,0 +1,121 @@
+-- Smoke test: builds every part, the starter ship, the world and a station outside Studio.
+-- Needs Lune (https://github.com/lune-org/lune) and Rojo:
+--   rojo build default.project.json -o build/test.rbxlx
+--   lune run tests/smoke_lune.luau build/test.rbxlx
+local roblox = require("@lune/roblox")
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local task = require("@lune/task")
+local process = require("@lune/process")
+
+local game = roblox.deserializePlace(fs.readFile(process.args[1]))
+local Instance = roblox.Instance
+local Vector3 = roblox.Vector3
+
+roblox.implementMethod("Instance", "WaitForChild", function(self, name)
+	local c = self:FindFirstChild(name)
+	assert(c, "WaitForChild: missing " .. name .. " in " .. self:GetFullName())
+	return c
+end)
+roblox.implementMethod("RunService", "IsServer", function() return true end)
+roblox.implementMethod("Model", "GetPivot", function(self)
+	if self.PrimaryPart then
+		local ok, off = pcall(function() return self.PrimaryPart.PivotOffset end)
+		return self.PrimaryPart.CFrame * (if ok then off else roblox.CFrame.new())
+	end
+	local ok, wp = pcall(function() return self.WorldPivot end)
+	return if ok then wp else roblox.CFrame.new()
+end)
+roblox.implementMethod("Model", "PivotTo", function(self, cf)
+	local cur = self:GetPivot()
+	local delta = cf * cur:Inverse()
+	for _, d in self:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.CFrame = delta * d.CFrame
+		end
+	end
+	local ok, wp = pcall(function() return self.WorldPivot end)
+	self.WorldPivot = delta * (if ok then wp else roblox.CFrame.new())
+end)
+roblox.implementMethod("Instance", "GetFullName", function(self)
+	local n = self.Name
+	local p = self.Parent
+	while p do n = p.Name .. "." .. n; p = p.Parent end
+	return n
+end)
+
+local env
+local cache = {}
+local function req(mod)
+	if cache[mod] then return cache[mod] end
+	local src = mod.Source
+	local e = { script = mod, require = req, game = game, workspace = game.Workspace, Instance = Instance, task = task }
+	for k, v in env do e[k] = v end
+	local fn = luau.load(src, { debugName = mod:GetFullName(), environment = e })
+	local r = fn()
+	cache[mod] = r
+	return r
+end
+env = {}
+local RandomShim = {}
+RandomShim.__index = RandomShim
+function RandomShim.new(seed) return setmetatable({}, RandomShim) end
+function RandomShim:NextNumber(a, b) a = a or 0; b = b or 1; return a + math.random() * (b - a) end
+function RandomShim:NextInteger(a, b) return math.random(a, b) end
+env.Random = RandomShim
+-- expose standard globals
+for _, k in { "Vector3", "Vector2", "CFrame", "Color3", "UDim", "UDim2", "Enum", "NumberRange", "BrickColor", "Ray", "RaycastParams" } do
+	env[k] = roblox[k]
+end
+for k, v in { print = print, warn = print, pcall = pcall, error = error, assert = assert, type = type, typeof = typeof, tostring = tostring, tonumber = tonumber, pairs = pairs, ipairs = ipairs, table = table, string = string, math = math, setmetatable = setmetatable, select = select, next = next, os = os } do
+	env[k] = v
+end
+
+local RS = game:GetService("ReplicatedStorage")
+local Shared = RS.Shared
+local Parts = req(Shared.Config.Parts)
+local PartVisuals = req(Shared.PartVisuals)
+local ShipAssembler = req(Shared.ShipAssembler)
+
+local n = 0
+for _, def in Parts.list do
+	local m = PartVisuals.create(def, { main = "#3B4654", accent = "#E3E8EE" })
+	assert(m.PrimaryPart, "no root for " .. def.id)
+	n += 1
+	local g = PartVisuals.create(def, { main = "#3B4654", accent = "#E3E8EE" }, { ghost = true, noSeat = true })
+end
+print("PartVisuals ok for " .. n .. " parts")
+
+local plate = Instance.new("Part")
+plate.Size = Vector3.new(36, 0.2, 52)
+plate.CFrame = roblox.CFrame.new(100, 300, 50)
+local origin = ShipAssembler.gridOrigin(plate)
+local ship, seat = ShipAssembler.assemble(Parts.starterDesign(), origin)
+assert(seat, "starter has a seat")
+local count = 0
+for _, d in ship:GetDescendants() do if d:IsA("BasePart") then count += 1 end end
+print("Starter ship assembled with " .. count .. " parts; seat at", seat.CFrame.Position)
+
+-- server world + station
+local Services = game:GetService("ServerScriptService").Server.Services
+local World = req(Services.WorldService)
+World.init()
+print("World ok, loot spots:", #World.lootSpots)
+local Station = req(Services.StationService)
+local StationCfg = req(Shared.Config.Station)
+local fakePlayer = { Name = "Tester", DisplayName = "Tester", UserId = 1 }
+Station.spawn(fakePlayer, { station = StationCfg.defaultData() })
+local info = Station.get(fakePlayer)
+local sc = 0
+for _, d in info.model:GetDescendants() do if d:IsA("BasePart") then sc += 1 end end
+print("Station built with " .. sc .. " parts, slot " .. info.slot)
+local st2 = StationCfg.defaultData()
+st2.modules[2].design = 2
+st2.modules[2].snap = 3
+Station.spawn({ Name = "T2", DisplayName = "T2", UserId = 2 }, { station = st2 })
+print("Station design 2 ok")
+-- ship on the station pad
+local o2 = ShipAssembler.gridOrigin(info.plate)
+local ship2 = ShipAssembler.assemble(Parts.starterDesign(), o2)
+print("Ship on pad at", ship2.PrimaryPart.CFrame.Position, "plate at", info.plate.CFrame.Position)
+

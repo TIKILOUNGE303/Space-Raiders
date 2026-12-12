@@ -1,0 +1,47 @@
+--!strict
+-- Global tuning numbers. Change values here, not in the code.
+local Game = {}
+
+Game.CELL = 2 -- studs per build grid cell (matches the Blender part pipeline)
+
+-- Ship build volume, in cells (x = width, y = height, z = length; z = 0 is the nose)
+Game.GRID = { x = 18, y = 10, z = 26 }
+
+-- Flight feel (thrust-to-weight bands are hidden from players behind the Speed bar)
+Game.Flight = {
+	minTWR = 1.0, -- below this the ship cannot lift off
+	slowTWR = 1.5, -- 1.0 - 1.5 = Slow (yellow)
+	fastTWR = 2.5, -- 1.5 - 2.5 = Balanced (green), above = Fast
+	baseSpeed = 30, -- studs/s at TWR 1
+	speedPerTWR = 40, -- extra studs/s per point of TWR above 1
+	maxSpeed = 220,
+	baseTurn = 1.6, -- radians/s
+	verticalFactor = 0.6, -- vertical speed as a fraction of max speed
+}
+
+-- World layout
+Game.World = {
+	orbitRadius = 520,
+	orbitHeight = 360,
+	orbitSlots = 8,
+	planetSize = 2048,
+	planetCenterY = -900,
+	asteroidInner = 1150,
+	asteroidOuter = 1550,
+	asteroidCount = 46,
+	maxCrates = 28,
+	crateRespawn = 15,
+}
+
+-- Player progression
+Game.Progress = {
+	startCoins = 250,
+	designSlotsByLevel = { { level = 1, slots = 4 }, { level = 15, slots = 6 }, { level = 30, slots = 8 }, { level = 50, slots = 10 } },
+	maxSafeSlots = 10,
+	vaultBaseSlots = 20, -- vault stacks at level 1
+	vaultSlotsPer10Levels = 10,
+	cargoWidth = 5,
+	cargoBaseRows = 4, -- 5 x 4 = 20 slots
+}
+
+return Game

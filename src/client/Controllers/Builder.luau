@@ -1,0 +1,801 @@
+--!strict
+-- The ship builder. Opens at your hangar console and builds right on your hangar pad.
+--   Left-click: place the selected part (or delete it in Delete mode)
+--   R: rotate   X: delete the part under the mouse   Right-drag: look around   Scroll: zoom
+-- Stats are shown as simple bars (Speed / Power / Toughness) and stars; no math.
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = Shared:WaitForChild("Config")
+local Parts = require(Config:WaitForChild("Parts"))
+local Tiers = require(Config:WaitForChild("Tiers"))
+local Game = require(Config:WaitForChild("Game"))
+local StationConfig = require(Config:WaitForChild("Station"))
+local ShipStats = require(Shared:WaitForChild("ShipStats"))
+local ShipValidate = require(Shared:WaitForChild("ShipValidate"))
+local ShipAssembler = require(Shared:WaitForChild("ShipAssembler"))
+local GridMath = require(Shared:WaitForChild("GridMath"))
+local PartVisuals = require(Shared:WaitForChild("PartVisuals"))
+local Util = require(Shared:WaitForChild("Util"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+local Kit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Kit"))
+local State = require(script.Parent:WaitForChild("State"))
+local Toast = require(script.Parent:WaitForChild("Toast"))
+
+local Builder = {}
+local player = Players.LocalPlayer
+local T = Kit.Theme
+
+-- state
+local isOpen = false
+local slot = 1
+local design: any = nil
+local models: { Model } = {} -- parallel to design.parts
+local selectedId: string? = "hull_t1"
+local rotation = 0
+local deleteMode = false
+local origin = CFrame.new()
+local plate: BasePart? = nil
+local folder: Folder? = nil
+local ghost: Model? = nil
+local ghostHighlight: Highlight? = nil
+local ghostKey = ""
+local hiddenShipParts: { [BasePart]: number } = {}
+local camYaw, camPitch, camDist = math.rad(200), math.rad(28), 70
+local rightDown = false
+local renderConn: RBXScriptConnection? = nil
+local inputConns: { RBXScriptConnection } = {}
+local currentType = "hull"
+
+-- UI refs
+local gui: ScreenGui
+local palette: ScrollingFrame
+local tabs: Frame
+local speedBar: Kit.Bar
+local powerBar: Kit.Bar
+local toughBar: Kit.Bar
+local starsLabel: TextLabel
+local cargoLabel: TextLabel
+local warningsLabel: TextLabel
+local slotRow: Frame
+local nameBox: TextBox
+local deleteBtn: TextButton
+local mainRow: Frame
+local accentRow: Frame
+
+local LEVEL_COLORS = {
+	none = T.bad,
+	slow = T.warn,
+	balanced = T.good,
+	fast = Color3.fromRGB(61, 224, 255),
+	ok = T.good,
+	tight = T.warn,
+	over = T.bad,
+}
+local LEVEL_TEXT = {
+	none = "Can't lift off",
+	slow = "Slow",
+	balanced = "Balanced",
+	fast = "Fast",
+	ok = "Good",
+	tight = "Almost maxed",
+	over = "Overloaded!",
+}
+
+local ROLE_TEXT = {
+	cockpit = "Where you sit. One per ship.",
+	hull = "Basic frame block.",
+	reactor = "Makes power for engines and gear.",
+	engine = "Pushes your ship. Uses power.",
+	cargo = "More cargo space.",
+	armor = "Tough plating. Heavy.",
+	utility = "Shield. Uses power.",
+	weapon = "Laser. Uses power.",
+	structure = "Shape piece. Light and cheap.",
+}
+
+local function controls(): any
+	local ok, pm = pcall(function()
+		return require(player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule") :: any)
+	end)
+	if ok and pm then
+		return pm:GetControls()
+	end
+	return nil
+end
+
+local function emptyDesign(): any
+	return { name = "New Ship", colors = { main = "#3B4654", accent = "#E3E8EE" }, parts = {} }
+end
+
+local function findPlate(): BasePart?
+	local stations = workspace:FindFirstChild("Stations")
+	if not stations then
+		return nil
+	end
+	for _, st in stations:GetChildren() do
+		if st:GetAttribute("OwnerId") == player.UserId then
+			local p = st:FindFirstChild("BuildPlate")
+			if p and p:IsA("BasePart") then
+				return p
+			end
+		end
+	end
+	return nil
+end
+
+----------------------------------------------------------------------------------------
+-- preview models
+----------------------------------------------------------------------------------------
+local function anchorAll(m: Model)
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+		end
+	end
+end
+
+local function makeModel(p: any): Model?
+	local def = Parts.byId[p.id]
+	if not def then
+		return nil
+	end
+	local m = PartVisuals.create(def, design.colors, { noSeat = true })
+	m:PivotTo(ShipAssembler.cellCFrame(origin, def, p))
+	anchorAll(m)
+	m.Parent = folder
+	return m
+end
+
+local function rebuildAll()
+	for _, m in models do
+		m:Destroy()
+	end
+	models = {}
+	for i, p in design.parts do
+		models[i] = makeModel(p) :: Model
+	end
+end
+
+local function clearGhost()
+	if ghost then
+		ghost:Destroy()
+		ghost = nil
+	end
+	ghostKey = ""
+end
+
+----------------------------------------------------------------------------------------
+-- stats panel
+----------------------------------------------------------------------------------------
+local function refreshStats()
+	if not design then
+		return
+	end
+	local stats = ShipStats.compute(design, 0)
+	speedBar.set(stats.speedFill, LEVEL_COLORS[stats.speedLevel], LEVEL_TEXT[stats.speedLevel])
+	if stats.powerLevel == "none" then
+		powerBar.set(0, T.dim, "No power needed")
+	else
+		powerBar.set(stats.powerFill, LEVEL_COLORS[stats.powerLevel], LEVEL_TEXT[stats.powerLevel])
+	end
+	local tough = math.clamp(stats.health / 2000, 0, 1)
+	toughBar.set(tough, if tough > 0.5 then T.good elseif tough > 0.2 then T.warn else Color3.fromRGB(255, 140, 80), Util.formatNumber(stats.health) .. " HP")
+	starsLabel.Text = string.rep("★", stats.stars) .. string.rep("☆", 5 - stats.stars)
+	cargoLabel.Text = string.format("Cargo hold: %d slots   ·   Parts: %d", stats.cargoSlots, stats.partCount)
+	local lines = {}
+	for _, w in stats.warnings do
+		table.insert(lines, "⚠ " .. w)
+	end
+	local ok, problems = ShipValidate.check(design, nil)
+	if not ok then
+		for _, pr in problems do
+			if not table.find(lines, "⚠ " .. pr) then
+				table.insert(lines, "✖ " .. pr)
+			end
+		end
+	end
+	if #lines == 0 then
+		warningsLabel.Text = "✔ Ready to fly!"
+		warningsLabel.TextColor3 = T.good
+	else
+		warningsLabel.Text = table.concat(lines, "\n")
+		warningsLabel.TextColor3 = if not ok or not stats.canFly then T.bad else T.warn
+	end
+end
+
+----------------------------------------------------------------------------------------
+-- palette
+----------------------------------------------------------------------------------------
+local refreshPalette: () -> ()
+
+local function partButton(def: Parts.PartDef, order: number, unlocked: boolean)
+	local glow = Util.color(Tiers.get(def.tier).glow)
+	local isSel = selectedId == def.id
+	local b = Kit.button("", {
+		Size = UDim2.new(1, -8, 0, 62),
+		LayoutOrder = order,
+		BackgroundColor3 = if isSel then Color3.fromRGB(30, 60, 80) else T.panel2,
+		Parent = palette,
+	})
+	Kit.new("Frame", { Size = UDim2.new(0, 5, 1, -12), Position = UDim2.new(0, 6, 0, 6), BackgroundColor3 = glow, BorderSizePixel = 0, Parent = b }, { Kit.corner(3) })
+	Kit.label(def.name, { Position = UDim2.new(0, 18, 0, 6), Size = UDim2.new(1, -24, 0, 18), Font = T.bold, TextSize = 15, Parent = b })
+	local sx, sy, sz = def.size[1], def.size[2], def.size[3]
+	local sub = string.format("%s · %dx%dx%d", if def.tier > 0 then Tiers.get(def.tier).name else "Basic", sx, sy, sz)
+	Kit.label(sub, { Position = UDim2.new(0, 18, 0, 24), Size = UDim2.new(1, -24, 0, 16), TextSize = 12, TextColor3 = glow, Parent = b })
+	local bottom = ROLE_TEXT[def.type] or ""
+	if not unlocked then
+		if def.cost.crystals > 0 then
+			bottom = "🔒 Buy: 💎 " .. Util.formatNumber(def.cost.crystals)
+		else
+			bottom = "🔒 Buy: 🪙 " .. Util.formatNumber(def.cost.coins)
+		end
+	end
+	Kit.label(bottom, { Position = UDim2.new(0, 18, 0, 40), Size = UDim2.new(1, -24, 0, 16), TextSize = 12, TextColor3 = if unlocked then T.dim else T.gold, Parent = b })
+	b.Activated:Connect(function()
+		if unlocked then
+			selectedId = def.id
+			deleteMode = false
+			deleteBtn.Text = "Delete: Off  [X]"
+			clearGhost()
+			refreshPalette()
+		else
+			local ok, msg = Remotes.func("BuyBlueprint"):InvokeServer(def.id)
+			Toast.show(msg, if ok then "good" else "bad")
+		end
+	end)
+end
+
+refreshPalette = function()
+	for _, c in palette:GetChildren() do
+		if c:IsA("GuiButton") then
+			c:Destroy()
+		end
+	end
+	local data = State.data()
+	local unlockedSet = (data and data.unlocked) or {}
+	local list = {}
+	for _, def in Parts.list do
+		if def.type == currentType then
+			table.insert(list, def)
+		end
+	end
+	-- unlocked first, then by tier
+	table.sort(list, function(a, b)
+		local ua, ub = unlockedSet[a.id] == true, unlockedSet[b.id] == true
+		if ua ~= ub then
+			return ua
+		end
+		if a.tier ~= b.tier then
+			return a.tier < b.tier
+		end
+		return a.id < b.id
+	end)
+	for i, def in list do
+		-- only show locked parts up to 2 tiers above your best unlocked tier of that kind
+		partButton(def, i, unlockedSet[def.id] == true)
+	end
+	palette.CanvasSize = UDim2.new(0, 0, 0, #list * 68)
+	for _, t in tabs:GetChildren() do
+		if t:IsA("TextButton") then
+			t.BackgroundColor3 = if t:GetAttribute("Type") == currentType then Color3.fromRGB(30, 60, 80) else T.panel2
+		end
+	end
+end
+
+local function refreshSlots()
+	for _, c in slotRow:GetChildren() do
+		if c:IsA("GuiButton") then
+			c:Destroy()
+		end
+	end
+	local p = State.profile
+	if not p then
+		return
+	end
+	for i = 1, p.designSlots do
+		local d = p.data.designs[i]
+		Kit.button(if d then tostring(i) else "+", {
+			Size = UDim2.new(0, 36, 0, 34),
+			LayoutOrder = i,
+			BackgroundColor3 = if i == slot then Color3.fromRGB(30, 60, 80) else T.panel2,
+			Parent = slotRow,
+		}, function()
+			Builder.loadSlot(i)
+		end)
+	end
+end
+
+local function refreshPaintRows()
+	for _, row in { mainRow, accentRow } do
+		local key = row:GetAttribute("Key") :: string
+		for _, b in row:GetChildren() do
+			if b:IsA("TextButton") then
+				local stroke = b:FindFirstChildOfClass("UIStroke")
+				if stroke then
+					local current = design and design.colors[key] == b:GetAttribute("Hex")
+					stroke.Color = if current then Color3.new(1, 1, 1) else T.edge
+					stroke.Thickness = if current then 3 else 1
+				end
+			end
+		end
+	end
+end
+
+function Builder.loadSlot(i: number)
+	local p = State.profile
+	if not p then
+		return
+	end
+	slot = i
+	local d = p.data.designs[i]
+	design = if d then Util.deepCopy(d) else emptyDesign()
+	design.colors = design.colors or { main = "#3B4654", accent = "#E3E8EE" }
+	nameBox.Text = design.name
+	if #design.parts == 0 then
+		selectedId = "cockpit_t1"
+		currentType = "cockpit"
+		refreshPalette()
+	end
+	rebuildAll()
+	clearGhost()
+	refreshStats()
+	refreshSlots()
+	refreshPaintRows()
+end
+
+----------------------------------------------------------------------------------------
+-- placing
+----------------------------------------------------------------------------------------
+local function mouseRay(): RaycastResult?
+	local pos = UserInputService:GetMouseLocation()
+	local ray = workspace.CurrentCamera:ViewportPointToRay(pos.X, pos.Y)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	local include: { Instance } = {}
+	if folder then
+		table.insert(include, folder)
+	end
+	if plate then
+		table.insert(include, plate)
+	end
+	params.FilterDescendantsInstances = include
+	return workspace:Raycast(ray.Origin, ray.Direction * 1000, params)
+end
+
+local function partIndexFromHit(hit: BasePart): number?
+	local m = hit:FindFirstAncestorWhichIsA("Model")
+	for i, model in models do
+		if model == m then
+			return i
+		end
+	end
+	return nil
+end
+
+-- Where would the selected part go for this mouse hit?
+local function targetPlacement(result: RaycastResult): any?
+	if not selectedId then
+		return nil
+	end
+	local def = Parts.byId[selectedId :: string]
+	if not def then
+		return nil
+	end
+	local n = origin:VectorToObjectSpace(result.Normal)
+	local x, y, z = ShipAssembler.worldToCell(origin, result.Position + result.Normal * 0.05)
+	local sx, sy, sz = GridMath.rotatedSize(def.size, rotation)
+	if n.X < -0.5 then
+		x -= sx - 1
+	end
+	if n.Y < -0.5 then
+		y -= sy - 1
+	end
+	if n.Z < -0.5 then
+		z -= sz - 1
+	end
+	-- center multi-cell parts on the cursor along the face
+	if math.abs(n.Y) > 0.5 then
+		x -= math.floor((sx - 1) / 2)
+		z -= math.floor((sz - 1) / 2)
+	elseif math.abs(n.X) > 0.5 then
+		z -= math.floor((sz - 1) / 2)
+	else
+		x -= math.floor((sx - 1) / 2)
+	end
+	return { id = def.id, x = x, y = math.max(0, y), z = z, r = rotation }
+end
+
+local function updateGhost()
+	if not isOpen then
+		return
+	end
+	local result = mouseRay()
+	if deleteMode or not result or not selectedId then
+		if ghost then
+			ghost.Parent = nil
+		end
+		return
+	end
+	local p = targetPlacement(result)
+	if not p then
+		return
+	end
+	local def = Parts.byId[p.id] :: Parts.PartDef
+	local key = p.id .. "_" .. design.colors.main .. design.colors.accent
+	if ghostKey ~= key or not ghost then
+		clearGhost()
+		local g = PartVisuals.create(def, design.colors, { ghost = true, noSeat = true })
+		anchorAll(g)
+		local h = Instance.new("Highlight")
+		h.FillTransparency = 0.6
+		h.OutlineTransparency = 0
+		h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		h.Parent = g
+		ghost = g
+		ghostHighlight = h
+		ghostKey = key
+	end
+	local g = ghost :: Model
+	g:PivotTo(ShipAssembler.cellCFrame(origin, def, p))
+	g.Parent = workspace
+	local ok = ShipValidate.canPlace(design, p)
+	if ghostHighlight then
+		ghostHighlight.FillColor = if ok then T.good else T.bad
+		ghostHighlight.OutlineColor = if ok then T.good else T.bad
+	end
+end
+
+local function placeAtMouse()
+	local result = mouseRay()
+	if not result then
+		return
+	end
+	if deleteMode then
+		local i = partIndexFromHit(result.Instance)
+		if i then
+			Builder.removeIndex(i)
+		end
+		return
+	end
+	local p = targetPlacement(result)
+	if not p then
+		return
+	end
+	local ok, why = ShipValidate.canPlace(design, p)
+	if not ok then
+		Toast.show(why or "Can't place there", "bad")
+		return
+	end
+	table.insert(design.parts, p)
+	table.insert(models, makeModel(p) :: Model)
+	refreshStats()
+end
+
+function Builder.removeIndex(i: number)
+	local p = design.parts[i]
+	local def = p and Parts.byId[p.id]
+	-- removing a part must not leave pieces floating
+	local copy = Util.deepCopy(design)
+	table.remove(copy.parts, i)
+	if def and def.type ~= "cockpit" and #copy.parts > 0 then
+		local ok, problems = ShipValidate.check(copy, nil)
+		for _, pr in problems do
+			if not ok and string.find(pr, "isn't connected") then
+				Toast.show("Removing that would leave parts floating.", "bad")
+				return
+			end
+		end
+	end
+	table.remove(design.parts, i)
+	local m = table.remove(models, i)
+	if m then
+		m:Destroy()
+	end
+	refreshStats()
+end
+
+----------------------------------------------------------------------------------------
+-- camera
+----------------------------------------------------------------------------------------
+local function updateCamera()
+	local cam = workspace.CurrentCamera
+	local focus = ShipAssembler.gridCenter(origin).Position - origin.UpVector * (Game.GRID.y * Game.CELL * 0.25)
+	local offset = CFrame.fromAxisAngle(origin.UpVector, camYaw) * origin.Rotation * CFrame.Angles(-camPitch, 0, 0)
+	local pos = focus + offset.LookVector * -camDist
+	cam.CFrame = CFrame.lookAt(pos, focus, origin.UpVector)
+end
+
+----------------------------------------------------------------------------------------
+-- open / close / save
+----------------------------------------------------------------------------------------
+local function hideShip(hide: boolean)
+	if hide then
+		local ships = workspace:FindFirstChild("Ships")
+		if not ships then
+			return
+		end
+		for _, s in ships:GetChildren() do
+			if s:GetAttribute("OwnerId") == player.UserId then
+				for _, d in s:GetDescendants() do
+					if d:IsA("BasePart") then
+						hiddenShipParts[d] = d.LocalTransparencyModifier
+						d.LocalTransparencyModifier = 1
+					end
+				end
+			end
+		end
+	else
+		for p, v in hiddenShipParts do
+			if p.Parent then
+				p.LocalTransparencyModifier = v
+			end
+		end
+		hiddenShipParts = {}
+	end
+end
+
+function Builder.close()
+	if not isOpen then
+		return
+	end
+	isOpen = false
+	gui.Enabled = false
+	clearGhost()
+	for _, m in models do
+		m:Destroy()
+	end
+	models = {}
+	if folder then
+		folder:Destroy()
+		folder = nil
+	end
+	if renderConn then
+		renderConn:Disconnect()
+		renderConn = nil
+	end
+	for _, c in inputConns do
+		c:Disconnect()
+	end
+	inputConns = {}
+	hideShip(false)
+	UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+	local cam = workspace.CurrentCamera
+	cam.CameraType = Enum.CameraType.Custom
+	local c = controls()
+	if c then
+		c:Enable()
+	end
+end
+
+function Builder.open()
+	if isOpen then
+		return
+	end
+	local p = State.profile
+	plate = findPlate()
+	if not p or not plate then
+		Toast.show("Your station is still loading...", "bad")
+		return
+	end
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if humanoid and humanoid.Sit then
+		Toast.show("Leave your pilot seat first.", "bad")
+		return
+	end
+	isOpen = true
+	origin = ShipAssembler.gridOrigin(plate :: BasePart)
+	local f = Instance.new("Folder")
+	f.Name = "BuilderPreview"
+	f.Parent = workspace
+	folder = f
+	gui.Enabled = true
+	hideShip(true)
+	local c = controls()
+	if c then
+		c:Disable()
+	end
+	workspace.CurrentCamera.CameraType = Enum.CameraType.Scriptable
+	refreshPalette()
+	Builder.loadSlot(p.data.activeDesign or 1)
+
+	renderConn = RunService.RenderStepped:Connect(function()
+		updateCamera()
+		updateGhost()
+	end)
+	table.insert(inputConns, UserInputService.InputBegan:Connect(function(input, processed)
+		if input.UserInputType == Enum.UserInputType.MouseButton2 then
+			rightDown = true
+			UserInputService.MouseBehavior = Enum.MouseBehavior.LockCurrentPosition
+		end
+		if processed then
+			return
+		end
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			placeAtMouse()
+		elseif input.KeyCode == Enum.KeyCode.R then
+			rotation = (rotation + 1) % 4
+		elseif input.KeyCode == Enum.KeyCode.X or input.KeyCode == Enum.KeyCode.Delete then
+			local result = mouseRay()
+			local i = result and partIndexFromHit(result.Instance)
+			if i then
+				Builder.removeIndex(i)
+			end
+		elseif input.KeyCode == Enum.KeyCode.Escape then
+			Builder.close()
+		end
+	end))
+	table.insert(inputConns, UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton2 then
+			rightDown = false
+			UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+		end
+	end))
+	table.insert(inputConns, UserInputService.InputChanged:Connect(function(input: InputObject, processed: boolean)
+		if input.UserInputType == Enum.UserInputType.MouseMovement and rightDown then
+			camYaw -= input.Delta.X * 0.008
+			camPitch = math.clamp(camPitch + input.Delta.Y * 0.006, math.rad(5), math.rad(80))
+		elseif input.UserInputType == Enum.UserInputType.MouseWheel and not processed then
+			camDist = math.clamp(camDist - input.Position.Z * 6, 20, 160)
+		end
+	end))
+end
+
+local function save(): boolean
+	design.name = if nameBox.Text ~= "" then nameBox.Text else "My Ship"
+	local ok, msg = Remotes.func("SaveDesign"):InvokeServer(slot, design)
+	Toast.show(msg, if ok then "good" else "bad")
+	return ok
+end
+
+----------------------------------------------------------------------------------------
+-- UI layout
+----------------------------------------------------------------------------------------
+local function buildUI()
+	gui = Kit.screen("Builder", 5)
+	gui.Enabled = false
+
+	-- left: parts palette
+	local left = Kit.panel({ Size = UDim2.new(0, 290, 1, -150), Position = UDim2.new(0, 12, 0, 12), Parent = gui })
+	Kit.label("SHIP PARTS", { Position = UDim2.new(0, 14, 0, 8), Font = T.bold, TextColor3 = T.edge, TextSize = 18, Parent = left })
+	tabs = Kit.new("Frame", { Position = UDim2.new(0, 10, 0, 34), Size = UDim2.new(1, -20, 0, 76), BackgroundTransparency = 1, Parent = left })
+	Kit.new("UIGridLayout", { CellSize = UDim2.new(0, 84, 0, 22), CellPadding = UDim2.new(0, 4, 0, 4), SortOrder = Enum.SortOrder.LayoutOrder, Parent = tabs })
+	for i, t in Parts.TYPE_ORDER do
+		local b = Kit.button(Parts.TYPE_NAMES[t], { TextSize = 12, LayoutOrder = i, Parent = tabs }, function()
+			currentType = t
+			refreshPalette()
+		end)
+		b:SetAttribute("Type", t)
+	end
+	palette = Kit.new("ScrollingFrame", {
+		Position = UDim2.new(0, 10, 0, 116),
+		Size = UDim2.new(1, -14, 1, -124),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 6,
+		Parent = left,
+	}, { Kit.list(Enum.FillDirection.Vertical, 6) })
+
+	-- right: stats
+	local right = Kit.panel({ Size = UDim2.new(0, 290, 0, 360), Position = UDim2.new(1, -302, 0, 12), Parent = gui })
+	Kit.padding(14).Parent = right
+	Kit.list(Enum.FillDirection.Vertical, 6).Parent = right
+	Kit.label("SHIP STATS", { Font = T.bold, TextColor3 = T.edge, TextSize = 18, LayoutOrder = 0, Parent = right })
+	starsLabel = Kit.label("★☆☆☆☆", { Font = T.bold, TextColor3 = T.gold, TextSize = 26, Size = UDim2.new(1, 0, 0, 28), LayoutOrder = 1, Parent = right })
+	speedBar = Kit.bar("Speed", right, 2)
+	powerBar = Kit.bar("Power", right, 3)
+	toughBar = Kit.bar("Toughness", right, 4)
+	cargoLabel = Kit.label("", { TextSize = 13, TextColor3 = T.dim, LayoutOrder = 5, Parent = right })
+	warningsLabel = Kit.label("", {
+		TextSize = 13,
+		TextWrapped = true,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Size = UDim2.new(1, 0, 0, 80),
+		LayoutOrder = 6,
+		Parent = right,
+	})
+
+	-- help (under stats)
+	local help = Kit.panel({ Size = UDim2.new(0, 290, 0, 96), Position = UDim2.new(1, -302, 0, 382), Parent = gui })
+	Kit.padding(10).Parent = help
+	Kit.label("Left-click: place   ·   R: rotate\nX: delete part under mouse\nRight-drag: look around   ·   Scroll: zoom\nParts must connect to the cockpit.\nKeep engine exhausts (the back) clear.", {
+		Size = UDim2.new(1, 0, 1, 0),
+		TextSize = 12,
+		TextColor3 = T.dim,
+		TextWrapped = true,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Parent = help,
+	})
+
+	-- bottom bar
+	local bottom = Kit.panel({ Size = UDim2.new(1, -24, 0, 124), Position = UDim2.new(0, 12, 1, -132), Parent = gui })
+	Kit.label("Design", { Position = UDim2.new(0, 14, 0, 8), Size = UDim2.new(0, 60, 0, 20), Font = T.bold, TextColor3 = T.dim, Parent = bottom })
+	slotRow = Kit.new("Frame", { Position = UDim2.new(0, 76, 0, 4), Size = UDim2.new(0, 420, 0, 34), BackgroundTransparency = 1, Parent = bottom }, {
+		Kit.list(Enum.FillDirection.Horizontal, 4),
+	})
+	nameBox = Kit.new("TextBox", {
+		Position = UDim2.new(0, 14, 0, 44),
+		Size = UDim2.new(0, 220, 0, 32),
+		BackgroundColor3 = Color3.fromRGB(8, 12, 20),
+		TextColor3 = T.text,
+		PlaceholderText = "Ship name",
+		Font = T.bold,
+		TextSize = 15,
+		ClearTextOnFocus = false,
+		Text = "",
+		Parent = bottom,
+	}, { Kit.corner(8), Kit.stroke(T.edge, 1, 0.6) })
+
+	local function paintRow(key: string, title: string, y: number, colors: { string }): Frame
+		Kit.label(title, { Position = UDim2.new(0, 250, 0, y + 4), Size = UDim2.new(0, 60, 0, 20), TextSize = 13, TextColor3 = T.dim, Parent = bottom })
+		local row = Kit.new("Frame", { Position = UDim2.new(0, 310, 0, y), Size = UDim2.new(0, 260, 0, 28), BackgroundTransparency = 1, Parent = bottom }, {
+			Kit.list(Enum.FillDirection.Horizontal, 6),
+		})
+		row:SetAttribute("Key", key)
+		for _, hex in colors do
+			local b = Kit.button("", { Size = UDim2.new(0, 34, 0, 26), BackgroundColor3 = Util.color(hex), Parent = row }, function()
+				design.colors[key] = hex
+				rebuildAll()
+				clearGhost()
+				refreshPaintRows()
+			end)
+			b:SetAttribute("Hex", hex)
+		end
+		return row
+	end
+	mainRow = paintRow("main", "Main", 44, { "#3B4654", "#2E3A48", "#1F2A44", "#5B3A2E", "#2F4A3A", "#E3E8EE" })
+	accentRow = paintRow("accent", "Accent", 80, StationConfig.PAINTS.accent)
+
+	-- action buttons
+	local actions = Kit.new("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 10), Size = UDim2.new(0, 560, 0, 104), BackgroundTransparency = 1, Parent = bottom })
+	Kit.new("UIGridLayout", { CellSize = UDim2.new(0, 134, 0, 48), CellPadding = UDim2.new(0, 6, 0, 6), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Right, Parent = actions })
+	Kit.button("Rotate  [R]", { LayoutOrder = 1, Parent = actions }, function()
+		rotation = (rotation + 1) % 4
+	end)
+	deleteBtn = Kit.button("Delete: Off  [X]", { LayoutOrder = 2, Parent = actions }, function()
+		deleteMode = not deleteMode
+		deleteBtn.Text = if deleteMode then "Delete: ON" else "Delete: Off  [X]"
+		deleteBtn.TextColor3 = if deleteMode then T.bad else T.text
+	end)
+	Kit.button("Clear All", { LayoutOrder = 3, BackgroundColor3 = Color3.fromRGB(60, 24, 34), Parent = actions }, function()
+		design.parts = {}
+		rebuildAll()
+		selectedId = "cockpit_t1"
+		currentType = "cockpit"
+		refreshPalette()
+		refreshStats()
+	end)
+	Kit.button("Close", { LayoutOrder = 4, Parent = actions }, function()
+		Builder.close()
+	end)
+	Kit.button("Save", { LayoutOrder = 5, BackgroundColor3 = Color3.fromRGB(20, 50, 80), Parent = actions }, function()
+		save()
+	end)
+	Kit.button("Save & Launch", { LayoutOrder = 6, BackgroundColor3 = Color3.fromRGB(20, 80, 50), Parent = actions }, function()
+		if save() then
+			Builder.close()
+			local ok, msg = Remotes.func("LaunchShip"):InvokeServer(slot)
+			Toast.show(msg, if ok then "good" else "bad")
+		end
+	end)
+
+	State.changed:Connect(function()
+		if isOpen then
+			refreshPalette()
+			refreshSlots()
+		end
+	end)
+end
+
+function Builder.isOpen(): boolean
+	return isOpen
+end
+
+function Builder.init()
+	buildUI()
+end
+
+return Builder

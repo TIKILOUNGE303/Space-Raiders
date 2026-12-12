@@ -1,0 +1,85 @@
+# Space Raiders: Game Design Doc
+
+A Roblox steal-and-run space game. Build a ship from parts, fly out to loot the belt and other players, and get home before someone takes it from you.
+
+Status legend: **[Built]** is in the first playable, **[Next]** is the next slice, **[Later]** is planned.
+
+## 1. Core loop
+1. Spawn on your station in orbit above the home planet.
+2. Build or pick a ship in the hangar, then launch.
+3. Fly to the asteroid belt, moons and points of interest. Grab loot crates (materials, seeds, crystals, blueprint chips).
+4. Fly home. Sell, store in the safe vault, or learn blueprints.
+5. Spend coins on blueprints and station upgrades, then build a better ship.
+6. Raid other players' stations and ships, and defend your own. [Later]
+
+## 2. World
+- Each server has about 4 plots and roughly 16 players. Up to 4 friends share one cluster of stations linked by walkways. Solo players get a defense bonus. [Later]
+- Stations float in low orbit above the home planet on a fixed ring of orbit slots. **[Built]** (8 slots)
+- Each server world has 2 or 3 planets, 4 or 5 moons and asteroid fields. Loot depends on the biome, and farther planets unlock by level. **[Built]** home planet, 3 moons (scenery) and the asteroid belt with crates.
+- Points of interest are small (15 to 30 seconds on foot) so you can get back to your ship fast: rundown outposts, crashed ships, alien ruins, and guardian creatures or drones. [Later]
+- Combat on foot with 2 weapon slots and 1 gadget slot (blasters, melee, gadgets), plus jetpacks. [Later]
+- Low gravity on stations and asteroids. If you fall to the planet, a rescue drone brings you home. **[Built]** (planet landing comes later)
+- Offline players can't be raided.
+
+## 3. Ships
+- **Snap grid. [Built]** 1 cell = 2 studs, the same as the Blender part pipeline. The build volume is 18 x 10 x 26 cells. Parts fill whole cells, rotate in 90-degree steps and must connect to the cockpit through touching faces.
+- **Part types. [Built]** Cockpit, hull frame, reactor, engines (small, single, dual, quad), cargo pod, armor, utility (shield) and weapon (laser), plus untiered structure pieces (wing, nose cone, fin, panel).
+- **Tiers 1 to 6. [Built]** Higher tiers have more thrust, power and health, and they're lighter. Tier 6 costs crystals. About 5 style themes are planned; Sleek Military is first.
+- **Rules. [Built]** One cockpit per ship. Engine exhausts (the back) must stay clear. Weapons can't mount only on engines or reactors.
+- **Flight rules (hidden math). [Built]** Thrust ÷ weight sets the speed band: under 1 can't lift off, 1 to 1.5 is Slow, 1.5 to 2.5 is Balanced, over 2.5 is Fast. Reactors make power and engines and gear use it; if you're overloaded, engines run weak. Cargo adds weight. Players only see green, yellow and red **Speed / Power / Toughness** bars, star ratings and plain warnings.
+- **Flight controls. [Built]** W/S thrust, A/D turn, Space/Ctrl (or E/Q) up and down, F to leave the seat. Touch buttons on mobile.
+- **Ship death. [Next]** The ship vanishes. Its cargo floats out as crates, plus 1 random part of the ship (it could be anything, even a paint or a windshield). You rebuild from a saved design using materials. The starter ship is always free.
+- **Design slots. [Built]** 4, 6, 8 and 10 slots by level (levels 1, 15, 30 and 50).
+- **Imported models. [Built]** If `ReplicatedStorage.PartModels` holds a model named like `Engine_SM_T3`, `Engine_SM_Small_T3`, `Engine_SM_Dual_T3` or `Engine_SM_Quad_T3`, the game uses it instead of the built-in look, recolored through the `_Main / _Accent / _Trim / _Light` slots.
+
+## 4. Cargo
+- **Shape grid. [Built]** 5 wide, 4 rows (20 slots) on a bare ship. Each cargo pod adds 10 slots (more at higher tiers). Items take w × h cells, can rotate and stack.
+- Seeds are 1x1 and stack to 5. Grown plants are 1x3 or 1x4. A tier 6 engine as loot can fill a whole hold. Blueprint chips are 1x1.
+- **Safe slots. [Built]** 1x1 slots that can never be stolen. You start with 1. Up to 10 can be earned and 8 can be bought; the top 2 are earn-only. [Next: earning and buying]
+- Drop cargo into space as a crate anyone can grab. **[Built]**
+
+## 5. Materials and crafting
+- 7 materials: fuel rods, cogs, metal parts, hoses, wires, glass and rubber. Each comes in 3 tiers: basic (T1-2 parts), refined (T3-4) and advanced (T5-6). **[Built]** as loot
+- The workshop combines 5 of one tier into 1 of the next, improving to 3:1 with upgrades. [Next]
+- Rebuilding a ship from a design costs materials by part tier. [Next]
+
+## 6. Blueprints
+- Learned blueprints are permanent. **[Built]**
+- Buy blueprints with coins (crystals for T6) from the builder palette. **[Built]**
+- Blueprint chips drop as loot. Bring one home and learn it; if you already know it, scrap it for coins. **[Built]**
+- Found parts get researched at the workshop. Research is timed, and the part can be raided while it's being researched. [Next]
+- Duplicates become stackable, tradeable blueprint copies that you can sell to an NPC trader (coins for low tiers, crystals for high tiers). [Later]
+- Interstellar Market: 3 random blueprints, rerolled every 2 hours, crystals only. [Later]
+- Ultra-rare T6 blueprints: about 1 in a million per chip roll. **[Built]**
+
+## 7. Station
+- **Built from saved data. [Built]** Core deck, command spire, hangar pad (also the build area), hangar consoles and a storage bay.
+- 6 modules × 5 tiers: hangar, farm, storage bay, defense, workshop, and command center (which caps the others). Defined in `Config/Station.luau`. **[Built: hangar and storage bay]**
+- Each module has 3 to 6 designs grouped into themes, mixed and matched, and placed on snap points. **[Built: storage bay has 2 designs and 3 snap points in the data]** [Next: in-game module placement UI]
+- **Paint. [Built]** Main, accent and light colors. Basic paints are free; rare paints come from loot and premium paints from Robux. [Later] Unlocks are permanent.
+- The safe vault in the storage bay holds materials and seeds and grows every 10 levels. **[Built]**
+- The farm grows alien plants for coins (crystals are a rare drop). Only fully grown plants can be stolen. [Next]
+- Cheap placeable storage crates (S, M, L) can be looted, with open timers, locks and alarms. [Later]
+- A max-level base unlocks a 2nd hangar for a 2nd ship (fly one at a time). [Later]
+
+## 8. Economy
+- **Coins:** the basic currency, from selling loot. Spent on blueprints and station upgrades. **[Built]**
+- **Crystals:** rare and hard to farm (crystal shards from loot). Used for T6 and premium items. **[Built]**
+- **Monetization (no paywall):** game passes, consumables, cosmetics, private servers and Premium payouts. Robux is mostly cosmetic. [Later]
+- Cosmetics are permanent and never stealable (ship, station, character, pet drones). [Later]
+
+## 9. Raiding [Later]
+Breach a station, grab carryable loot, escape, then a cooldown shield protects the victim. Destroyed ships burst into floating crates. Installed ship parts are lost with the ship; only cargo, carried items and the 1 random part drop. Vault and safe slots are protected.
+
+## 10. Code map
+| Where | What |
+|---|---|
+| `src/shared/Config/` | All tuning data: parts, items, tiers, station modules, world and flight numbers |
+| `src/shared/ShipStats.luau` | Design → stats (speed band, power, stars, warnings) |
+| `src/shared/ShipValidate.luau` | Placement and design rules (also re-checked on the server) |
+| `src/shared/CargoGrid.luau` | Shape-based cargo grid and safe slots |
+| `src/shared/PartVisuals.luau` | Stylized part models (or imported Blender meshes) |
+| `src/shared/ShipAssembler.luau` | Grid ↔ world math, builds the flyable ship |
+| `src/server/Services/` | Data (DataStore), World, Station, Ship, Loot, Cargo |
+| `src/client/Controllers/` | Builder, Flight, HUD, Cargo window, Paint window, toasts |
+| `tests/` | Logic tests that run outside Roblox (`python3 tests/run.py`) |

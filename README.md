@@ -1,0 +1,82 @@
+# Space Raiders
+
+A Roblox space game: build a ship from parts, fly out to loot the asteroid belt, and get your haul home safely. Raiding other players comes later.
+
+The full design is in [docs/GDD.md](docs/GDD.md).
+
+## What works right now (first playable)
+- Your own **space station** in orbit above a planet. It's saved and loaded with your progress, and you can paint it.
+- A **ship builder** on your hangar pad: snap parts onto a 3D grid, with live **Speed / Power / Toughness** bars and star ratings.
+- **Flight:** heavier ships are slower, and you need reactors to power your engines.
+- **Loot crates** on the asteroids: materials, seeds, crystals and rare blueprint chips.
+- A **cargo hold** with shapes (a 5-wide grid) plus a **safe slot** that can't be stolen.
+- At your **storage bay** you can sell, store things in the safe vault, and learn blueprints.
+- **Buy blueprints** with coins in the builder to unlock better parts.
+
+---
+
+## Setup, step by step (first time)
+
+You need: **Roblox Studio**, **Visual Studio Code** (free) and this project on your computer.
+
+### 1. Get the project onto your computer
+1. Install **GitHub Desktop**: https://desktop.github.com and sign in.
+2. Choose **File > Clone repository**, pick `space-raiders` and click **Clone**.
+   Remember the folder it's saved in.
+
+### 2. Install VS Code and the Rojo extension
+1. Install **Visual Studio Code**: https://code.visualstudio.com
+2. Open VS Code, click the **Extensions** icon on the left (four squares), search for **Rojo** and install **"Rojo - Roblox Studio Sync"**.
+3. In VS Code choose **File > Open Folder…** and open the `space-raiders` folder.
+
+### 3. Install the Rojo plugin into Roblox Studio
+1. In VS Code press **Ctrl+Shift+P** (Mac: **Cmd+Shift+P**), type **Rojo: Open menu** and press Enter.
+2. Click **Install Roblox Studio plugin**. Restart Studio if it's open.
+
+### 4. Connect Studio to the code
+1. Open **Roblox Studio** and create a new **Baseplate** place. Delete the `Baseplate` part and the `SpawnLocation` in Workspace (the game builds its own world).
+2. In VS Code, open the Rojo menu again (**Ctrl+Shift+P > Rojo: Open menu**) and click **default.project.json** to start the server.
+3. In Studio, open the **Plugins** tab, click **Rojo**, then **Connect**.
+   The code now shows up in Studio, and any change you save in VS Code appears in Studio straight away.
+
+### 5. Turn on saving (important)
+In Studio: **File > Game Settings > Security >** turn on **Enable Studio Access to API Services**.
+(You have to publish the place first with **File > Publish to Roblox**.) Without this the game still runs, but your progress won't save.
+
+### 6. Play
+Press **Play** (F5) in Studio.
+
+---
+
+## How to play
+| | |
+|---|---|
+| **Hangar console** (left of the pad) | Opens the ship builder |
+| **Launch console** (right of the pad) | Launches your active ship |
+| **Builder** | Left-click places a part, **R** rotates, **X** deletes, right-drag looks around, scroll zooms |
+| **Flying** | **W/S** thrust, **A/D** turn, **Space/Ctrl** (or **E/Q**) up and down, **F** leaves the seat |
+| **Loot crates** | Fly or walk up to one and hold **E** |
+| **Cargo** | Press **C** |
+| **Storage Bay console** | Sell cargo, use the vault, learn blueprint chips |
+
+Building tips: parts must touch the cockpit chain, engine exhausts (the back) must stay clear, and you need a reactor to power your engines.
+
+---
+
+## Using the Blender models
+The game draws every part out of Roblox parts by default. To use the Blender engines instead:
+1. In Studio, use the **3D Importer** (Avatar tab > Import 3D) to import an FBX, for example `Engine_SM_T1.fbx`, with "merge meshes" off.
+2. In **ReplicatedStorage**, create a Folder named **`PartModels`** and put the imported models inside. Keep their names (`Engine_SM_T1`, `Engine_SM_Small_T1`, `Engine_SM_Dual_T1`, `Engine_SM_Quad_T1`, …).
+3. That's it. The builder and launched ships pick them up automatically and recolor them through the `_Main / _Accent / _Trim / _Light` parts.
+
+## Changing the game
+All tuning lives in `src/shared/Config/`:
+- `Parts.luau`: every ship part (sizes, weight, thrust, power, prices) and the free starter ship
+- `Items.luau`: loot and materials (shapes, stack sizes, sell values) and what crates drop
+- `Game.luau`: grid size, flight feel, world layout and progression numbers
+- `Station.luau`: station modules and paint colors
+
+## For developers
+- Code layout: `src/shared` (used by both sides), `src/server` (game rules and saving), `src/client` (UI, builder, flight).
+- Logic tests (no Roblox needed): download the `luau` CLI from https://github.com/luau-lang/luau/releases and run `python3 tests/run.py path/to/luau`.
+- CLI install (optional): with [Rokit](https://github.com/rojo-rbx/rokit) run `rokit install`, then `rojo serve`.

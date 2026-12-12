@@ -1,0 +1,130 @@
+--!strict
+-- Always-on screen info: coins, crystals, level, cargo fill, menu buttons and hints.
+local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Items = require(Shared:WaitForChild("Config"):WaitForChild("Items"))
+local Util = require(Shared:WaitForChild("Util"))
+local Kit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Kit"))
+local State = require(script.Parent:WaitForChild("State"))
+
+local HUD = {}
+local T = Kit.Theme
+
+local hintLabel: TextLabel
+local speedLabel: TextLabel
+HUD.onCargo = nil :: (() -> ())?
+HUD.onPaint = nil :: (() -> ())?
+
+function HUD.setHint(text: string?)
+	if hintLabel then
+		hintLabel.Text = text or ""
+		hintLabel.Visible = text ~= nil and text ~= ""
+	end
+end
+
+function HUD.setSpeed(text: string?)
+	if speedLabel then
+		speedLabel.Text = text or ""
+		speedLabel.Visible = text ~= nil and text ~= ""
+	end
+end
+
+function HUD.init()
+	local gui = Kit.screen("HUD", 1)
+
+	-- wallet (top-left)
+	local wallet = Kit.panel({
+		Size = UDim2.new(0, 230, 0, 92),
+		Position = UDim2.new(0, 12, 0, 12),
+		Parent = gui,
+	})
+	Kit.padding(10).Parent = wallet
+	Kit.list(Enum.FillDirection.Vertical, 4).Parent = wallet
+	local coins = Kit.label("🪙 0", { Font = T.bold, TextSize = 20, TextColor3 = T.gold, LayoutOrder = 1, Parent = wallet })
+	local crystals = Kit.label("💎 0", { Font = T.bold, TextSize = 18, TextColor3 = T.crystal, LayoutOrder = 2, Parent = wallet })
+	local level = Kit.label("Level 1", { TextSize = 14, TextColor3 = T.dim, LayoutOrder = 3, Parent = wallet })
+
+	-- menu buttons (right side)
+	local menu = Kit.new("Frame", {
+		Size = UDim2.new(0, 170, 0, 200),
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -12, 0.5, 0),
+		BackgroundTransparency = 1,
+		Parent = gui,
+	}, { Kit.list(Enum.FillDirection.Vertical, 8, Enum.HorizontalAlignment.Right) })
+	local cargoBtn = Kit.button("Cargo  [C]", { Size = UDim2.new(0, 170, 0, 44), LayoutOrder = 1, Parent = menu }, function()
+		if HUD.onCargo then
+			(HUD.onCargo :: () -> ())()
+		end
+	end)
+	Kit.button("Paint Station", { Size = UDim2.new(0, 170, 0, 40), LayoutOrder = 2, Parent = menu }, function()
+		if HUD.onPaint then
+			(HUD.onPaint :: () -> ())()
+		end
+	end)
+
+	-- hint + speed (bottom center)
+	hintLabel = Kit.label("", {
+		Size = UDim2.new(1, 0, 0, 24),
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -16),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextColor3 = T.text,
+		TextStrokeTransparency = 0.5,
+		Font = T.bold,
+		TextSize = 16,
+		Visible = false,
+		Parent = gui,
+	})
+	speedLabel = Kit.label("", {
+		Size = UDim2.new(1, 0, 0, 30),
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -44),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextColor3 = T.edge,
+		TextStrokeTransparency = 0.5,
+		Font = T.bold,
+		TextSize = 24,
+		Visible = false,
+		Parent = gui,
+	})
+
+	local function refresh()
+		local p = State.profile
+		if not p then
+			return
+		end
+		local d = p.data
+		coins.Text = "🪙 " .. Util.formatNumber(d.coins)
+		crystals.Text = "💎 " .. Util.formatNumber(d.crystals)
+		level.Text = string.format("Level %d   (%d / %d xp)", d.level, d.xp, d.level * 100)
+		local used = 0
+		for _, e in d.cargo.items do
+			local def = Items.byId[e.id]
+			if def then
+				used += def.w * def.h
+			end
+		end
+		local total = p.cargoRows * 5
+		cargoBtn.Text = string.format("Cargo %d/%d  [C]", used, total)
+		cargoBtn.TextColor3 = if used >= total then T.bad elseif used >= total * 0.75 then T.warn else T.text
+		if p.canSave == false then
+			level.Text ..= "  (not saving)"
+		end
+	end
+	State.changed:Connect(refresh)
+	refresh()
+
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if processed then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.C and HUD.onCargo then
+			(HUD.onCargo :: () -> ())()
+		end
+	end)
+end
+
+return HUD

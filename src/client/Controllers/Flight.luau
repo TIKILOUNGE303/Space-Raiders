@@ -1,0 +1,184 @@
+--!strict
+-- Flies your ship while you sit in its cockpit. The server gives this client control of
+-- the ship's physics and sets limits (MaxSpeed, TurnRate...) from the ship's parts.
+--   W / S  forward / back      A / D  turn
+--   Space / E  up              Ctrl / Q  down
+--   F  leave the pilot seat
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local ContextActionService = game:GetService("ContextActionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
+local Kit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Kit"))
+local HUD = require(script.Parent:WaitForChild("HUD"))
+
+local Flight = {}
+local player = Players.LocalPlayer
+
+local ship: Model? = nil
+local root: BasePart? = nil
+local yaw = 0
+local bank = 0
+local pitch = 0
+local velocity = Vector3.zero
+local touchInput = { throttle = 0, turn = 0, lift = 0 }
+local touchPad: Frame? = nil
+
+local function key(k: Enum.KeyCode): number
+	return if UserInputService:IsKeyDown(k) then 1 else 0
+end
+
+local function sinkJump()
+	return Enum.ContextActionResult.Sink
+end
+
+local function stopPiloting()
+	ship = nil
+	root = nil
+	ContextActionService:UnbindAction("SR_BlockJump")
+	ContextActionService:UnbindAction("SR_ExitShip")
+	player.CameraMinZoomDistance = 0.5
+	HUD.setHint(nil)
+	HUD.setSpeed(nil)
+	if touchPad then
+		touchPad.Visible = false
+	end
+end
+
+local function startPiloting(seat: Seat)
+	local shipsFolder = workspace:FindFirstChild("Ships")
+	local node: Instance? = seat
+	while node and node.Parent ~= shipsFolder do
+		node = node.Parent
+	end
+	local model = if node and node:IsA("Model") then node else nil
+	if not model or model:GetAttribute("OwnerId") ~= player.UserId then
+		return
+	end
+	ship = model
+	root = model.PrimaryPart
+	if not root then
+		return
+	end
+	local _, y, _ = (root :: BasePart).CFrame:ToEulerAnglesYXZ()
+	yaw = y
+	velocity = Vector3.zero
+	-- Space is "up" while flying, so stop it from jumping out of the seat
+	ContextActionService:BindActionAtPriority("SR_BlockJump", sinkJump, false, Enum.ContextActionPriority.High.Value + 10, Enum.KeyCode.Space, Enum.KeyCode.ButtonA)
+	ContextActionService:BindAction("SR_ExitShip", function(_, state)
+		if state == Enum.UserInputState.Begin then
+			Remotes.event("ExitShip"):FireServer()
+		end
+		return Enum.ContextActionResult.Sink
+	end, false, Enum.KeyCode.F, Enum.KeyCode.ButtonB)
+	player.CameraMinZoomDistance = 28
+	HUD.setHint("W/S thrust · A/D turn · Space/Ctrl up/down · F leave seat")
+	if touchPad then
+		touchPad.Visible = true
+	end
+end
+
+local function step(dt: number)
+	if not ship or not root or not root.Parent then
+		return
+	end
+	local r = root :: BasePart
+	local s = ship :: Model
+	local lv = r:FindFirstChild("FlightVelocity") :: LinearVelocity?
+	local ao = r:FindFirstChild("FlightGyro") :: AlignOrientation?
+	if not lv or not ao or not lv.Enabled then
+		return
+	end
+	local maxSpeed = (s:GetAttribute("MaxSpeed") :: number?) or 0
+	local accel = (s:GetAttribute("Accel") :: number?) or 40
+	local turnRate = (s:GetAttribute("TurnRate") :: number?) or 1.5
+	local vSpeed = (s:GetAttribute("VerticalSpeed") :: number?) or 20
+
+	local throttle = key(Enum.KeyCode.W) - key(Enum.KeyCode.S) + touchInput.throttle
+	local turn = key(Enum.KeyCode.A) - key(Enum.KeyCode.D) + touchInput.turn
+	local lift = math.clamp(key(Enum.KeyCode.Space) + key(Enum.KeyCode.E) - key(Enum.KeyCode.LeftControl) - key(Enum.KeyCode.Q) + touchInput.lift, -1, 1)
+	throttle = math.clamp(throttle, -1, 1)
+	turn = math.clamp(turn, -1, 1)
+	if throttle < 0 then
+		throttle *= 0.5 -- reverse is slower
+	end
+
+	yaw += turn * turnRate * dt
+	local heading = CFrame.Angles(0, yaw, 0)
+	local target = heading.LookVector * throttle * maxSpeed + Vector3.yAxis * lift * vSpeed
+	local delta = target - velocity
+	local maxStep = accel * dt
+	if delta.Magnitude > maxStep then
+		delta = delta.Unit * maxStep
+	end
+	velocity += delta
+	lv.VectorVelocity = velocity
+
+	local speedFrac = if maxSpeed > 0 then math.clamp(velocity.Magnitude / maxSpeed, 0, 1) else 0
+	bank += ((turn * 0.45 * (0.3 + speedFrac)) - bank) * math.min(1, dt * 4)
+	pitch += ((lift * 0.15) - pitch) * math.min(1, dt * 4)
+	ao.CFrame = heading * CFrame.Angles(pitch, 0, bank)
+
+	HUD.setSpeed(string.format("%d studs/s", math.floor(velocity.Magnitude)))
+end
+
+local function buildTouchPad()
+	if not UserInputService.TouchEnabled then
+		return
+	end
+	local gui = Kit.screen("FlightTouch", 5)
+	local pad = Kit.new("Frame", {
+		Size = UDim2.new(0, 260, 0, 180),
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -20, 1, -90),
+		BackgroundTransparency = 1,
+		Visible = false,
+		Parent = gui,
+	})
+	touchPad = pad
+	local function hold(text: string, pos: UDim2, field: string, value: number)
+		local b = Kit.button(text, { Size = UDim2.new(0, 70, 0, 52), Position = pos, TextSize = 22, Parent = pad })
+		b.InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+				(touchInput :: any)[field] = value
+			end
+		end)
+		b.InputEnded:Connect(function()
+			(touchInput :: any)[field] = 0
+		end)
+	end
+	hold("▲", UDim2.new(0, 95, 0, 0), "throttle", 1)
+	hold("▼", UDim2.new(0, 95, 0, 120), "throttle", -1)
+	hold("◀", UDim2.new(0, 10, 0, 60), "turn", 1)
+	hold("▶", UDim2.new(0, 180, 0, 60), "turn", -1)
+	hold("Up", UDim2.new(0, -80, 0, 0), "lift", 1)
+	hold("Dn", UDim2.new(0, -80, 0, 60), "lift", -1)
+	Kit.button("Exit", { Size = UDim2.new(0, 70, 0, 44), Position = UDim2.new(0, -80, 0, 124), Parent = pad }, function()
+		Remotes.event("ExitShip"):FireServer()
+	end)
+end
+
+local function hookCharacter(character: Model)
+	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
+	humanoid.Seated:Connect(function(active, seatPart)
+		if active and seatPart and seatPart.Name == "PilotSeat" and seatPart:IsA("Seat") then
+			startPiloting(seatPart)
+		else
+			stopPiloting()
+		end
+	end)
+	humanoid.Died:Connect(stopPiloting)
+end
+
+function Flight.init()
+	buildTouchPad()
+	if player.Character then
+		task.spawn(hookCharacter, player.Character)
+	end
+	player.CharacterAdded:Connect(hookCharacter)
+	RunService.RenderStepped:Connect(step)
+end
+
+return Flight

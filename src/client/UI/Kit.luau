@@ -1,0 +1,236 @@
+--!strict
+-- Tiny UI toolkit so every window shares one sci-fi look (dark glass + neon edges).
+local Players = game:GetService("Players")
+
+local Kit = {}
+
+Kit.Theme = {
+	bg = Color3.fromRGB(10, 15, 24),
+	panel = Color3.fromRGB(16, 24, 38),
+	panel2 = Color3.fromRGB(24, 35, 54),
+	edge = Color3.fromRGB(61, 224, 255),
+	text = Color3.fromRGB(232, 240, 250),
+	dim = Color3.fromRGB(140, 160, 185),
+	good = Color3.fromRGB(76, 255, 122),
+	warn = Color3.fromRGB(255, 194, 51),
+	bad = Color3.fromRGB(255, 77, 109),
+	gold = Color3.fromRGB(255, 205, 80),
+	crystal = Color3.fromRGB(212, 107, 255),
+	font = Enum.Font.GothamMedium,
+	bold = Enum.Font.GothamBold,
+}
+local T = Kit.Theme
+
+function Kit.new(className: string, props: { [string]: any }?, children: { any }?): any
+	local inst = Instance.new(className)
+	local parent = nil
+	if props then
+		for k, v in props do
+			if k == "Parent" then
+				parent = v
+			else
+				(inst :: any)[k] = v
+			end
+		end
+	end
+	if children then
+		for _, c in children do
+			c.Parent = inst
+		end
+	end
+	if parent then
+		inst.Parent = parent
+	end
+	return inst
+end
+
+function Kit.corner(radius: number?): Instance
+	return Kit.new("UICorner", { CornerRadius = UDim.new(0, radius or 10) })
+end
+
+function Kit.stroke(color: Color3?, thickness: number?, transparency: number?): Instance
+	return Kit.new("UIStroke", {
+		Color = color or T.edge,
+		Thickness = thickness or 1.5,
+		Transparency = transparency or 0.4,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	})
+end
+
+function Kit.padding(px: number): Instance
+	local u = UDim.new(0, px)
+	return Kit.new("UIPadding", { PaddingTop = u, PaddingBottom = u, PaddingLeft = u, PaddingRight = u })
+end
+
+function Kit.list(dir: Enum.FillDirection?, gap: number?, align: Enum.HorizontalAlignment?): Instance
+	return Kit.new("UIListLayout", {
+		FillDirection = dir or Enum.FillDirection.Vertical,
+		Padding = UDim.new(0, gap or 6),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		HorizontalAlignment = align or Enum.HorizontalAlignment.Left,
+	})
+end
+
+function Kit.panel(props: { [string]: any }): Frame
+	local f = Kit.new("Frame", {
+		BackgroundColor3 = T.panel,
+		BackgroundTransparency = 0.12,
+		BorderSizePixel = 0,
+	})
+	for k, v in props do
+		if k ~= "Parent" then
+			(f :: any)[k] = v
+		end
+	end
+	Kit.corner(12).Parent = f
+	Kit.stroke().Parent = f
+	f.Parent = props.Parent
+	return f
+end
+
+function Kit.label(text: string, props: { [string]: any }?): TextLabel
+	local l = Kit.new("TextLabel", {
+		Text = text,
+		BackgroundTransparency = 1,
+		TextColor3 = T.text,
+		Font = T.font,
+		TextSize = 16,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Size = UDim2.new(1, 0, 0, 20),
+	})
+	if props then
+		for k, v in props do
+			if k ~= "Parent" then
+				(l :: any)[k] = v
+			end
+		end
+		l.Parent = props.Parent
+	end
+	return l
+end
+
+function Kit.button(text: string, props: { [string]: any }?, onClick: (() -> ())?): TextButton
+	local color = (props and props.BackgroundColor3) or T.panel2
+	local b = Kit.new("TextButton", {
+		Text = text,
+		AutoButtonColor = false,
+		BackgroundColor3 = color,
+		BorderSizePixel = 0,
+		TextColor3 = T.text,
+		Font = T.bold,
+		TextSize = 15,
+		Size = UDim2.new(0, 120, 0, 34),
+	})
+	if props then
+		for k, v in props do
+			if k ~= "Parent" then
+				(b :: any)[k] = v
+			end
+		end
+	end
+	Kit.corner(8).Parent = b
+	local stroke = Kit.stroke(T.edge, 1, 0.6) :: UIStroke
+	stroke.Parent = b
+	b.MouseEnter:Connect(function()
+		stroke.Transparency = 0.05
+	end)
+	b.MouseLeave:Connect(function()
+		stroke.Transparency = 0.6
+	end)
+	if onClick then
+		b.Activated:Connect(onClick)
+	end
+	if props then
+		b.Parent = props.Parent
+	end
+	return b
+end
+
+export type Bar = { frame: Frame, set: (fill: number, color: Color3, text: string) -> () }
+
+-- A labeled meter, e.g. the Speed and Power bars in the ship builder.
+function Kit.bar(title: string, parent: Instance, order: number?): Bar
+	local frame = Kit.new("Frame", { Size = UDim2.new(1, 0, 0, 44), BackgroundTransparency = 1, LayoutOrder = order or 0, Parent = parent })
+	local label = Kit.label(title, { Size = UDim2.new(1, 0, 0, 18), Font = T.bold, TextSize = 14, Parent = frame })
+	local track = Kit.new("Frame", {
+		Size = UDim2.new(1, 0, 0, 16),
+		Position = UDim2.new(0, 0, 0, 22),
+		BackgroundColor3 = Color3.fromRGB(6, 9, 15),
+		BorderSizePixel = 0,
+		Parent = frame,
+	}, { Kit.corner(8) })
+	local fill = Kit.new("Frame", { Size = UDim2.new(0, 0, 1, 0), BorderSizePixel = 0, BackgroundColor3 = T.good, Parent = track }, { Kit.corner(8) })
+	return {
+		frame = frame,
+		set = function(f: number, color: Color3, text: string)
+			fill.Size = UDim2.new(math.clamp(f, 0, 1), 0, 1, 0)
+			fill.BackgroundColor3 = color
+			label.Text = title .. ": " .. text
+			label.TextColor3 = color
+		end,
+	}
+end
+
+-- A ScreenGui that survives respawns.
+function Kit.screen(name: string, order: number?): ScreenGui
+	local player = Players.LocalPlayer
+	local gui = Kit.new("ScreenGui", {
+		Name = name,
+		ResetOnSpawn = false,
+		IgnoreGuiInset = false,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		DisplayOrder = order or 0,
+	})
+	local playerGui = player:WaitForChild("PlayerGui")
+	gui.Parent = playerGui
+	-- if the PlayerGui gets cleared on respawn, put it back
+	gui.AncestryChanged:Connect(function()
+		if gui.Parent == nil then
+			task.defer(function()
+				if gui.Parent == nil then
+					gui.Parent = playerGui
+				end
+			end)
+		end
+	end)
+	return gui
+end
+
+-- Window with a title bar and a close button. Returns the frame and its content area.
+function Kit.window(gui: ScreenGui, title: string, size: UDim2, onClose: (() -> ())?): (Frame, Frame)
+	local win = Kit.panel({
+		Size = size,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Visible = false,
+		Parent = gui,
+	})
+	Kit.label(title, {
+		Size = UDim2.new(1, -60, 0, 36),
+		Position = UDim2.new(0, 16, 0, 6),
+		Font = T.bold,
+		TextSize = 20,
+		TextColor3 = T.edge,
+		Parent = win,
+	})
+	Kit.button("X", {
+		Size = UDim2.new(0, 32, 0, 32),
+		Position = UDim2.new(1, -42, 0, 8),
+		BackgroundColor3 = Color3.fromRGB(60, 24, 34),
+		Parent = win,
+	}, function()
+		win.Visible = false
+		if onClose then
+			onClose()
+		end
+	end)
+	local content = Kit.new("Frame", {
+		Size = UDim2.new(1, -24, 1, -56),
+		Position = UDim2.new(0, 12, 0, 46),
+		BackgroundTransparency = 1,
+		Parent = win,
+	})
+	return win, content
+end
+
+return Kit

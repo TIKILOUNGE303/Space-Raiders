@@ -1,0 +1,258 @@
+--!strict
+-- Floating loot crates on the asteroids. Grab one (on foot or from your cockpit) to put
+-- its contents in your cargo hold. Dropped cargo also becomes a crate anyone can grab.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = Shared:WaitForChild("Config")
+local Game = require(Config:WaitForChild("Game"))
+local Items = require(Config:WaitForChild("Items"))
+local Parts = require(Config:WaitForChild("Parts"))
+local Tiers = require(Config:WaitForChild("Tiers"))
+local CargoGrid = require(Shared:WaitForChild("CargoGrid"))
+local Util = require(Shared:WaitForChild("Util"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+
+local LootService = {}
+
+type Content = { id: string, n: number, data: string? }
+type Crate = { model: Model, contents: { Content }, spot: number? }
+
+local crates: { [Model]: Crate } = {}
+local spotTaken: { [number]: boolean } = {}
+local activeSpawned = 0
+local rng = Random.new()
+local S: any
+
+local TRIM = Color3.fromRGB(28, 29, 32)
+
+-- Picks a blueprint for a chip: mostly T2-T3, rarely higher. T6 is ~1 in a million.
+local function rollBlueprint(): string
+	local roll = rng:NextNumber()
+	local tier = 2
+	if roll < 0.000001 then
+		tier = 6
+	elseif roll < 0.002 then
+		tier = 5
+	elseif roll < 0.03 then
+		tier = 4
+	elseif roll < 0.3 then
+		tier = 3
+	end
+	local pool = {}
+	for _, def in Parts.list do
+		if def.tier == tier then
+			table.insert(pool, def.id)
+		end
+	end
+	return pool[rng:NextInteger(1, #pool)]
+end
+
+local function rollContents(): { Content }
+	local total = 0
+	for _, l in Items.CRATE_LOOT do
+		total += l.weight
+	end
+	local out: { Content } = {}
+	for _ = 1, rng:NextInteger(1, 3) do
+		local pick = rng:NextNumber() * total
+		for _, l in Items.CRATE_LOOT do
+			pick -= l.weight
+			if pick <= 0 then
+				if l.id == "bp_chip" then
+					table.insert(out, { id = tostring(l.id), n = 1, data = rollBlueprint() })
+				else
+					table.insert(out, { id = l.id, n = rng:NextInteger(l.min, l.max) })
+				end
+				break
+			end
+		end
+	end
+	return out
+end
+
+local function crateTier(contents: { Content }): number
+	local best = 1
+	for _, c in contents do
+		local def = Items.byId[c.id]
+		if def then
+			best = math.max(best, def.tier)
+		end
+		if c.data then
+			local p = Parts.byId[c.data]
+			if p then
+				best = math.max(best, p.tier)
+			end
+		end
+	end
+	return best
+end
+
+local function weld(a: BasePart, b: BasePart)
+	local w = Instance.new("WeldConstraint")
+	w.Part0 = a
+	w.Part1 = b
+	w.Parent = b
+end
+
+local function makeCrate(cf: CFrame, contents: { Content }): Model
+	local model = Instance.new("Model")
+	model.Name = "LootCrate"
+	local glow = Util.color(Tiers.get(crateTier(contents)).glow)
+
+	local box = Instance.new("Part")
+	box.Name = "Box"
+	box.Size = Vector3.new(3, 2.4, 3)
+	box.CFrame = cf
+	box.Color = Color3.fromRGB(66, 74, 86)
+	box.Material = Enum.Material.Metal
+	box.Anchored = true
+	box.Parent = model
+	model.PrimaryPart = box
+	local function deco(size: Vector3, offset: CFrame, color: Color3, material: Enum.Material)
+		local p = Instance.new("Part")
+		p.Size = size
+		p.CFrame = cf * offset
+		p.Color = color
+		p.Material = material
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.Parent = model
+		weld(box, p)
+	end
+	deco(Vector3.new(3.2, 0.4, 3.2), CFrame.new(0, 1.0, 0), TRIM, Enum.Material.DiamondPlate)
+	deco(Vector3.new(3.2, 0.4, 3.2), CFrame.new(0, -1.0, 0), TRIM, Enum.Material.DiamondPlate)
+	deco(Vector3.new(3.1, 0.2, 0.3), CFrame.new(0, 0.3, -1.45), glow, Enum.Material.Neon)
+	deco(Vector3.new(3.1, 0.2, 0.3), CFrame.new(0, 0.3, 1.45), glow, Enum.Material.Neon)
+	deco(Vector3.new(0.3, 0.2, 3.1), CFrame.new(1.45, 0.3, 0), glow, Enum.Material.Neon)
+	deco(Vector3.new(0.3, 0.2, 3.1), CFrame.new(-1.45, 0.3, 0), glow, Enum.Material.Neon)
+	local light = Instance.new("PointLight")
+	light.Color = glow
+	light.Range = 10
+	light.Brightness = 1.5
+	light.Parent = box
+
+	local pp = Instance.new("ProximityPrompt")
+	pp.ActionText = "Grab"
+	pp.ObjectText = "Loot Crate"
+	pp.HoldDuration = 0.5
+	pp.MaxActivationDistance = 16
+	pp.RequiresLineOfSight = false
+	pp.Parent = box
+
+	model.Parent = workspace:WaitForChild("Loot")
+	return model
+end
+
+local function describe(given: { Content }): string
+	local parts = {}
+	for _, c in given do
+		local def = Items.byId[c.id]
+		if def then
+			local name = def.name
+			if c.data and Parts.byId[c.data] then
+				name ..= " (" .. (Parts.byId[c.data] :: Parts.PartDef).name .. ")"
+			end
+			table.insert(parts, "+" .. c.n .. " " .. name)
+		end
+	end
+	return table.concat(parts, ", ")
+end
+
+local function onGrab(crate: Crate, player: Player)
+	local data = S.Data.get(player)
+	if not data or not crates[crate.model] then
+		return
+	end
+	local rows = S.Data.cargoRows(data)
+	local given: { Content } = {}
+	local left: { Content } = {}
+	for _, c in crate.contents do
+		local added = CargoGrid.add(data.cargo, rows, c.id, c.n, c.data)
+		if added > 0 then
+			table.insert(given, { id = c.id, n = added, data = c.data })
+		end
+		if added < c.n then
+			table.insert(left, { id = c.id, n = c.n - added, data = c.data })
+		end
+	end
+	if #given == 0 then
+		Remotes.event("Notify"):FireClient(player, "Cargo hold is full! Sell or store cargo at your station.", "bad")
+		return
+	end
+	Remotes.event("Notify"):FireClient(player, describe(given), "good")
+	S.Data.addXP(player, 5 * #given)
+	if #left > 0 then
+		crate.contents = left
+		Remotes.event("Notify"):FireClient(player, "Some loot didn't fit and was left in the crate.", "info")
+	else
+		LootService.remove(crate.model)
+	end
+	S.Data.push(player)
+	S.Ship.updateStats(player)
+end
+
+function LootService.remove(model: Model)
+	local crate = crates[model]
+	if not crate then
+		return
+	end
+	crates[model] = nil
+	if crate.spot then
+		spotTaken[crate.spot] = nil
+		activeSpawned -= 1
+	end
+	model:Destroy()
+end
+
+function LootService.spawnCrate(cf: CFrame, contents: { Content }, spot: number?): Model
+	local model = makeCrate(cf, contents)
+	local crate: Crate = { model = model, contents = contents, spot = spot }
+	crates[model] = crate
+	if spot then
+		spotTaken[spot] = true
+		activeSpawned += 1
+	end
+	local pp = (model.PrimaryPart :: BasePart):FindFirstChildOfClass("ProximityPrompt") :: ProximityPrompt
+	pp.Triggered:Connect(function(player)
+		onGrab(crate, player)
+	end)
+	return model
+end
+
+-- Drop cargo into the world as a floating crate (anyone can grab it).
+function LootService.drop(position: Vector3, contents: { Content })
+	local model = LootService.spawnCrate(CFrame.new(position), contents, nil)
+	task.delay(300, function()
+		if crates[model] then
+			LootService.remove(model)
+		end
+	end)
+end
+
+function LootService.init(services: any)
+	S = services
+	task.spawn(function()
+		local spots = S.World.lootSpots
+		while true do
+			if activeSpawned < math.min(Game.World.maxCrates, #spots) then
+				local free = {}
+				for i = 1, #spots do
+					if not spotTaken[i] then
+						table.insert(free, i)
+					end
+				end
+				if #free > 0 then
+					local i = free[rng:NextInteger(1, #free)]
+					LootService.spawnCrate(spots[i] * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0), rollContents(), i)
+				end
+				task.wait(if activeSpawned < 8 then 0.2 else Game.World.crateRespawn / 5)
+			else
+				task.wait(2)
+			end
+		end
+	end)
+end
+
+return LootService

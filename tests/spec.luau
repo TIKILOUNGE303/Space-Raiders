@@ -1,0 +1,142 @@
+-- Tests for the pure game logic. Run: python3 tests/run.py
+local Parts = require(Shared.Config.Parts)
+local Items = require(Shared.Config.Items)
+local ShipStats = require(Shared.ShipStats)
+local ShipValidate = require(Shared.ShipValidate)
+local CargoGrid = require(Shared.CargoGrid)
+
+local passed, failed = 0, 0
+local function test(name, fn)
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+	else
+		failed += 1
+		print("FAIL " .. name .. ": " .. tostring(err))
+	end
+end
+local function eq(a, b, msg)
+	if a ~= b then
+		error((msg or "") .. " expected " .. tostring(b) .. ", got " .. tostring(a), 2)
+	end
+end
+
+test("part catalog", function()
+	assert(#Parts.list >= 60, "expected many parts")
+	local t1, t6 = Parts.byId.single_t1, Parts.byId.single_t6
+	assert(t6.thrust > t1.thrust, "T6 stronger")
+	assert(t6.mass < t1.mass, "T6 lighter")
+	assert(t6.health > t1.health, "T6 tougher")
+	eq(t1.mesh, "Engine_SM_T1")
+	assert(t6.cost.crystals > 0, "T6 costs crystals")
+end)
+
+test("starter design is valid and flies balanced", function()
+	local d = Parts.starterDesign()
+	local starterUnlocks = {}
+	for _, p in Parts.list do
+		if p.starter then
+			starterUnlocks[p.id] = true
+		end
+	end
+	local ok, problems = ShipValidate.check(d, starterUnlocks)
+	assert(ok, table.concat(problems, "; "))
+	local s = ShipStats.compute(d, 0)
+	eq(s.speedLevel, "balanced", "starter speed")
+	assert(s.powerLevel ~= "over", "starter power")
+	assert(s.canFly)
+	eq(s.cargoSlots, 30)
+	eq(s.cargoRows, 6)
+	-- a full load of metal makes it slow
+	local heavy = ShipStats.compute(d, 9)
+	eq(heavy.speedLevel, "slow", "loaded")
+end)
+
+test("disconnected part is rejected", function()
+	local d = Parts.starterDesign()
+	table.insert(d.parts, { id = "hull_t1", x = 0, y = 8, z = 24, r = 0 })
+	local ok = ShipValidate.check(d)
+	assert(not ok)
+end)
+
+test("overlap and bounds", function()
+	local d = Parts.starterDesign()
+	local ok1 = ShipValidate.canPlace(d, { id = "hull_t1", x = 8, y = 2, z = 10, r = 0 })
+	assert(not ok1, "overlap")
+	local ok2 = ShipValidate.canPlace(d, { id = "dual_t1", x = 16, y = 2, z = 10, r = 0 })
+	assert(not ok2, "out of bounds")
+	local ok3, why = ShipValidate.canPlace(d, { id = "hull_t1", x = 8, y = 2, z = 2, r = 0 })
+	assert(ok3, why)
+end)
+
+test("weapons not on engines", function()
+	local d = Parts.starterDesign()
+	-- below the main engine only
+	local ok = ShipValidate.canPlace(d, { id = "laser_t1", x = 8, y = 1, z = 18, r = 0 })
+	assert(not ok)
+	-- under the hull is fine
+	local ok2, why = ShipValidate.canPlace(d, { id = "laser_t1", x = 8, y = 1, z = 10, r = 0 })
+	assert(ok2, why)
+end)
+
+test("no power = too weak to fly", function()
+	local d = { parts = { { id = "cockpit_t1", x = 0, y = 0, z = 0, r = 0 }, { id = "single_t1", x = 0, y = 0, z = 4, r = 0 } } }
+	local s = ShipStats.compute(d, 0)
+	assert(not s.canFly)
+end)
+
+test("rotation swaps footprint", function()
+	local d = { parts = { { id = "cockpit_t1", x = 0, y = 0, z = 0, r = 0 } } }
+	assert(ShipValidate.canPlace(d, { id = "single_t1", x = 2, y = 0, z = 0, r = 1 }))
+	assert(not ShipValidate.canPlace(d, { id = "single_t1", x = 16, y = 0, z = 0, r = 1 }), "rotated out of bounds")
+end)
+
+test("engine exhaust must stay clear", function()
+	local d = Parts.starterDesign()
+	-- right behind the main engine (z = 22)
+	local ok = ShipValidate.canPlace(d, { id = "hull_t1", x = 8, y = 2, z = 22, r = 0 })
+	assert(not ok, "behind engine")
+	-- an engine whose exhaust points into the hull
+	local ok2 = ShipValidate.canPlace(d, { id = "small_t1", x = 8, y = 2, z = 2, r = 0 })
+	assert(not ok2, "engine facing into nose")
+	local d2 = Parts.starterDesign()
+	table.insert(d2.parts, { id = "hull_t1", x = 8, y = 2, z = 22, r = 0 })
+	assert(not ShipValidate.check(d2))
+end)
+
+test("cargo grid shapes and stacking", function()
+	local hold = CargoGrid.new(1)
+	eq(CargoGrid.add(hold, 4, "cogs_1", 12), 12)
+	eq(#hold.items, 3, "cogs stack to 5")
+	eq(CargoGrid.add(hold, 4, "glass_1", 1), 1)
+	-- fill the rest with metal (2x1)
+	local added = CargoGrid.add(hold, 4, "metal_1", 100)
+	assert(added > 0 and added < 100)
+	eq(CargoGrid.findSpot(hold, 4, "glass_1"), nil, "full hold")
+	-- safe slot accepts 1x1 only
+	local okSafe = CargoGrid.toSafe(hold, 1, 1)
+	assert(okSafe)
+	local okBig = CargoGrid.toSafe(hold, 1, 1)
+	assert(not okBig)
+	assert(CargoGrid.mass(hold) > 0)
+end)
+
+test("repack into smaller hold reports overflow", function()
+	local hold = CargoGrid.new(1)
+	CargoGrid.add(hold, 6, "glass_1", 12)
+	local overflow = CargoGrid.repack(hold, 4)
+	assert(#overflow > 0)
+end)
+
+test("items config", function()
+	eq(#Items.MATERIAL_KEYS, 7)
+	assert(Items.byId.metal_3.value > Items.byId.metal_1.value)
+	for _, l in Items.CRATE_LOOT do
+		assert(Items.byId[l.id], l.id)
+	end
+end)
+
+print(string.format("%d passed, %d failed", passed, failed))
+if failed > 0 then
+	error("tests failed")
+end

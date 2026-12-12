@@ -1,0 +1,217 @@
+--!strict
+-- Shape-based cargo hold: a grid 5 cells wide. Items take w x h cells (rotatable)
+-- and can stack. Safe slots are separate 1x1 slots that can never be stolen.
+local Config = script.Parent:WaitForChild("Config")
+local Items = require(Config:WaitForChild("Items"))
+local Game = require(Config:WaitForChild("Game"))
+
+export type Entry = { id: string, x: number, y: number, r: number, n: number, data: string? }
+export type Hold = { items: { Entry }, safe: { any } } -- safe[i] = Entry or false
+
+local CargoGrid = {}
+
+function CargoGrid.new(safeSlots: number): Hold
+	local safe = {}
+	for i = 1, safeSlots do
+		safe[i] = false
+	end
+	return { items = {}, safe = safe }
+end
+
+function CargoGrid.size(def: Items.ItemDef, r: number): (number, number)
+	if r == 1 then
+		return def.h, def.w
+	end
+	return def.w, def.h
+end
+
+local function cellsUsed(hold: Hold, rows: number, ignore: number?): { [number]: boolean }
+	local used = {}
+	for i, e in hold.items do
+		if i ~= ignore then
+			local def = Items.byId[e.id]
+			if def then
+				local w, h = CargoGrid.size(def, e.r)
+				for dx = 0, w - 1 do
+					for dy = 0, h - 1 do
+						used[(e.x + dx) + (e.y + dy) * 100] = true
+					end
+				end
+			end
+		end
+	end
+	return used
+end
+
+function CargoGrid.fits(hold: Hold, rows: number, id: string, x: number, y: number, r: number, ignore: number?): boolean
+	local def = Items.byId[id]
+	if not def then
+		return false
+	end
+	local w, h = CargoGrid.size(def, r)
+	if x < 0 or y < 0 or x + w > Game.Progress.cargoWidth or y + h > rows then
+		return false
+	end
+	local used = cellsUsed(hold, rows, ignore)
+	for dx = 0, w - 1 do
+		for dy = 0, h - 1 do
+			if used[(x + dx) + (y + dy) * 100] then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+-- First free spot, scanning rows top to bottom. Tries both rotations.
+function CargoGrid.findSpot(hold: Hold, rows: number, id: string): (number?, number?, number?)
+	local def = Items.byId[id]
+	if not def then
+		return nil, nil, nil
+	end
+	local maxR = if def.w == def.h then 0 else 1
+	for y = 0, rows - 1 do
+		for x = 0, Game.Progress.cargoWidth - 1 do
+			for r = 0, maxR do
+				if CargoGrid.fits(hold, rows, id, x, y, r) then
+					return x, y, r
+				end
+			end
+		end
+	end
+	return nil, nil, nil
+end
+
+-- Adds up to n units. Fills existing stacks first. Returns how many were added.
+function CargoGrid.add(hold: Hold, rows: number, id: string, n: number, data: string?): number
+	local def = Items.byId[id]
+	if not def or n <= 0 then
+		return 0
+	end
+	local left = n
+	if data == nil then
+		for _, e in hold.items do
+			if left <= 0 then
+				break
+			end
+			if e.id == id and e.data == nil and e.n < def.stack then
+				local add = math.min(def.stack - e.n, left)
+				e.n += add
+				left -= add
+			end
+		end
+	end
+	while left > 0 do
+		local x, y, r = CargoGrid.findSpot(hold, rows, id)
+		if not x then
+			break
+		end
+		local add = math.min(def.stack, left)
+		table.insert(hold.items, { id = id, x = x :: number, y = y :: number, r = r :: number, n = add, data = data })
+		left -= add
+	end
+	return n - left
+end
+
+function CargoGrid.usedCells(hold: Hold): number
+	local total = 0
+	for _, e in hold.items do
+		local def = Items.byId[e.id]
+		if def then
+			total += def.w * def.h
+		end
+	end
+	return total
+end
+
+-- Total extra ship mass from what is carried (safe slots included).
+function CargoGrid.mass(hold: Hold): number
+	local m = 0
+	for _, e in hold.items do
+		local def = Items.byId[e.id]
+		if def then
+			m += def.weight * e.n
+		end
+	end
+	for _, e in hold.safe do
+		if e then
+			local def = Items.byId[e.id]
+			if def then
+				m += def.weight * e.n
+			end
+		end
+	end
+	return m
+end
+
+-- Move a hold item into a safe slot. Only 1x1 items fit in safe slots.
+function CargoGrid.toSafe(hold: Hold, index: number, slot: number): (boolean, string?)
+	local e = hold.items[index]
+	if not e then
+		return false, "Nothing there"
+	end
+	local def = Items.byId[e.id]
+	if not def or def.w ~= 1 or def.h ~= 1 then
+		return false, "Only 1x1 items fit in a safe slot"
+	end
+	if hold.safe[slot] == nil then
+		return false, "No such safe slot"
+	end
+	if hold.safe[slot] ~= false then
+		return false, "Safe slot is full"
+	end
+	table.remove(hold.items, index)
+	e.x, e.y, e.r = 0, 0, 0
+	hold.safe[slot] = e
+	return true, nil
+end
+
+function CargoGrid.fromSafe(hold: Hold, rows: number, slot: number): (boolean, string?)
+	local e = hold.safe[slot]
+	if not e then
+		return false, "Safe slot is empty"
+	end
+	local x, y, r = CargoGrid.findSpot(hold, rows, e.id)
+	if not x then
+		return false, "No room in the hold"
+	end
+	e.x, e.y, e.r = x :: number, y :: number, r :: number
+	table.insert(hold.items, e)
+	hold.safe[slot] = false
+	return true, nil
+end
+
+-- Re-pack everything into a hold with a new row count (after switching ships).
+-- Returns the entries that no longer fit.
+function CargoGrid.repack(hold: Hold, rows: number): { Entry }
+	local old = hold.items
+	table.sort(old, function(a, b)
+		local da, db = Items.byId[a.id], Items.byId[b.id]
+		local sa = if da then da.w * da.h else 0
+		local sb = if db then db.w * db.h else 0
+		return sa > sb
+	end)
+	hold.items = {}
+	local overflow = {}
+	for _, e in old do
+		local x, y, r = CargoGrid.findSpot(hold, rows, e.id)
+		if x then
+			e.x, e.y, e.r = x :: number, y :: number, r :: number
+			table.insert(hold.items, e)
+		else
+			table.insert(overflow, e)
+		end
+	end
+	return overflow
+end
+
+-- Make sure the safe list has exactly `count` slots (keeps contents).
+function CargoGrid.setSafeSlots(hold: Hold, count: number)
+	for i = 1, count do
+		if hold.safe[i] == nil then
+			hold.safe[i] = false
+		end
+	end
+end
+
+return CargoGrid

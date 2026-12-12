@@ -1,0 +1,241 @@
+--!strict
+-- Saves ship designs, spawns ships on the hangar pad and hands flight control to the pilot.
+-- Flight itself runs on the pilot's client (smooth, no lag); the server sets the limits
+-- (max speed, turn rate) from the ship's stats as attributes on the ship model.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = Shared:WaitForChild("Config")
+local Game = require(Config:WaitForChild("Game"))
+local ShipStats = require(Shared:WaitForChild("ShipStats"))
+local ShipValidate = require(Shared:WaitForChild("ShipValidate"))
+local ShipAssembler = require(Shared:WaitForChild("ShipAssembler"))
+local CargoGrid = require(Shared:WaitForChild("CargoGrid"))
+local Util = require(Shared:WaitForChild("Util"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+
+local ShipService = {}
+
+type ShipInfo = { model: Model, root: BasePart, seat: Seat?, design: any }
+local ships: { [Player]: ShipInfo } = {}
+local S: any
+
+local function notify(player: Player, text: string, kind: string?)
+	Remotes.event("Notify"):FireClient(player, text, kind)
+end
+
+-- Clean a design coming from the client: keep only the fields we expect.
+local function sanitize(design: any): any?
+	if type(design) ~= "table" or type(design.parts) ~= "table" then
+		return nil
+	end
+	local out = { name = "Ship", colors = { main = "#3B4654", accent = "#E3E8EE" }, parts = {} }
+	if type(design.name) == "string" then
+		out.name = string.sub(design.name, 1, 24)
+	end
+	if type(design.colors) == "table" then
+		for _, k in { "main", "accent" } do
+			local c = design.colors[k]
+			if type(c) == "string" and string.match(c, "^#%x%x%x%x%x%x$") then
+				out.colors[k] = c
+			end
+		end
+	end
+	for i, p in design.parts do
+		if i > ShipValidate.MAX_PARTS then
+			break
+		end
+		if type(p) ~= "table" or type(p.id) ~= "string" then
+			return nil
+		end
+		table.insert(out.parts, { id = p.id, x = tonumber(p.x) or -1, y = tonumber(p.y) or -1, z = tonumber(p.z) or -1, r = tonumber(p.r) or 0 })
+	end
+	return out
+end
+
+function ShipService.get(player: Player): ShipInfo?
+	return ships[player]
+end
+
+function ShipService.despawn(player: Player)
+	local info = ships[player]
+	if info then
+		info.model:Destroy()
+		ships[player] = nil
+	end
+end
+
+-- Recompute flight limits (cargo weight changes speed).
+function ShipService.updateStats(player: Player)
+	local info = ships[player]
+	local data = S.Data.get(player)
+	if not info or not data then
+		return
+	end
+	local stats = ShipStats.compute(info.design, CargoGrid.mass(data.cargo))
+	info.model:SetAttribute("MaxSpeed", stats.maxSpeed)
+	info.model:SetAttribute("Accel", stats.accel)
+	info.model:SetAttribute("TurnRate", stats.turnRate)
+	info.model:SetAttribute("VerticalSpeed", stats.maxSpeed * Game.Flight.verticalFactor)
+	info.model:SetAttribute("Health", stats.health)
+	info.model:SetAttribute("CanFly", stats.canFly)
+end
+
+local function onSeatChanged(player: Player, info: ShipInfo)
+	local seat = info.seat :: Seat
+	local occupant = seat.Occupant
+	local root = info.root
+	local lv = root:FindFirstChild("FlightVelocity") :: LinearVelocity
+	local ao = root:FindFirstChild("FlightGyro") :: AlignOrientation
+	if occupant then
+		local pilot = Players:GetPlayerFromCharacter(occupant.Parent)
+		if pilot ~= player then
+			-- not your ship (stealing ships could be a future feature)
+			task.defer(function()
+				occupant.Sit = false
+			end)
+			if pilot then
+				notify(pilot, "That's " .. player.DisplayName .. "'s ship.", "bad")
+			end
+			return
+		end
+		local _, yaw, _ = root.CFrame:ToEulerAnglesYXZ()
+		ao.CFrame = CFrame.Angles(0, yaw, 0)
+		lv.VectorVelocity = Vector3.zero
+		root.Anchored = false
+		lv.Enabled = true
+		ao.Enabled = true
+		root:SetNetworkOwner(player)
+		info.model:SetAttribute("Pilot", player.UserId)
+	else
+		info.model:SetAttribute("Pilot", nil)
+		lv.VectorVelocity = Vector3.zero
+		lv.Enabled = false
+		ao.Enabled = false
+		-- park: freeze in place, level
+		local pos = root.Position
+		local _, yaw, _ = root.CFrame:ToEulerAnglesYXZ()
+		root.Anchored = true
+		root.CFrame = CFrame.new(pos) * CFrame.Angles(0, yaw, 0)
+	end
+end
+
+function ShipService.launch(player: Player, slot: number): (boolean, string)
+	local data = S.Data.get(player)
+	local station = S.Station.get(player)
+	if not data or not station then
+		return false, "Still loading..."
+	end
+	local design = data.designs[slot]
+	if not design then
+		return false, "That design slot is empty."
+	end
+	local ok, problems = ShipValidate.check(design, data.unlocked)
+	if not ok then
+		return false, problems[1] or "Design has problems."
+	end
+	local stats = ShipStats.compute(design, CargoGrid.mass(data.cargo))
+	if not stats.canFly then
+		return false, stats.warnings[1] or "This ship can't fly."
+	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 then
+		return false, "You need to be alive to fly!"
+	end
+
+	ShipService.despawn(player)
+	data.activeDesign = slot
+
+	-- the hold may change size with a different ship: re-pack, overflow goes to the vault
+	local rows = S.Data.cargoRows(data)
+	local overflow = CargoGrid.repack(data.cargo, rows)
+	for _, e in overflow do
+		data.vault[e.id] = (data.vault[e.id] or 0) + e.n
+	end
+	if #overflow > 0 then
+		notify(player, "Some cargo didn't fit this ship and went to your vault.", "info")
+	end
+
+	local origin = ShipAssembler.gridOrigin(station.plate)
+	local model, seat = ShipAssembler.assemble(design, origin)
+	model.Name = "Ship_" .. player.Name
+	model:SetAttribute("OwnerId", player.UserId)
+	model:SetAttribute("DesignName", design.name)
+	local info: ShipInfo = { model = model, root = model.PrimaryPart :: BasePart, seat = seat, design = Util.deepCopy(design) }
+	ships[player] = info
+	ShipService.updateStats(player)
+	model.Parent = workspace:WaitForChild("Ships")
+
+	if seat then
+		seat:GetPropertyChangedSignal("Occupant"):Connect(function()
+			onSeatChanged(player, info)
+		end)
+		task.defer(function()
+			if humanoid.Parent and seat.Parent then
+				seat:Sit(humanoid)
+			end
+		end)
+	end
+	S.Data.push(player)
+	return true, "Launched " .. design.name .. "! W/S thrust, A/D turn, Space/Ctrl up/down, F to exit."
+end
+
+function ShipService.init(services: any)
+	S = services
+
+	Remotes.func("SaveDesign").OnServerInvoke = function(player: Player, slot: any, rawDesign: any)
+		local data = S.Data.get(player)
+		if not data then
+			return false, "Still loading..."
+		end
+		if type(slot) ~= "number" or slot % 1 ~= 0 or slot < 1 or slot > S.Data.designSlots(data) then
+			return false, "Bad design slot"
+		end
+		local design = sanitize(rawDesign)
+		if not design then
+			return false, "Bad design"
+		end
+		local ok, problems = ShipValidate.check(design, data.unlocked)
+		if not ok then
+			return false, problems[1] or "Design has problems"
+		end
+		data.designs[slot] = design
+		S.Data.push(player)
+		return true, "Saved " .. design.name .. " to slot " .. slot
+	end
+
+	Remotes.func("LaunchShip").OnServerInvoke = function(player: Player, slot: any)
+		if type(slot) ~= "number" then
+			return false, "Bad slot"
+		end
+		if not S.Station.isNear(player, 120) then
+			return false, "Go back to your hangar to launch."
+		end
+		return ShipService.launch(player, slot)
+	end
+
+	Remotes.event("ExitShip").OnServerEvent:Connect(function(player: Player)
+		local info = ships[player]
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if info and humanoid and info.seat and info.seat.Occupant == humanoid then
+			local weld = info.seat:FindFirstChild("SeatWeld")
+			if weld then
+				weld:Destroy()
+			end
+			humanoid.Sit = false
+			task.defer(function()
+				local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				if hrp and info.seat then
+					hrp.CFrame = info.seat.CFrame * CFrame.new(0, 5, 0)
+				end
+			end)
+		end
+	end)
+
+	Players.PlayerRemoving:Connect(ShipService.despawn)
+end
+
+return ShipService

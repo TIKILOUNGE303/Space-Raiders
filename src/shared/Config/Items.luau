@@ -1,0 +1,142 @@
+--!strict
+-- Things that go in the cargo hold or the station vault.
+-- w/h = cells in the 5-wide cargo grid. stack = how many fit in one spot.
+-- value = coins when sold. weight = added ship mass per unit (slows you down).
+
+export type ItemDef = {
+	id: string,
+	name: string,
+	category: string, -- material, seed, plant, blueprint, crystal
+	tier: number,
+	w: number,
+	h: number,
+	stack: number,
+	value: number,
+	crystals: number, -- crystal value when sold (rare items)
+	weight: number,
+	color: string,
+	vaultable: boolean, -- can go in the safe station vault
+}
+
+local Items = {}
+Items.byId = {} :: { [string]: ItemDef }
+Items.list = {} :: { ItemDef }
+
+local function add(def: ItemDef)
+	assert(Items.byId[def.id] == nil, "duplicate item " .. def.id)
+	Items.byId[def.id] = def
+	table.insert(Items.list, def)
+end
+
+-- Ship-building materials, 3 tiers each: basic (T1-2 parts), refined (T3-4), advanced (T5-6).
+local TIER_PREFIX = { "", "Refined ", "Advanced " }
+local MATERIALS = {
+	{ key = "fuel", name = "Fuel Rod", w = 1, h = 2, stack = 2, value = 14, weight = 0.6, color = "#7CFF4F" },
+	{ key = "cogs", name = "Cogs", w = 1, h = 1, stack = 5, value = 6, weight = 0.2, color = "#C9A35B" },
+	{ key = "metal", name = "Metal Parts", w = 2, h = 1, stack = 3, value = 9, weight = 0.6, color = "#9AA6B4" },
+	{ key = "hoses", name = "Hoses", w = 2, h = 1, stack = 2, value = 8, weight = 0.3, color = "#E0653A" },
+	{ key = "wires", name = "Wires", w = 1, h = 1, stack = 5, value = 7, weight = 0.1, color = "#F2D045" },
+	{ key = "glass", name = "Glass", w = 2, h = 2, stack = 2, value = 16, weight = 0.5, color = "#8FE3FF" },
+	{ key = "rubber", name = "Rubber", w = 1, h = 1, stack = 3, value = 5, weight = 0.2, color = "#3B3F45" },
+}
+
+Items.MATERIAL_KEYS = {} :: { string }
+for _, m in MATERIALS do
+	table.insert(Items.MATERIAL_KEYS, m.key)
+	for t = 1, 3 do
+		add({
+			id = m.key .. "_" .. t,
+			name = TIER_PREFIX[t] .. m.name,
+			category = "material",
+			tier = t,
+			w = m.w,
+			h = m.h,
+			stack = m.stack,
+			value = m.value * (4 ^ (t - 1)),
+			crystals = 0,
+			weight = m.weight,
+			color = m.color,
+			vaultable = true,
+		})
+	end
+end
+
+add({
+	id = "seed_glowmoss",
+	name = "Glowmoss Seed",
+	category = "seed",
+	tier = 1,
+	w = 1,
+	h = 1,
+	stack = 5,
+	value = 12,
+	crystals = 0,
+	weight = 0.05,
+	color = "#5CFFC8",
+	vaultable = true,
+})
+add({
+	id = "seed_starbloom",
+	name = "Starbloom Seed",
+	category = "seed",
+	tier = 2,
+	w = 1,
+	h = 1,
+	stack = 5,
+	value = 40,
+	crystals = 0,
+	weight = 0.05,
+	color = "#FF7AE6",
+	vaultable = true,
+})
+add({
+	id = "crystal_shard",
+	name = "Crystal Shard",
+	category = "crystal",
+	tier = 3,
+	w = 1,
+	h = 1,
+	stack = 10,
+	value = 0,
+	crystals = 1,
+	weight = 0.1,
+	color = "#D46BFF",
+	vaultable = false,
+})
+-- Holds one blueprint (entry.data = part id). Learn it at your station.
+add({
+	id = "bp_chip",
+	name = "Blueprint Chip",
+	category = "blueprint",
+	tier = 2,
+	w = 1,
+	h = 1,
+	stack = 1,
+	value = 0,
+	crystals = 0,
+	weight = 0.05,
+	color = "#3DA8FF",
+	vaultable = false,
+})
+
+function Items.get(id: string): ItemDef?
+	return Items.byId[id]
+end
+
+-- What a loot crate can contain. weight = relative chance.
+Items.CRATE_LOOT = {
+	{ id = "metal_1", weight = 20, min = 1, max = 3 },
+	{ id = "cogs_1", weight = 18, min = 2, max = 5 },
+	{ id = "wires_1", weight = 16, min = 2, max = 5 },
+	{ id = "hoses_1", weight = 12, min = 1, max = 2 },
+	{ id = "rubber_1", weight = 12, min = 1, max = 3 },
+	{ id = "glass_1", weight = 8, min = 1, max = 2 },
+	{ id = "fuel_1", weight = 8, min = 1, max = 2 },
+	{ id = "metal_2", weight = 3, min = 1, max = 2 },
+	{ id = "seed_glowmoss", weight = 6, min = 1, max = 3 },
+	{ id = "seed_starbloom", weight = 2, min = 1, max = 2 },
+	{ id = "crystal_shard", weight = 4, min = 1, max = 3 },
+	{ id = "bp_chip", weight = 3, min = 1, max = 1 },
+}
+
+return Items

@@ -1,0 +1,248 @@
+--!strict
+-- Loads and saves each player's progress with DataStoreService.
+-- In Studio, turn on Game Settings > Security > "Enable Studio Access to API Services"
+-- or progress won't save (the game still runs, it just warns).
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = Shared:WaitForChild("Config")
+local Parts = require(Config:WaitForChild("Parts"))
+local Game = require(Config:WaitForChild("Game"))
+local StationConfig = require(Config:WaitForChild("Station"))
+local Items = require(Config:WaitForChild("Items"))
+local CargoGrid = require(Shared:WaitForChild("CargoGrid"))
+local ShipStats = require(Shared:WaitForChild("ShipStats"))
+local Util = require(Shared:WaitForChild("Util"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+
+local DataService = {}
+
+local STORE_NAME = "SpaceRaiders_v1"
+local AUTOSAVE_SECONDS = 120
+
+type Profile = { data: any, canSave: boolean, dirty: boolean }
+local profiles: { [Player]: Profile } = {}
+
+local store: DataStore? = nil
+do
+	local ok, result = pcall(function()
+		return DataStoreService:GetDataStore(STORE_NAME)
+	end)
+	if ok then
+		store = result
+	else
+		warn("[Data] DataStore unavailable, progress will not save:", result)
+	end
+end
+
+function DataService.defaults(): any
+	local unlocked = {}
+	for _, def in Parts.list do
+		if def.starter then
+			unlocked[def.id] = true
+		end
+	end
+	local designs: { any } = { Parts.starterDesign() }
+	for i = 2, Game.Progress.designSlotsByLevel[#Game.Progress.designSlotsByLevel].slots do
+		designs[i] = false
+	end
+	return {
+		v = 1,
+		coins = Game.Progress.startCoins,
+		crystals = 0,
+		level = 1,
+		xp = 0,
+		unlocked = unlocked,
+		designs = designs,
+		activeDesign = 1,
+		safeSlots = 1,
+		cargo = CargoGrid.new(1),
+		vault = {},
+		station = StationConfig.defaultData(),
+	}
+end
+
+-- Fill in anything missing from older saves.
+local function reconcile(data: any, template: any)
+	for k, v in template do
+		if data[k] == nil then
+			data[k] = Util.deepCopy(v)
+		elseif type(v) == "table" and type(data[k]) == "table" and k ~= "designs" and k ~= "cargo" then
+			reconcile(data[k], v)
+		end
+	end
+end
+
+function DataService.load(player: Player): any
+	local data: any = nil
+	local canSave = true
+	if store then
+		local key = "player_" .. player.UserId
+		for attempt = 1, 3 do
+			local ok, result = pcall(function()
+				return (store :: DataStore):GetAsync(key)
+			end)
+			if ok then
+				data = result
+				break
+			end
+			warn("[Data] load failed (attempt " .. attempt .. "):", result)
+			if attempt == 3 then
+				canSave = false -- never overwrite a save we couldn't read
+			end
+			task.wait(1.5)
+		end
+	else
+		canSave = false
+	end
+	local template = DataService.defaults()
+	if type(data) ~= "table" then
+		data = template
+	else
+		reconcile(data, template)
+	end
+	CargoGrid.setSafeSlots(data.cargo, data.safeSlots)
+	profiles[player] = { data = data, canSave = canSave, dirty = false }
+	return data
+end
+
+function DataService.get(player: Player): any
+	local p = profiles[player]
+	return p and p.data
+end
+
+function DataService.save(player: Player)
+	local p = profiles[player]
+	if not p or not p.canSave or not store then
+		return
+	end
+	local key = "player_" .. player.UserId
+	local ok, err = pcall(function()
+		(store :: DataStore):SetAsync(key, p.data, { player.UserId })
+	end)
+	if not ok then
+		warn("[Data] save failed for " .. player.Name .. ":", err)
+	end
+end
+
+function DataService.release(player: Player)
+	DataService.save(player)
+	profiles[player] = nil
+end
+
+-- Derived numbers the client needs alongside the raw save.
+function DataService.cargoRows(data: any): number
+	local design = data.designs[data.activeDesign]
+	if not design then
+		return Game.Progress.cargoBaseRows
+	end
+	return ShipStats.compute(design, 0).cargoRows
+end
+
+function DataService.vaultCapacity(data: any): number
+	return Game.Progress.vaultBaseSlots + Game.Progress.vaultSlotsPer10Levels * math.floor(data.level / 10)
+end
+
+-- Vault capacity is counted in stacks.
+function DataService.vaultUsed(data: any): number
+	local used = 0
+	for id, n in data.vault do
+		local def = Items.byId[id]
+		if def and n > 0 then
+			used += math.ceil(n / def.stack)
+		end
+	end
+	return used
+end
+
+function DataService.designSlots(data: any): number
+	local slots = 4
+	for _, s in Game.Progress.designSlotsByLevel do
+		if data.level >= s.level then
+			slots = s.slots
+		end
+	end
+	return slots
+end
+
+function DataService.addXP(player: Player, amount: number)
+	local data = DataService.get(player)
+	if not data then
+		return
+	end
+	data.xp += amount
+	local leveled = false
+	while data.xp >= data.level * 100 do
+		data.xp -= data.level * 100
+		data.level += 1
+		leveled = true
+	end
+	if leveled then
+		Remotes.event("Notify"):FireClient(player, "Level up! You are now level " .. data.level, "good")
+	end
+end
+
+-- Send the client a fresh copy of its data.
+function DataService.push(player: Player)
+	local data = DataService.get(player)
+	if not data then
+		return
+	end
+	Remotes.event("Profile"):FireClient(player, {
+		data = data,
+		cargoRows = DataService.cargoRows(data),
+		vaultCapacity = DataService.vaultCapacity(data),
+		vaultUsed = DataService.vaultUsed(data),
+		designSlots = DataService.designSlots(data),
+		canSave = profiles[player] and profiles[player].canSave,
+	})
+end
+
+function DataService.init()
+	Remotes.func("GetProfile").OnServerInvoke = function(player: Player)
+		local data = DataService.get(player)
+		if not data then
+			return nil
+		end
+		return {
+			data = data,
+			cargoRows = DataService.cargoRows(data),
+			vaultCapacity = DataService.vaultCapacity(data),
+			vaultUsed = DataService.vaultUsed(data),
+			designSlots = DataService.designSlots(data),
+		}
+	end
+
+	task.spawn(function()
+		while true do
+			task.wait(AUTOSAVE_SECONDS)
+			for player in profiles do
+				task.spawn(DataService.save, player)
+			end
+		end
+	end)
+
+	game:BindToClose(function()
+		local pending = 0
+		for player in profiles do
+			pending += 1
+			task.spawn(function()
+				DataService.save(player)
+				pending -= 1
+			end)
+		end
+		local t = os.clock()
+		while pending > 0 and os.clock() - t < 25 do
+			task.wait(0.1)
+		end
+	end)
+
+	Players.PlayerRemoving:Connect(function(player)
+		-- other services clean up first via their own PlayerRemoving handlers
+		task.defer(DataService.release, player)
+	end)
+end
+
+return DataService
