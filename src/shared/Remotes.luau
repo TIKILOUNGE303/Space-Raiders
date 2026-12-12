@@ -9,7 +9,7 @@ local EVENTS = {
 	"ExitShip", -- client -> server: leave the pilot seat
 	"OpenUI", -- server -> client: open a window ("builder", "storage")
 	"FireWeapons", -- client -> server: pilot fires (aim direction)
-	"FireBlaster", -- client -> server: on-foot blaster shot (aim point)
+	"UseGear", -- client -> server: use the gear in your hand (gear id, aim point)
 }
 local FUNCTIONS = {
 	"SaveDesign", -- (slot, design) -> ok, message
@@ -23,6 +23,7 @@ local FUNCTIONS = {
 	"WorkshopAction", -- (action, ...) -> ok, message
 	"MarketAction", -- (action, ...) -> ok, message
 	"PartyAction", -- (action, ...) -> ok, message
+	"GearAction", -- (action, ...) -> ok, message (buy, upgrade, equip)
 	"StudioKit", -- () -> ok, message (Studio only: test coins, crystals, materials)
 }
 

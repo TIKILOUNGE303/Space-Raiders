@@ -11,6 +11,7 @@ local Config = Shared:WaitForChild("Config")
 local Parts = require(Config:WaitForChild("Parts"))
 local Game = require(Config:WaitForChild("Game"))
 local StationConfig = require(Config:WaitForChild("Station"))
+local Gear = require(Config:WaitForChild("Gear"))
 local CargoGrid = require(Shared:WaitForChild("CargoGrid"))
 local ShipStats = require(Shared:WaitForChild("ShipStats"))
 local Util = require(Shared:WaitForChild("Util"))
@@ -58,7 +59,7 @@ function DataService.defaults(): any
 		activeDesign = 1,
 		safeSlots = 1,
 		bagSafeSlots = 1, -- personal safe slot(s) in the bag; can't be stolen
-		blasterTier = 1,
+		gear = Gear.defaultData(), -- on-foot weapons, gadgets, booster pack (tiers + loadout)
 		paints = {}, -- extra paint colors unlocked from paint cans
 		research = {}, -- workshop research: { part = id, start = os.time(), dur = seconds }
 		crates = {}, -- placeable storage crates: { size, lock, alarm, hold }
@@ -126,6 +127,7 @@ function DataService.load(player: Player): any
 		end
 	end
 	StationConfig.migrate(data.station)
+	data.gear = Gear.migrate(data.gear, data.blasterTier)
 	-- ship safe slots come from the hangar tier (never fewer than before)
 	data.safeSlots = math.max(data.safeSlots or 1, StationConfig.tier(data.station, "hangar"))
 	CargoGrid.setSafeSlots(data.cargo, data.safeSlots)

@@ -34,7 +34,7 @@ Game.Weapons = {
 	missileTurn = 4, -- how hard rockets steer toward an aim-assist target
 }
 
--- Jetpack (everyone gets the T1 booster pack for free; better packs come from blueprints later)
+-- Jetpack base numbers (T1). Higher tiers are in Config/Gear.luau (STATS.jetpack).
 Game.Jetpack = {
 	fuel = 100, -- seconds of fuel x 25
 	burn = 22, -- fuel per second while boosting
@@ -115,16 +115,6 @@ Game.Drones = {
 	respawn = 120,
 	xp = { 20, 45, 90 },
 	loot = { "outpost", "cave", "ruins" },
-}
-
--- On-foot hand blaster. Index = blaster tier 1-6 (upgraded at the workshop).
-Game.Blaster = {
-	damage = { 12, 16, 21, 27, 34, 42 },
-	cooldown = 0.35,
-	range = 140,
-	upgradeCoins = { 0, 400, 1200, 3000, 7000, 15000 }, -- cost to reach that tier
-	upgradeMaterial = { "", "metal_1", "wires_2", "metal_2", "wires_3", "metal_3" },
-	upgradeCount = { 0, 4, 3, 4, 3, 4 },
 }
 
 -- Player progression

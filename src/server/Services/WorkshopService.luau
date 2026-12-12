@@ -110,33 +110,6 @@ actions.collect = function(player, data, slot)
 	return true, "Learned " .. part.name .. "! It's in your ship builder now."
 end
 
--- Upgrade the hand blaster one tier (coins + materials from vault and bag).
-actions.blaster = function(player, data)
-	local B = Game.Blaster
-	local cur = data.blasterTier or 1
-	if cur >= 6 then
-		return false, "Your blaster is already max tier."
-	end
-	local nxt = cur + 1
-	local coins = B.upgradeCoins[nxt]
-	if (data.coins or 0) < coins then
-		return false, "You need " .. coins .. " coins."
-	end
-	local mat, n = B.upgradeMaterial[nxt], B.upgradeCount[nxt]
-	local cost = { [mat] = n }
-	local holds = { data.vault, data.backpack }
-	if not ShipCost.isFree(ShipCost.missing(cost, holds)) then
-		return false, "You need " .. n .. " " .. (Items.byId[mat] :: Items.ItemDef).name .. " (vault + bag)."
-	end
-	ShipCost.pay(cost, holds)
-	data.coins -= coins
-	data.blasterTier = nxt
-	if S.Blaster then
-		pcall(S.Blaster.give, player)
-	end
-	return true, "Blaster upgraded to T" .. nxt .. "!"
-end
-
 -- Break a found part down into the materials it's made of.
 actions.scrap = function(player, data, cname, index)
 	local hold, _, why = S.Cargo.container(player, data, cname)

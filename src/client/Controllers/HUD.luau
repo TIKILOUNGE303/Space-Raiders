@@ -19,6 +19,7 @@ HUD.onPaint = nil :: (() -> ())?
 HUD.onBuilder = nil :: (() -> ())?
 HUD.onStation = nil :: (() -> ())?
 HUD.onParty = nil :: (() -> ())?
+HUD.onGear = nil :: (() -> ())?
 HUD.toast = nil :: ((string, string) -> ())?
 
 function HUD.setHint(text: string?)
@@ -71,6 +72,11 @@ function HUD.init()
 	Kit.button("Station Upgrades", { Size = UDim2.new(0, 170, 0, 40), LayoutOrder = 4, Parent = menu }, function()
 		if HUD.onStation then
 			(HUD.onStation :: () -> ())()
+		end
+	end)
+	Kit.button("Gear", { Size = UDim2.new(0, 170, 0, 40), LayoutOrder = 3, Parent = menu }, function()
+		if HUD.onGear then
+			(HUD.onGear :: () -> ())()
 		end
 	end)
 	Kit.button("Party", { Size = UDim2.new(0, 170, 0, 40), LayoutOrder = 5, Parent = menu }, function()

@@ -430,7 +430,7 @@ end
 -- Server, at startup: tidies imported models into ReplicatedStorage.PartModels so they are
 -- found even if they were left in Workspace or loose in ReplicatedStorage. Prints a report.
 -- World art names (drones, blasters, crates, plants, turrets...) that WorldArt can use.
-local WORLD_PREFIXES = { "drone_guardian_", "blaster_", "jetpack_", "crate_", "storagecrate_", "plant_", "turret_", "mod_", "market_", "wreck_" }
+local WORLD_PREFIXES = { "drone_guardian_", "blaster_", "scatter_", "sword_", "gadget_", "jetpack_", "crate_", "storagecrate_", "plant_", "turret_", "mod_", "market_", "wreck_" }
 local function isWorldArt(key: string): boolean
 	for _, pre in WORLD_PREFIXES do
 		if key:sub(1, #pre) == pre then

@@ -7,7 +7,9 @@ local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Game = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Game"))
+local Gear = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Gear"))
 local Kit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Kit"))
+local State = require(script.Parent:WaitForChild("State"))
 
 local Jetpack = {}
 local player = Players.LocalPlayer
@@ -15,6 +17,14 @@ local J = Game.Jetpack
 local T = Kit.Theme
 
 local fuel = J.fuel
+
+-- Your booster pack's numbers for its tier (upgraded at the workshop's Gear Locker).
+local function packStats(): (number, number, number, number)
+	local ok, d = pcall(State.data)
+	local tier = if ok and d and d.gear and d.gear.tiers then math.clamp(d.gear.tiers.jetpack or 1, 1, 6) else 1
+	local st = Gear.STATS.jetpack
+	return st.fuel[tier], st.lift[tier], st.air[tier], st.regen[tier]
+end
 local boosting = false
 local touchHeld = false
 local bar: Kit.Bar
@@ -50,27 +60,28 @@ local function step(dt: number)
 	local grounded = h.FloorMaterial ~= Enum.Material.Air
 	local wantBoost = (UserInputService:IsKeyDown(Enum.KeyCode.Space) or touchHeld) and not UserInputService:GetFocusedTextBox()
 	local nowBoosting = wantBoost and not grounded and fuel > 0
+	local maxFuel, lift, air, regen = packStats()
 
 	if nowBoosting then
 		fuel = math.max(0, fuel - J.burn * dt)
-		local move = h.MoveDirection * J.airSpeed
+		local move = h.MoveDirection * air
 		local v = root.AssemblyLinearVelocity
 		local horizontal = Vector3.new(v.X, 0, v.Z):Lerp(Vector3.new(move.X, 0, move.Z), math.min(1, dt * 4))
 		local vy = v.Y
-		if vy < J.liftSpeed then
-			vy = math.min(J.liftSpeed, vy + (workspace.Gravity + 70) * dt)
+		if vy < lift then
+			vy = math.min(lift, vy + (workspace.Gravity + 70) * dt)
 		end
 		root.AssemblyLinearVelocity = Vector3.new(horizontal.X, vy, horizontal.Z)
 	elseif grounded then
-		fuel = math.min(J.fuel, fuel + J.regen * dt)
+		fuel = math.min(maxFuel, fuel + regen * dt)
 	end
 	if nowBoosting ~= boosting then
 		boosting = nowBoosting
 		setFlames(character, boosting)
 	end
 
-	barFrame.Visible = fuel < J.fuel - 0.5 or boosting
-	local f = fuel / J.fuel
+	barFrame.Visible = fuel < maxFuel - 0.5 or boosting
+	local f = fuel / maxFuel
 	bar.set(f, if f > 0.5 then T.edge elseif f > 0.2 then T.warn else T.bad, if boosting then "Boosting" else "Recharging")
 end
 

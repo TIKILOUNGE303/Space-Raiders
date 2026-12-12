@@ -26,7 +26,8 @@ local Compass = require(Controllers:WaitForChild("Compass"))
 local StationUI = require(Controllers:WaitForChild("StationUI"))
 local WorkshopUI = require(Controllers:WaitForChild("WorkshopUI"))
 local PartyUI = require(Controllers:WaitForChild("PartyUI"))
-local Blaster = require(Controllers:WaitForChild("Blaster"))
+local GearClient = require(Controllers:WaitForChild("GearClient"))
+local GearUI = require(Controllers:WaitForChild("GearUI"))
 local MarketUI = require(Controllers:WaitForChild("MarketUI"))
 local PromptFilter = require(Controllers:WaitForChild("PromptFilter"))
 
@@ -43,7 +44,9 @@ Compass.init()
 StationUI.init()
 WorkshopUI.init()
 MarketUI.init()
-pcall(Blaster.init)
+pcall(GearClient.init)
+GearUI.init()
+WorkshopUI.onGear = GearUI.open
 PartyUI.init()
 pcall(PromptFilter.init)
 
@@ -55,6 +58,7 @@ end
 HUD.onPaint = PaintUI.toggle
 HUD.onStation = StationUI.toggle
 HUD.onParty = PartyUI.toggle
+HUD.onGear = GearUI.toggle
 HUD.toast = Toast.show
 HUD.onBuilder = function()
 	if Builder.isOpen() then

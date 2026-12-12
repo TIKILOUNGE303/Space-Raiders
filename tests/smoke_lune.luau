@@ -222,20 +222,29 @@ do
 	print("drone shots at a nearby player:", zaps, "target", d1.target ~= nil)
 	assert(d1.target ~= nil and zaps >= 1, "drone should shoot a close player")
 
-	-- the hand blaster hurts drones
-	local Blaster = req(Services.BlasterService)
-	pcall(Blaster.init, { Data = { get = function() return { blasterTier = 2 } end }, Raid = { canFight = function() return false end } })
-	local tool = Blaster.makeTool(2)
-	assert(tool:FindFirstChild("Handle"), "blaster needs a handle")
-	local head = Instance.new("Part"); head.Name = "Head"; head.Anchored = true
-	head.CFrame = roblox.CFrame.new(d1.pos + Vector3.new(0, 0, 25)); head.Parent = vchar
-	tool.Parent = vchar
-	tool.Handle.CFrame = head.CFrame
+	-- on-foot gear: blaster and sword hurt drones; buy/upgrade/equip; loadout tools
+	local GearSvc = req(Services.GearService)
+	local GearCfg = req(Shared.Config.Gear)
+	local CGg = req(Shared.CargoGrid)
+	local gdata = { coins = 5000, gear = GearCfg.defaultData(), vault = CGg.new(0), backpack = CGg.new(0) }
+	CGg.add(gdata.vault, 8, "wires_1", 10)
+	CGg.add(gdata.vault, 8, "metal_1", 10)
+	pcall(GearSvc.init, { Data = { get = function() return gdata end, push = function() end }, Raid = { canFight = function() return false end }, Station = { isAtWorkshop = function() return true end } })
+	for _, id in { "blaster", "scatter", "sword", "dash", "shield", "scanner" } do
+		assert(GearSvc.makeTool(id, 2), "tool for " .. id)
+	end
+	local okB, msgB = GearSvc._actions.buy({ UserId = 9 }, gdata, "sword")
+	print("gear buy:", okB, msgB, "loadout", table.concat(gdata.gear.loadout, ","))
+	assert(okB and gdata.gear.tiers.sword == 1 and gdata.gear.loadout[2] == "sword", "sword bought and equipped in slot 2")
+	local okU, msgU = GearSvc._actions.upgrade({ UserId = 9 }, gdata, "jetpack")
+	print("gear upgrade:", okU, msgU)
+	assert(okU and gdata.gear.tiers.jetpack == 2, "jetpack T2")
+	assert(not GearSvc._actions.equip({}, gdata, 3, "sword"), "sword can't go in the gadget slot")
+	assert(GearSvc._actions.equip({}, gdata, 1, "sword") and gdata.gear.loadout[1] == "sword" and gdata.gear.loadout[2] == "blaster", "equip swaps weapons")
 	local hp0 = d1.model:GetAttribute("Health")
-	local okFire, what = Blaster.fire({ Name = "B", UserId = 9, Character = vchar }, d1.pos)
-	local hitWhat = Blaster.applyHit({ UserId = 9 }, d1.root, 2)
-	print("blaster shot:", okFire, what, "direct hit:", hitWhat, "drone hp", hp0, "->", d1.model:GetAttribute("Health"))
-	assert(okFire and hitWhat == "drone" and d1.model:GetAttribute("Health") == hp0 - 16, "blaster should hurt drones")
+	local hitWhat = GearSvc.applyHit({ UserId = 9 }, d1.root, 16)
+	print("gear hit:", hitWhat, "drone hp", hp0, "->", d1.model:GetAttribute("Health"))
+	assert(hitWhat == "drone" and d1.model:GetAttribute("Health") == hp0 - 16, "gear should hurt drones")
 	Drones._die(d1)
 	assert(Drones.count() == 12, "dead drone is removed (and respawns later)")
 	Drones._players = nil

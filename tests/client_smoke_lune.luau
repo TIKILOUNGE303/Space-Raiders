@@ -404,6 +404,17 @@ do
 	PartyUI.open()
 	assert(playerGui:FindFirstChild("PartyUI"), "party window should exist")
 	print("party window ok")
+
+	local GearUI = req(Controllers.GearUI)
+	GearUI.init()
+	GearUI.open()
+	local buys, ups = 0, 0
+	for _, f in playerGui:FindFirstChild("GearUI"):GetDescendants() do
+		if f:IsA("TextButton") and f.Text == "Buy" then buys += 1 end
+		if f:IsA("TextButton") and f.Text == "Upgrade" then ups += 1 end
+	end
+	print("gear locker: buy", buys, "upgrade", ups)
+	assert(buys == 4 and ups == 3, "4 to buy (scatter, sword, shield, scanner), 3 owned (blaster, dash, booster)")
 end
 
 print("client smoke OK")
