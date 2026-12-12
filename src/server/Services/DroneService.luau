@@ -1,6 +1,7 @@
 --!strict
 -- Guardian drones: hostile robots that float around loot places and crash sites.
--- They shoot players on foot and piloted ships that come close, and drop loot when
+-- Most shoot players on foot (high tiers also shoot piloted ships that come close); every
+-- 3rd one is a spiky melee drone that flies in and bumps you. All drop loot when
 -- destroyed (ship weapons and the hand blaster both hurt them). They respawn later.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23,11 +24,13 @@ type Drone = {
 	root: BasePart,
 	home: Vector3,
 	tier: number,
+	kind: string, -- "gun" shoots, "melee" flies in and bumps
 	phase: number,
 	pos: Vector3,
 	target: (BasePart | Model)?,
 	nextShot: number,
 	nextLook: number,
+	backOff: number,
 	respawn: boolean,
 	dead: boolean,
 }
@@ -36,6 +39,8 @@ local clock = 0
 
 local TIER_COLOR = { Color3.fromRGB(255, 70, 70), Color3.fromRGB(255, 150, 40), Color3.fromRGB(200, 80, 255) }
 local NAMES = { "Scout Drone", "Guard Drone", "Elite Drone" }
+local MELEE_NAMES = { "Bumper Drone", "Spike Drone", "Saw Drone" }
+local guardCount = 0 -- counts guards made, so every Nth one is a melee drone
 
 local function getFolder(): Folder
 	if folder and folder.Parent then
@@ -65,12 +70,55 @@ local function piece(model: Model, cls: string, size: Vector3, offset: CFrame, c
 	return p
 end
 
+-- Melee drones get big glowing spikes all around, so kids can tell them apart at a glance.
+local function addSpikes(model: Model, root: BasePart, sc: number, glow: Color3, isArt: boolean)
+	local dirs = {
+		CFrame.Angles(0, 0, 0),
+		CFrame.Angles(math.rad(90), 0, 0),
+		CFrame.Angles(math.rad(-90), 0, 0),
+		CFrame.Angles(0, math.rad(90), 0),
+		CFrame.Angles(0, math.rad(-90), 0),
+		CFrame.Angles(math.rad(45), math.rad(45), 0),
+		CFrame.Angles(math.rad(-45), math.rad(-45), 0),
+		CFrame.Angles(math.rad(45), math.rad(-135), 0),
+	}
+	for i, rot in dirs do
+		-- a cone made of a squashed wedge pair: simple but reads as a spike
+		local off = rot * CFrame.new(0, 0, -2.6 * sc) * CFrame.Angles(math.rad(-90), 0, 0)
+		local spike = Instance.new("Part")
+		spike.Name = "Spike" .. i
+		spike.Shape = Enum.PartType.Cylinder
+		spike.Size = Vector3.new(1.8 * sc, 0.5 * sc, 0.5 * sc)
+		spike.Color = glow
+		spike.Material = Enum.Material.Neon
+		spike.Anchored = true
+		spike.CanCollide = false
+		spike.CanTouch = false
+		spike.CanQuery = true
+		spike.CastShadow = false
+		local cf = off * CFrame.Angles(0, 0, math.rad(90))
+		if isArt then
+			spike.CFrame = root.CFrame * cf
+		else
+			spike:SetAttribute("Offset", cf)
+		end
+		spike.Parent = model
+	end
+end
+
 -- Built-in look: round armored core, a spinning-looking ring, side thrusters, a glowing eye.
-local function buildModel(tier: number): (Model, BasePart)
+local function buildModel(tier: number, kind: string?): (Model, BasePart)
 	local glow = TIER_COLOR[tier]
-	local art = WorldArt.clone("Drone_Guardian_T" .. tier, { size = Vector3.new(4.5, 3.6, 3.6) * (1 + (tier - 1) * 0.2), light = glow })
+	local sc0 = 1 + (tier - 1) * 0.2
+	local melee = kind == "melee"
+	local meleeArt = if melee then WorldArt.clone("Drone_Melee_T" .. tier, { size = Vector3.new(4.5, 4.5, 4.5) * sc0, light = glow }) else nil
+	local art = meleeArt or WorldArt.clone("Drone_Guardian_T" .. tier, { size = Vector3.new(4.5, 3.6, 3.6) * sc0, light = glow })
 	if art then
-		return art, art.PrimaryPart :: BasePart
+		local root = art.PrimaryPart :: BasePart
+		if melee and not meleeArt then
+			addSpikes(art, root, sc0, glow, true)
+		end
+		return art, root
 	end
 	local m = Instance.new("Model")
 	local sc = 1 + (tier - 1) * 0.2
@@ -86,7 +134,11 @@ local function buildModel(tier: number): (Model, BasePart)
 		piece(m, "Part", Vector3.new(0.8, 0.8, 0.2) * sc, CFrame.new(sx * 2.3 * sc, 0, 1.35 * sc), glow, Enum.Material.Neon)
 	end
 	piece(m, "Part", Vector3.new(1.1, 1.1, 0.5) * sc, CFrame.new(0, 0.1, -1.35 * sc), glow, Enum.Material.Neon, Enum.PartType.Ball).Name = "Eye"
-	piece(m, "Part", Vector3.new(0.3, 0.3, 1.6) * sc, CFrame.new(0, -1.3 * sc, -1.0 * sc), dark, Enum.Material.Metal).Name = "Gun"
+	if melee then
+		addSpikes(m, core, sc, glow, false)
+	else
+		piece(m, "Part", Vector3.new(0.3, 0.3, 1.6) * sc, CFrame.new(0, -1.3 * sc, -1.0 * sc), dark, Enum.Material.Metal).Name = "Gun"
+	end
 	if tier >= 2 then
 		piece(m, "Part", Vector3.new(0.3, 1.2, 1.4) * sc, CFrame.new(0, 1.7 * sc, 0.4), plate, Enum.Material.Metal)
 	end
@@ -244,8 +296,11 @@ local function players(): { any }
 	return DroneService._players or Players:GetPlayers()
 end
 
--- Closest thing to shoot: a player on foot within range, or a piloted ship within shipRange.
+-- Closest thing to attack: a player on foot within range, or (high-tier shooters only)
+-- a piloted ship within shipRange.
 local function findTarget(d: Drone): (BasePart | Model)?
+	local shootsShips = d.kind == "gun" and d.tier >= (D.shipMinTier or 1)
+	local leash = if d.kind == "melee" then D.meleeLeash else D.leash
 	local best, bestDist = nil, math.huge
 	for _, plr in players() do
 		local char = plr.Character
@@ -259,12 +314,12 @@ local function findTarget(d: Drone): (BasePart | Model)?
 					ship = ship.Parent:FindFirstAncestorOfClass("Model")
 				end
 				local dist = (hrp.CFrame.Position - d.pos).Magnitude
-				if ship and dist < D.shipRange and dist < bestDist then
+				if shootsShips and ship and dist < D.shipRange and dist < bestDist then
 					best, bestDist = ship, dist
 				end
 			else
 				local dist = (hrp.CFrame.Position - d.pos).Magnitude
-				if dist < D.range and dist < bestDist and (hrp.CFrame.Position - d.home).Magnitude < D.leash + D.range then
+				if dist < D.range and dist < bestDist and (hrp.CFrame.Position - d.home).Magnitude < leash + D.range then
 					best, bestDist = hrp, dist
 				end
 			end
@@ -316,7 +371,39 @@ local function shoot(d: Drone, t: BasePart | Model, at: Vector3): boolean
 	return true
 end
 
-local spawnDrone: (Vector3, number, boolean) -> Drone
+-- Melee drones: a cartoon bump when they reach you (damage + a little shove).
+local function bump(d: Drone, t: BasePart | Model, at: Vector3): boolean
+	if not t:IsA("BasePart") or (at - d.pos).Magnitude > D.meleeReach or not canSee(d, t, at) then
+		return false
+	end
+	local hum = t.Parent and t.Parent:FindFirstChildOfClass("Humanoid")
+	if not hum then
+		return false
+	end
+	local flat = Vector3.new(at.X - d.pos.X, 0, at.Z - d.pos.Z)
+	local push = (if flat.Magnitude > 0.1 then flat.Unit else Vector3.new(0, 0, 1)) * 45 + Vector3.new(0, 25, 0)
+	pcall(function()
+		(t :: BasePart).AssemblyLinearVelocity += push
+	end)
+	local flash = Instance.new("Part")
+	flash.Name = "DroneHit"
+	flash.Shape = Enum.PartType.Ball
+	flash.Anchored = true
+	flash.CanCollide = false
+	flash.CanQuery = false
+	flash.CanTouch = false
+	flash.Material = Enum.Material.Neon
+	flash.Color = TIER_COLOR[d.tier]
+	flash.Size = Vector3.one * 2.5
+	flash.CFrame = CFrame.new(d.pos:Lerp(at, 0.6))
+	flash.Parent = workspace
+	Debris:AddItem(flash, 0.15)
+	hum:TakeDamage(D.meleeDamage[d.tier])
+	return true
+end
+DroneService._bump = bump
+
+local spawnDrone: (Vector3, number, boolean, string?) -> Drone
 
 local function die(d: Drone)
 	if d.dead then
@@ -344,17 +431,20 @@ local function die(d: Drone)
 		end)
 	end
 	if d.respawn then
-		local home, tier = d.home, d.tier
+		local home, tier, kind = d.home, d.tier, d.kind
 		task.delay(D.respawn, function()
-			spawnDrone(home, tier, true)
+			spawnDrone(home, tier, true, kind)
 		end)
 	end
 end
 
-function spawnDrone(home: Vector3, tier: number, respawn: boolean): Drone
+function spawnDrone(home: Vector3, tier: number, respawn: boolean, kind: string?): Drone
 	tier = math.clamp(tier, 1, 3)
-	local model, root = buildModel(tier)
-	model.Name = NAMES[tier]
+	local k = if kind == "melee" then "melee" else "gun"
+	local model, root = buildModel(tier, k)
+	local name = if k == "melee" then MELEE_NAMES[tier] else NAMES[tier]
+	model.Name = name
+	model:SetAttribute("DroneKind", k)
 	model:SetAttribute("Health", D.health[tier])
 	model:SetAttribute("MaxHealth", D.health[tier])
 	model:SetAttribute("DroneTier", tier)
@@ -369,11 +459,13 @@ function spawnDrone(home: Vector3, tier: number, respawn: boolean): Drone
 		root = root,
 		home = home,
 		tier = tier,
+		kind = k,
 		phase = math.random() * math.pi * 2,
 		pos = home,
 		target = nil,
 		nextShot = 0,
 		nextLook = 0,
+		backOff = 0,
 		respawn = respawn,
 		dead = false,
 	}
@@ -394,7 +486,7 @@ function spawnDrone(home: Vector3, tier: number, respawn: boolean): Drone
 	label.TextSize = 14
 	label.TextColor3 = TIER_COLOR[tier]
 	label.TextStrokeTransparency = 0.4
-	label.Text = NAMES[tier]
+	label.Text = name
 	label.Parent = gui
 	local back = Instance.new("Frame")
 	back.Position = UDim2.new(0.1, 0, 0, 20)
@@ -426,7 +518,10 @@ function DroneService.guard(center: Vector3, tier: number, count: number, lifeti
 	for i = 1, count do
 		local a = (i / count) * math.pi * 2
 		local home = clearSpot(center, center + Vector3.new(math.cos(a) * 14, 9 + (i % 2) * 3, math.sin(a) * 14))
-		local d = spawnDrone(home, tier, lifetime == nil)
+		guardCount += 1
+		local every = D.meleeEvery or 0
+		local kind = if every > 0 and guardCount % every == 0 then "melee" else "gun"
+		local d = spawnDrone(home, tier, lifetime == nil, kind)
 		table.insert(out, d.model)
 		if lifetime then
 			task.delay(lifetime, function()
@@ -465,7 +560,18 @@ function DroneService.step(dt: number)
 			d.target = nil
 		end
 		local want: Vector3
-		if tpos then
+		local speed = 1.5
+		if tpos and d.kind == "melee" then
+			-- fly straight at the target (back off for a moment after each bump)
+			speed = D.meleeSpeed[d.tier]
+			local to = (tpos :: Vector3) - d.pos
+			local toward = if clock < d.backOff and to.Magnitude > 0.1 then d.pos - to.Unit * 6 + Vector3.new(0, 3, 0) else (tpos :: Vector3)
+			local fromHome = toward - d.home
+			if fromHome.Magnitude > D.meleeLeash then
+				toward = d.home + fromHome.Unit * D.meleeLeash
+			end
+			want = toward
+		elseif tpos then
 			-- close in a little, but stay near home
 			local toward = d.pos + ((tpos :: Vector3) - d.pos).Unit * math.max(0, ((tpos :: Vector3) - d.pos).Magnitude - 22) * 0.5
 			local fromHome = toward - d.home
@@ -476,10 +582,15 @@ function DroneService.step(dt: number)
 		else
 			want = d.home + Vector3.new(math.cos(d.phase * 0.4) * 8, math.sin(d.phase * 1.3) * 1.5, math.sin(d.phase * 0.4) * 8)
 		end
-		local nextPos = d.pos:Lerp(want, math.min(1, dt * 1.5))
-		-- don't fly into rocks or walls (look a little ahead of the move)
+		local nextPos = d.pos:Lerp(want, math.min(1, dt * speed))
+		-- don't fly into rocks or walls (look a little ahead of the move); the target itself
+		-- doesn't block, so melee drones can reach it
 		local step = nextPos - d.pos
-		if step.Magnitude > 0.01 and solidHit(d.pos, nextPos + step.Unit * 3, { d.model :: Instance }) then
+		local ignore: { Instance } = { d.model :: Instance }
+		if d.target then
+			table.insert(ignore, targetRoot(d.target :: any))
+		end
+		if step.Magnitude > 0.01 and solidHit(d.pos, nextPos + step.Unit * 3, ignore) then
 			nextPos = d.pos
 		end
 		d.pos = nextPos
@@ -488,8 +599,18 @@ function DroneService.step(dt: number)
 			place(d, CFrame.lookAt(d.pos, look))
 		end
 		if tpos and d.target and clock >= d.nextShot then
-			local ok, fired = pcall(shoot, d, d.target :: any, tpos :: Vector3)
-			d.nextShot = clock + (if ok and fired then D.interval[d.tier] else 0.4)
+			if d.kind == "melee" then
+				local ok, hit = pcall(bump, d, d.target :: any, tpos :: Vector3)
+				if ok and hit then
+					d.nextShot = clock + D.meleeInterval
+					d.backOff = clock + 0.6
+				else
+					d.nextShot = clock + 0.15
+				end
+			else
+				local ok, fired = pcall(shoot, d, d.target :: any, tpos :: Vector3)
+				d.nextShot = clock + (if ok and fired then D.interval[d.tier] else 0.4)
+			end
 		end
 	end
 end

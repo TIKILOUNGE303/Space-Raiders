@@ -265,6 +265,23 @@ do
 	for _, c in game.Workspace:GetChildren() do if c.Name == "DroneBolt" then zaps += 1 end end
 	print("drone shots at a nearby player:", zaps, "target", d1.target ~= nil)
 	assert(d1.target ~= nil and zaps >= 1, "drone should shoot a close player")
+	-- melee drones: every 3rd guard flies in and bumps players on foot; only top-tier drones shoot ships
+	local melee = nil
+	for _, d in Drones._drones do if d.kind == "melee" then melee = d break end end
+	assert(melee and melee.model:GetAttribute("DroneKind") == "melee", "some guard drones should be melee drones")
+	print("melee drones:", (function() local n = 0 for _, d in Drones._drones do if d.kind == "melee" then n += 1 end end return n end)())
+	local mchar = Instance.new("Model")
+	local mhum = Instance.new("Humanoid"); pcall(function() mhum.Health = 100 end); mhum.Parent = mchar
+	local mhrp = Instance.new("Part"); mhrp.Name = "HumanoidRootPart"; mhrp.Anchored = true
+	mhrp.CFrame = roblox.CFrame.new(melee.home + Vector3.new(0, -4, 12)); mhrp.Parent = mchar
+	mchar.Parent = game.Workspace
+	Drones._players = { { Character = mchar } }
+	local bumps = 0
+	for _ = 1, 40 do Drones.step(0.1) end
+	for _, c in game.Workspace:GetChildren() do if c.Name == "DroneHit" then bumps += 1 end end
+	print("melee bumps:", bumps, "dist", (melee.pos - mhrp.CFrame.Position).Magnitude)
+	assert(bumps >= 1, "melee drone should fly in and bump a close player")
+	mchar:Destroy()
 
 	-- on-foot gear: blaster and sword hurt drones; buy/upgrade/equip; loadout tools
 	local GearSvc = req(Services.GearService)

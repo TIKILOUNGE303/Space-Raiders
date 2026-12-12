@@ -116,6 +116,14 @@ Game.Drones = {
 	interval = { 1.5, 1.2, 0.9 },
 	range = 60, -- shoots players on foot this close
 	shipRange = 90, -- shoots piloted ships this close
+	shipMinTier = 3, -- only drones this tier and up shoot ships (lower tiers: players on foot only)
+	-- melee drones: fly right at players on foot and bump them (fight back with the sword!)
+	meleeEvery = 3, -- every 3rd guard drone is a melee drone
+	meleeDamage = { 10, 15, 22 },
+	meleeInterval = 1.1, -- seconds between bumps
+	meleeReach = 6, -- studs: bump range
+	meleeLeash = 60, -- chases a bit further from home than shooters
+	meleeSpeed = { 3.0, 3.6, 4.2 }, -- how fast they close in (shooters use 1.5)
 	leash = 45, -- never chases further than this from home
 	respawn = 120,
 	xp = { 20, 45, 90 },
