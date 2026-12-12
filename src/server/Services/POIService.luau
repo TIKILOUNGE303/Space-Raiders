@@ -37,6 +37,12 @@ local DARK = Color3.fromRGB(40, 42, 48)
 local METAL = Color3.fromRGB(110, 118, 128)
 local RUST = Color3.fromRGB(140, 86, 52)
 
+-- Guardian drone groups the drone service spawns: { pos, tier, count }.
+POIService.guards = {} :: { { pos: Vector3, tier: number, count: number } }
+local function guards(pos: Vector3, tier: number, count: number)
+	table.insert(POIService.guards, { pos = pos, tier = tier, count = count })
+end
+
 -- Places (moons and planet) shared with WorldService: center, size, name.
 POIService.BODIES = {
 	outpostMoon = { pos = Vector3.new(1900, 700, -400), size = 300, color = Color3.fromRGB(170, 170, 185), name = "Grey Moon" },
@@ -346,6 +352,7 @@ local function buildBeltWrecks()
 		local spots = wreck(m, CFrame.new(top) * CFrame.Angles(0, angle, 0), 1, false)
 		areaLoot(spots, m, "wreck", Game.Areas.wreckRespawn, "Wreck Crate")
 		marker(top, "Wreck", Color3.fromRGB(200, 200, 210), "poi")
+		guards(top, 1, 1)
 	end
 end
 
@@ -377,6 +384,7 @@ local function buildOutpost()
 	end
 	areaLoot(spots, m, "outpost", Game.Areas.outpostRespawn, "Supply Crate")
 	marker(top, "Outpost", Color3.fromRGB(255, 190, 90), "poi")
+	guards(top, 1, 2)
 end
 
 local function buildCaveMoon()
@@ -392,6 +400,7 @@ local function buildCaveMoon()
 	end
 	areaLoot(crates, m, "cave", Game.Areas.caveRespawn, "Cave Cache")
 	marker(top, "Crystal Cave", Color3.fromRGB(212, 107, 255), "poi")
+	guards(top, 2, 2)
 end
 
 local function buildRuins()
@@ -423,6 +432,7 @@ local function buildRuins()
 	deposit(m, base * CFrame.new(-18, 0.6, -20))
 	deposit(m, base * CFrame.new(24, 0.6, 16))
 	marker(top, "Alien Ruins", glyph, "poi")
+	guards(top, 3, 2)
 end
 
 local function buildEmber()
@@ -448,6 +458,7 @@ local function buildEmber()
 	end
 	areaLoot(crates, m, "cave", Game.Areas.caveRespawn, "Cave Cache")
 	marker(top, "Ember", Color3.fromRGB(255, 120, 60), "poi")
+	guards(top, 2, 3)
 end
 
 local function buildIceMoon()
@@ -463,6 +474,7 @@ local function buildIceMoon()
 	end
 	areaLoot(spots, m, "wreck", Game.Areas.wreckRespawn, "Frozen Crate")
 	marker(top, "Frozen Wreck", Color3.fromRGB(170, 230, 255), "poi")
+	guards(top, 2, 2)
 end
 
 ----------------------------------------------------------------------------------------
@@ -537,6 +549,10 @@ function POIService.startCrash(at: Vector3?): Model?
 	for i = 1, 3 do
 		local model = S.Loot.spawnCrate(groundSpot(spots[i], site), S.Loot.roll("wreck"), nil, { label = "Wreck Crate" })
 		model.Parent = site
+	end
+	-- elite drones guard the wreck until it burns out
+	if S.Drones then
+		pcall(S.Drones.guard, top, 3, 2, Game.Events.crashLifetime)
 	end
 	task.delay(Game.Events.crashLifetime, function()
 		finish(nil)

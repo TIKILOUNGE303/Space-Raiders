@@ -104,6 +104,30 @@ Game.Raid = {
 }
 
 -- Player progression
+-- Guardian drones that protect loot places (and crash sites). Index = drone tier 1-3.
+Game.Drones = {
+	health = { 60, 130, 240 },
+	footDamage = { 6, 9, 13 },
+	shipDamage = { 6, 12, 20 },
+	interval = { 1.5, 1.2, 0.9 },
+	range = 60, -- shoots players on foot this close
+	shipRange = 90, -- shoots piloted ships this close
+	leash = 45, -- never chases further than this from home
+	respawn = 120,
+	xp = { 20, 45, 90 },
+	loot = { "outpost", "cave", "ruins" },
+}
+
+-- On-foot hand blaster. Index = blaster tier 1-6 (upgraded at the workshop).
+Game.Blaster = {
+	damage = { 12, 16, 21, 27, 34, 42 },
+	cooldown = 0.35,
+	range = 140,
+	upgradeCoins = { 0, 400, 1200, 3000, 7000, 15000 }, -- cost to reach that tier
+	upgradeMaterial = { "", "metal_1", "wires_2", "metal_2", "wires_3", "metal_3" },
+	upgradeCount = { 0, 4, 3, 4, 3, 4 },
+}
+
 Game.Progress = {
 	startCoins = 250,
 	designSlotsByLevel = { { level = 1, slots = 4 }, { level = 15, slots = 6 }, { level = 30, slots = 8 }, { level = 50, slots = 10 } },

@@ -82,6 +82,18 @@ function RaidService.canSteal(owner: Player, thief: Player): boolean
 	return not RaidService.protected(owner)
 end
 
+-- Can these two players hurt each other on foot? (not partners, neither still new)
+function RaidService.canFight(a: Player, b: Player): boolean
+	if a == b or (S.Party and S.Party.same(a, b)) then
+		return false
+	end
+	local ad, bd = S.Data.get(a), S.Data.get(b)
+	if not ad or not bd then
+		return false
+	end
+	return ad.level >= Game.Raid.newbieLevel and bd.level >= Game.Raid.newbieLevel
+end
+
 -- Why a theft was refused, in plain words.
 local function refuseReason(owner: Player, thief: Player): string
 	if S.Party and S.Party.same(owner, thief) then

@@ -1,0 +1,120 @@
+--!strict
+-- Optional imported art for world things (drones, blasters, crates, station props).
+-- If Ryan has imported a model with that name into ReplicatedStorage.PartModels, we use it;
+-- otherwise callers fall back to their built-in look. Same rules as ship parts:
+-- pivot = centre of the _Bounds box, turned 180 degrees, _Light/_Glass slots recolored.
+local PartVisuals = require(script.Parent:WaitForChild("PartVisuals"))
+
+local WorldArt = {}
+
+local function slotOf(name: string): string?
+	local n = string.lower(name):gsub("%.%d+$", "")
+	for _, slot in { "main", "accent", "trim", "light", "glass", "bounds" } do
+		if n:sub(-#slot - 1) == "_" .. slot then
+			return slot
+		end
+	end
+	return nil
+end
+
+export type Options = {
+	size: Vector3?, -- scale to fit this box
+	light: Color3?, -- recolor the _Light pieces
+	anchored: boolean?, -- default true
+	collide: boolean?, -- default false
+}
+
+-- A copy of the imported model `name`, or nil. The returned Model's pivot is the centre
+-- of its box, facing -Z, and it has an invisible PrimaryPart "Root" the size of the box.
+function WorldArt.clone(name: string, opts: Options?): Model?
+	local template = PartVisuals.findModel(name)
+	if not template then
+		return nil
+	end
+	local o: Options = opts or {} :: Options
+	local ok, result = pcall(function(): Model
+		local src: Model
+		if template:IsA("Model") then
+			src = template:Clone()
+		else
+			src = Instance.new("Model")
+			template:Clone().Parent = src
+		end
+		local bounds: BasePart? = nil
+		for _, d in src:GetDescendants() do
+			if d:IsA("BasePart") and slotOf(d.Name) == "bounds" then
+				bounds = d
+			end
+		end
+		local boxCF, boxSize
+		if bounds and bounds.Size.Magnitude > 0.01 then
+			boxCF, boxSize = bounds.CFrame, bounds.Size
+		else
+			boxCF, boxSize = src:GetBoundingBox()
+		end
+		if o.size then
+			local want = o.size :: Vector3
+			local fit = math.min(want.X / boxSize.X, want.Y / boxSize.Y, want.Z / boxSize.Z)
+			if math.abs(fit - 1) > 0.02 then
+				src:ScaleTo(src:GetScale() * fit)
+				boxSize *= fit
+				boxCF = if bounds then bounds.CFrame else src:GetBoundingBox()
+			end
+		end
+		local out = Instance.new("Model")
+		out.Name = template.Name
+		local root = Instance.new("Part")
+		root.Name = "Root"
+		root.Size = boxSize
+		root.CFrame = boxCF
+		root.Transparency = 1
+		root.Anchored = o.anchored ~= false
+		root.CanCollide = false
+		root.CanTouch = false
+		root.Parent = out
+		out.PrimaryPart = root
+		for _, d in src:GetDescendants() do
+			if d:IsA("BasePart") then
+				local slot = slotOf(d.Name)
+				d.Anchored = o.anchored ~= false
+				d.CanCollide = o.collide == true and slot ~= "bounds"
+				d.CanTouch = false
+				if slot == "bounds" then
+					d.Transparency = 1
+					d.CanQuery = false
+				elseif slot == "light" then
+					d.Material = Enum.Material.Neon
+					if o.light then
+						d.Color = o.light :: Color3
+					end
+				elseif slot == "glass" then
+					d.Material = Enum.Material.Glass
+					d.Transparency = math.max(d.Transparency, 0.4)
+				end
+				if o.anchored == false then
+					d.Massless = true
+					local w = Instance.new("WeldConstraint")
+					w.Part0 = root
+					w.Part1 = d
+					w.Parent = d
+				end
+			elseif d:IsA("Script") or d:IsA("LocalScript") then
+				d:Destroy()
+			end
+		end
+		for _, c in src:GetChildren() do
+			c.Parent = out
+		end
+		src:Destroy()
+		-- face the same way as the built-in look (imported models are turned 180 degrees)
+		out.WorldPivot = root.CFrame * CFrame.Angles(0, math.pi, 0)
+		return out
+	end)
+	if not ok then
+		warn("[WorldArt] " .. name .. ": " .. tostring(result))
+		return nil
+	end
+	return result
+end
+
+return WorldArt

@@ -349,6 +349,11 @@ local function findMesh(def: Parts.PartDef): Instance?
 	return getIndex()[meshKey(def.mesh :: string)]
 end
 
+-- Any imported model by name (case-insensitive), e.g. "Drone_Guardian_T1". Nil if missing.
+function PartVisuals.findModel(name: string): Instance?
+	return getIndex()[meshKey(name)]
+end
+
 -- Goes up by one every time the imported models change (lets UI caches refresh).
 function PartVisuals.meshVersion(): number
 	return meshVersion

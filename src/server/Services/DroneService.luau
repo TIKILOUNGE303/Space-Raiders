@@ -1,0 +1,410 @@
+--!strict
+-- Guardian drones: hostile robots that float around loot places and crash sites.
+-- They shoot players on foot and piloted ships that come close, and drop loot when
+-- destroyed (ship weapons and the hand blaster both hurt them). They respawn later.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Debris = game:GetService("Debris")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = Shared:WaitForChild("Config")
+local Game = require(Config:WaitForChild("Game"))
+local WorldArt = require(Shared:WaitForChild("WorldArt"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+
+local DroneService = {}
+local S: any
+local D = Game.Drones
+local folder: Folder?
+
+type Drone = {
+	model: Model,
+	root: BasePart,
+	home: Vector3,
+	tier: number,
+	phase: number,
+	pos: Vector3,
+	target: (BasePart | Model)?,
+	nextShot: number,
+	nextLook: number,
+	respawn: boolean,
+	dead: boolean,
+}
+local drones: { Drone } = {}
+local clock = 0
+
+local TIER_COLOR = { Color3.fromRGB(255, 70, 70), Color3.fromRGB(255, 150, 40), Color3.fromRGB(200, 80, 255) }
+local NAMES = { "Scout Drone", "Guard Drone", "Elite Drone" }
+
+local function getFolder(): Folder
+	if folder and folder.Parent then
+		return folder
+	end
+	local f = Instance.new("Folder")
+	f.Name = "Drones"
+	f.Parent = workspace
+	folder = f
+	return f
+end
+
+local function piece(model: Model, cls: string, size: Vector3, offset: CFrame, color: Color3, material: Enum.Material, shape: Enum.PartType?): BasePart
+	local p = Instance.new(cls) :: BasePart
+	p.Size = size
+	p.Color = color
+	p.Material = material
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CastShadow = false
+	if shape then
+		(p :: Part).Shape = shape
+	end
+	p:SetAttribute("Offset", offset)
+	p.Parent = model
+	return p
+end
+
+-- Built-in look: round armored core, a spinning-looking ring, side thrusters, a glowing eye.
+local function buildModel(tier: number): (Model, BasePart)
+	local glow = TIER_COLOR[tier]
+	local art = WorldArt.clone("Drone_Guardian_T" .. tier, { size = Vector3.new(4.5, 3.6, 3.6) * (1 + (tier - 1) * 0.2), light = glow })
+	if art then
+		return art, art.PrimaryPart :: BasePart
+	end
+	local m = Instance.new("Model")
+	local sc = 1 + (tier - 1) * 0.2
+	local dark = Color3.fromRGB(46, 48, 56)
+	local plate = if tier == 3 then Color3.fromRGB(60, 50, 80) elseif tier == 2 then Color3.fromRGB(90, 80, 70) else Color3.fromRGB(120, 124, 132)
+	local core = piece(m, "Part", Vector3.one * 3 * sc, CFrame.new(), plate, Enum.Material.Metal, Enum.PartType.Ball)
+	core.Name = "Core"
+	core.CanQuery = true
+	piece(m, "Part", Vector3.new(0.4, 4.4, 4.4) * sc, CFrame.Angles(0, 0, math.rad(90)), dark, Enum.Material.Metal, Enum.PartType.Cylinder)
+	piece(m, "Part", Vector3.new(0.45, 4.0, 4.0) * sc, CFrame.Angles(0, 0, math.rad(90)), glow, Enum.Material.Neon, Enum.PartType.Cylinder)
+	for _, sx in { -1, 1 } do
+		piece(m, "Part", Vector3.new(1, 1, 2) * sc, CFrame.new(sx * 2.3 * sc, 0, 0.3), dark, Enum.Material.Metal)
+		piece(m, "Part", Vector3.new(0.8, 0.8, 0.2) * sc, CFrame.new(sx * 2.3 * sc, 0, 1.35 * sc), glow, Enum.Material.Neon)
+	end
+	piece(m, "Part", Vector3.new(1.1, 1.1, 0.5) * sc, CFrame.new(0, 0.1, -1.35 * sc), glow, Enum.Material.Neon, Enum.PartType.Ball).Name = "Eye"
+	piece(m, "Part", Vector3.new(0.3, 0.3, 1.6) * sc, CFrame.new(0, -1.3 * sc, -1.0 * sc), dark, Enum.Material.Metal).Name = "Gun"
+	if tier >= 2 then
+		piece(m, "Part", Vector3.new(0.3, 1.2, 1.4) * sc, CFrame.new(0, 1.7 * sc, 0.4), plate, Enum.Material.Metal)
+	end
+	m.PrimaryPart = core
+	return m, core
+end
+
+-- Move a drone's pieces (all anchored) to a new CFrame.
+local function place(d: Drone, cf: CFrame)
+	if d.model.PrimaryPart and d.model.PrimaryPart.Name == "Root" then
+		d.model:PivotTo(cf)
+		return
+	end
+	for _, p in d.model:GetChildren() do
+		if p:IsA("BasePart") then
+			local off = p:GetAttribute("Offset")
+			p.CFrame = cf * (if typeof(off) == "CFrame" then off else CFrame.new())
+		end
+	end
+end
+
+local function bolt(from: Vector3, to: Vector3, color: Color3)
+	local len = (to - from).Magnitude
+	if len < 0.5 then
+		return
+	end
+	local p = Instance.new("Part")
+	p.Name = "DroneBolt"
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Material = Enum.Material.Neon
+	p.Color = color
+	p.Size = Vector3.new(0.3, 0.3, len)
+	p.CFrame = CFrame.lookAt(from, to) * CFrame.new(0, 0, -len / 2)
+	p.Parent = workspace
+	Debris:AddItem(p, 0.1)
+end
+
+local function boom(at: Vector3, color: Color3)
+	local p = Instance.new("Part")
+	p.Name = "DroneBoom"
+	p.Shape = Enum.PartType.Ball
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Material = Enum.Material.Neon
+	p.Color = color
+	p.Size = Vector3.one * 4
+	p.CFrame = CFrame.new(at)
+	p.Parent = workspace
+	pcall(function()
+		game:GetService("TweenService"):Create(p, TweenInfo.new(0.35), { Size = Vector3.one * 12, Transparency = 1 }):Play()
+	end)
+	Debris:AddItem(p, 0.4)
+end
+
+DroneService._players = nil :: { any }?
+local function players(): { any }
+	return DroneService._players or Players:GetPlayers()
+end
+
+-- Closest thing to shoot: a player on foot within range, or a piloted ship within shipRange.
+local function findTarget(d: Drone): (BasePart | Model)?
+	local best, bestDist = nil, math.huge
+	for _, plr in players() do
+		local char = plr.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if hrp and hum and hum.Health > 0 then
+			if hum.SeatPart then
+				-- flying: target the ship if it's close enough
+				local ship = hum.SeatPart:FindFirstAncestorOfClass("Model")
+				while ship and ship.Parent and ship.Parent.Name ~= "Ships" do
+					ship = ship.Parent:FindFirstAncestorOfClass("Model")
+				end
+				local dist = (hrp.CFrame.Position - d.pos).Magnitude
+				if ship and dist < D.shipRange and dist < bestDist then
+					best, bestDist = ship, dist
+				end
+			else
+				local dist = (hrp.CFrame.Position - d.pos).Magnitude
+				if dist < D.range and dist < bestDist and (hrp.CFrame.Position - d.home).Magnitude < D.leash + D.range then
+					best, bestDist = hrp, dist
+				end
+			end
+		end
+	end
+	return best
+end
+
+local function targetPos(t: BasePart | Model): Vector3?
+	if t:IsA("BasePart") then
+		return if t.Parent then t.CFrame.Position else nil
+	end
+	local m = t :: Model
+	return if m.Parent and m.PrimaryPart then m.PrimaryPart.CFrame.Position else nil
+end
+
+local function shoot(d: Drone, t: BasePart | Model, at: Vector3)
+	local eye = d.pos + (at - d.pos).Unit * 2
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { d.model }
+	local hit = workspace:Raycast(eye, (at - eye) * 1.05, params)
+	bolt(eye, if hit then hit.Position else at, TIER_COLOR[d.tier])
+	if t:IsA("BasePart") then
+		local hum = t.Parent and t.Parent:FindFirstChildOfClass("Humanoid")
+		-- only hurt them if nothing solid was in the way
+		if hum and (not hit or hit.Instance:IsDescendantOf(t.Parent :: Instance)) then
+			hum:TakeDamage(D.footDamage[d.tier])
+		end
+	else
+		local ship = t :: Model
+		local hp = (ship:GetAttribute("Health") :: number?) or 0
+		ship:SetAttribute("Health", math.max(0, hp - D.shipDamage[d.tier]))
+	end
+end
+
+local spawnDrone: (Vector3, number, boolean) -> Drone
+
+local function die(d: Drone)
+	if d.dead then
+		return
+	end
+	d.dead = true
+	local pos = d.pos
+	boom(pos, TIER_COLOR[d.tier])
+	local killerId = d.model:GetAttribute("LastHitBy")
+	d.model:Destroy()
+	local i = table.find(drones, d)
+	if i then
+		table.remove(drones, i)
+	end
+	if S and S.Loot then
+		pcall(S.Loot.drop, pos - Vector3.new(0, 4, 0), S.Loot.roll(D.loot[d.tier]))
+	end
+	if typeof(killerId) == "number" then
+		pcall(function()
+			local killer = Players:GetPlayerByUserId(killerId)
+			if killer and S and S.Data then
+				S.Data.addXP(killer, D.xp[d.tier])
+				Remotes.event("Notify"):FireClient(killer, "Drone destroyed! It dropped loot.", "good")
+			end
+		end)
+	end
+	if d.respawn then
+		local home, tier = d.home, d.tier
+		task.delay(D.respawn, function()
+			spawnDrone(home, tier, true)
+		end)
+	end
+end
+
+function spawnDrone(home: Vector3, tier: number, respawn: boolean): Drone
+	tier = math.clamp(tier, 1, 3)
+	local model, root = buildModel(tier)
+	model.Name = NAMES[tier]
+	model:SetAttribute("Health", D.health[tier])
+	model:SetAttribute("MaxHealth", D.health[tier])
+	model:SetAttribute("DroneTier", tier)
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.CanQuery = true -- so lasers and blasters can hit it
+		end
+	end
+	model:AddTag("ShipTarget")
+	local d: Drone = {
+		model = model,
+		root = root,
+		home = home,
+		tier = tier,
+		phase = math.random() * math.pi * 2,
+		pos = home,
+		target = nil,
+		nextShot = 0,
+		nextLook = 0,
+		respawn = respawn,
+		dead = false,
+	}
+	place(d, CFrame.new(home))
+	model.Parent = getFolder()
+	table.insert(drones, d)
+	-- name + health bar over its head
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "HealthGui"
+	gui.Size = UDim2.fromOffset(120, 34)
+	gui.StudsOffset = Vector3.new(0, 3.5 + tier * 0.4, 0)
+	gui.MaxDistance = 160
+	gui.AlwaysOnTop = true
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.new(1, 0, 0, 18)
+	label.Font = Enum.Font.GothamBold
+	label.TextSize = 14
+	label.TextColor3 = TIER_COLOR[tier]
+	label.TextStrokeTransparency = 0.4
+	label.Text = NAMES[tier]
+	label.Parent = gui
+	local back = Instance.new("Frame")
+	back.Position = UDim2.new(0.1, 0, 0, 20)
+	back.Size = UDim2.new(0.8, 0, 0, 8)
+	back.BackgroundColor3 = Color3.fromRGB(30, 30, 36)
+	back.BorderSizePixel = 0
+	back.Parent = gui
+	local fill = Instance.new("Frame")
+	fill.Size = UDim2.new(1, 0, 1, 0)
+	fill.BackgroundColor3 = TIER_COLOR[tier]
+	fill.BorderSizePixel = 0
+	fill.Parent = back
+	gui.Adornee = root
+	gui.Parent = model
+	pcall(function()
+		model:GetAttributeChangedSignal("Health"):Connect(function()
+			fill.Size = UDim2.new(math.clamp(((model:GetAttribute("Health") :: number?) or 0) / D.health[tier], 0, 1), 0, 1, 0)
+			if ((model:GetAttribute("Health") :: number?) or 0) <= 0 then
+				die(d)
+			end
+		end)
+	end)
+	return d
+end
+
+-- Add guards around a place. `lifetime` (seconds) removes them later (crash sites).
+function DroneService.guard(center: Vector3, tier: number, count: number, lifetime: number?): { Model }
+	local out = {}
+	for i = 1, count do
+		local a = (i / count) * math.pi * 2
+		local home = center + Vector3.new(math.cos(a) * 14, 9 + (i % 2) * 3, math.sin(a) * 14)
+		local d = spawnDrone(home, tier, lifetime == nil)
+		table.insert(out, d.model)
+		if lifetime then
+			task.delay(lifetime, function()
+				if not d.dead then
+					d.dead = true
+					d.model:Destroy()
+					local j = table.find(drones, d)
+					if j then
+						table.remove(drones, j)
+					end
+				end
+			end)
+		end
+	end
+	return out
+end
+
+-- One simulation step for every drone (Heartbeat calls this).
+function DroneService.step(dt: number)
+	clock += dt
+	for _, d in table.clone(drones) do
+		if d.dead or not d.model.Parent then
+			continue
+		end
+		if ((d.model:GetAttribute("Health") :: number?) or 0) <= 0 then
+			die(d)
+			continue
+		end
+		d.phase += dt
+		if clock >= d.nextLook then
+			d.nextLook = clock + 0.5
+			d.target = findTarget(d)
+		end
+		local tpos = if d.target then targetPos(d.target :: any) else nil
+		if not tpos then
+			d.target = nil
+		end
+		local want: Vector3
+		if tpos then
+			-- close in a little, but stay near home
+			local toward = d.pos + ((tpos :: Vector3) - d.pos).Unit * math.max(0, ((tpos :: Vector3) - d.pos).Magnitude - 22) * 0.5
+			local fromHome = toward - d.home
+			if fromHome.Magnitude > D.leash then
+				toward = d.home + fromHome.Unit * D.leash
+			end
+			want = toward + Vector3.new(0, math.sin(d.phase * 3) * 1.5, 0)
+		else
+			want = d.home + Vector3.new(math.cos(d.phase * 0.4) * 8, math.sin(d.phase * 1.3) * 1.5, math.sin(d.phase * 0.4) * 8)
+		end
+		d.pos = d.pos:Lerp(want, math.min(1, dt * 1.5))
+		local look = if tpos then tpos :: Vector3 else d.pos + Vector3.new(-math.sin(d.phase * 0.4), 0, math.cos(d.phase * 0.4))
+		if (look - d.pos).Magnitude > 0.1 then
+			place(d, CFrame.lookAt(d.pos, look))
+		end
+		if tpos and d.target and clock >= d.nextShot then
+			d.nextShot = clock + D.interval[d.tier]
+			pcall(shoot, d, d.target :: any, tpos :: Vector3)
+		end
+	end
+end
+
+function DroneService.count(): number
+	return #drones
+end
+
+function DroneService.init(services: any)
+	S = services
+	-- guards for every loot place the places service listed
+	for _, g in (S.POI and S.POI.guards) or {} do
+		local ok, err = pcall(DroneService.guard, g.pos, g.tier, g.count)
+		if not ok then
+			warn("[Drones] guard failed: " .. tostring(err))
+		end
+	end
+	pcall(function()
+		RunService.Heartbeat:Connect(function(dt: number)
+			local ok, err = pcall(DroneService.step, dt)
+			if not ok then
+				warn("[Drones] " .. tostring(err))
+			end
+		end)
+	end)
+end
+
+DroneService._drones = drones
+DroneService._die = die
+
+return DroneService

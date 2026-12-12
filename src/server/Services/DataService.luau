@@ -58,6 +58,7 @@ function DataService.defaults(): any
 		activeDesign = 1,
 		safeSlots = 1,
 		bagSafeSlots = 1, -- personal safe slot(s) in the bag; can't be stolen
+		blasterTier = 1,
 		paints = {}, -- extra paint colors unlocked from paint cans
 		research = {}, -- workshop research: { part = id, start = os.time(), dur = seconds }
 		crates = {}, -- placeable storage crates: { size, lock, alarm, hold }

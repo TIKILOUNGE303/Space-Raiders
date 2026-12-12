@@ -203,6 +203,43 @@ do
 	for _, m in markersF:GetChildren() do if m:GetAttribute("MarkerKind") == "event" then ev += 1 end end
 	print("crash site markers:", ev, "legendary contents roll ok")
 	assert(ev == 1, "crash site should be on the compass")
+
+	-- guardian drones at every place; they shoot a player who comes close, die, drop loot
+	local Drones = req(Services.DroneService)
+	pcall(Drones.init, { POI = POI, Loot = Loot, Data = { addXP = function() end } })
+	print("guardian drones:", Drones.count(), "groups", #POI.guards)
+	assert(#POI.guards == 7 and Drones.count() == 13, "every place should have guards")
+	local d1 = Drones._drones[1]
+	local vchar = Instance.new("Model")
+	local vhum = Instance.new("Humanoid"); pcall(function() vhum.Health = 100 end); vhum.Parent = vchar
+	local vhrp = Instance.new("Part"); vhrp.Name = "HumanoidRootPart"; vhrp.Anchored = true
+	vhrp.CFrame = roblox.CFrame.new(d1.home + Vector3.new(0, -6, 10)); vhrp.Parent = vchar
+	vchar.Parent = game.Workspace
+	Drones._players = { { Character = vchar } }
+	for _ = 1, 30 do Drones.step(0.1) end
+	local zaps = 0
+	for _, c in game.Workspace:GetChildren() do if c.Name == "DroneBolt" then zaps += 1 end end
+	print("drone shots at a nearby player:", zaps, "target", d1.target ~= nil)
+	assert(d1.target ~= nil and zaps >= 1, "drone should shoot a close player")
+
+	-- the hand blaster hurts drones
+	local Blaster = req(Services.BlasterService)
+	pcall(Blaster.init, { Data = { get = function() return { blasterTier = 2 } end }, Raid = { canFight = function() return false end } })
+	local tool = Blaster.makeTool(2)
+	assert(tool:FindFirstChild("Handle"), "blaster needs a handle")
+	local head = Instance.new("Part"); head.Name = "Head"; head.Anchored = true
+	head.CFrame = roblox.CFrame.new(d1.pos + Vector3.new(0, 0, 25)); head.Parent = vchar
+	tool.Parent = vchar
+	tool.Handle.CFrame = head.CFrame
+	local hp0 = d1.model:GetAttribute("Health")
+	local okFire, what = Blaster.fire({ Name = "B", UserId = 9, Character = vchar }, d1.pos)
+	local hitWhat = Blaster.applyHit({ UserId = 9 }, d1.root, 2)
+	print("blaster shot:", okFire, what, "direct hit:", hitWhat, "drone hp", hp0, "->", d1.model:GetAttribute("Health"))
+	assert(okFire and hitWhat == "drone" and d1.model:GetAttribute("Health") == hp0 - 16, "blaster should hurt drones")
+	Drones._die(d1)
+	assert(Drones.count() == 12, "dead drone is removed (and respawns later)")
+	Drones._players = nil
+	vchar:Destroy()
 end
 
 

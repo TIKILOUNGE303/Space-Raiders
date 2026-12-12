@@ -88,6 +88,19 @@ local function refresh()
 			end)
 		end
 	end
+	-- blaster upgrade row
+	do
+		local G = require(Config:WaitForChild("Game")).Blaster
+		local cur = d.blasterTier or 1
+		local row = Kit.new("Frame", { Size = UDim2.new(1, -8, 0, 50), BackgroundTransparency = 1, LayoutOrder = 100, Parent = craftList })
+		local text = if cur >= 6 then "Blaster T6 (max)" else string.format("Blaster T%d. Next: %d coins + %d %s", cur, G.upgradeCoins[cur + 1], G.upgradeCount[cur + 1], (Items.byId[G.upgradeMaterial[cur + 1]] :: Items.ItemDef).name)
+		Kit.label(text, { Size = UDim2.new(0.62, 0, 1, 0), TextSize = 13, TextWrapped = true, Parent = row })
+		if cur < 6 then
+			Kit.button("Upgrade Blaster", { Size = UDim2.new(0.37, -4, 0, 44), Position = UDim2.new(0.63, 0, 0, 3), BackgroundColor3 = Color3.fromRGB(80, 40, 120), Parent = row }, function()
+				act("blaster")
+			end)
+		end
+	end
 	-- research slots + found parts
 	clear(researchList)
 	researchLabels = {}

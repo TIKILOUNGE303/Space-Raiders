@@ -41,6 +41,8 @@ local S = {
 	Defense = require(Services:WaitForChild("DefenseService")),
 	Crates = require(Services:WaitForChild("CrateService")),
 	Market = require(Services:WaitForChild("MarketService")),
+	Drones = require(Services:WaitForChild("DroneService")),
+	Blaster = require(Services:WaitForChild("BlasterService")),
 }
 
 Players.CharacterAutoLoads = false
@@ -84,6 +86,12 @@ start("Places", function()
 end)
 start("Workshop", function()
 	S.Workshop.init(S)
+end)
+start("Drones", function()
+	S.Drones.init(S)
+end)
+start("Blaster", function()
+	S.Blaster.init(S)
 end)
 start("Market", function()
 	S.Market.init(S)
@@ -172,6 +180,9 @@ end
 local function onCharacter(player: Player, character: Model)
 	task.spawn(function()
 		pcall(attachBoosterPack, character)
+	end)
+	task.spawn(function()
+		pcall(S.Blaster.give, player)
 	end)
 	local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
 	if humanoid then

@@ -9,6 +9,7 @@ local EVENTS = {
 	"ExitShip", -- client -> server: leave the pilot seat
 	"OpenUI", -- server -> client: open a window ("builder", "storage")
 	"FireWeapons", -- client -> server: pilot fires (aim direction)
+	"FireBlaster", -- client -> server: on-foot blaster shot (aim point)
 }
 local FUNCTIONS = {
 	"SaveDesign", -- (slot, design) -> ok, message
