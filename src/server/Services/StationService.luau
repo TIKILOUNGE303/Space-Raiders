@@ -634,6 +634,8 @@ function StationService.init(services: any)
 			Remotes.event("OpenUI"):FireClient(player, "workshop")
 		elseif action == "OpenStation" then
 			Remotes.event("OpenUI"):FireClient(player, "station")
+		elseif action == "OpenCrate" then
+			Remotes.event("OpenUI"):FireClient(player, "crate")
 		elseif action == "Launch" then
 			local data = S.Data.get(player)
 			if data then

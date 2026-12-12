@@ -27,6 +27,7 @@ roblox.implementMethod("CollectionService", "HasTag", function() return false en
 roblox.implementMethod("Debris", "AddItem", function() end)
 local function stubSignal() return { Connect = function() return { Disconnect = function() end } end } end
 roblox.implementProperty("ProximityPrompt", "Triggered", function() return stubSignal() end)
+roblox.implementProperty("ProximityPrompt", "PromptButtonHoldBegan", function() return stubSignal() end)
 roblox.implementMethod("Players", "GetPlayers", function() return {} end)
 roblox.implementMethod("Model", "GetPivot", function(self)
 	if self.PrimaryPart then
@@ -282,6 +283,36 @@ do
 	dataOf[owner].level = 1
 	assert(not Raid.canSteal(owner, thief), "new players are protected")
 	print("raid: stole a stack, window then shield, newbie protection ok")
+end
+
+
+-- storage crates: buy, store, a raider breaks one open
+do
+	local CG = req(Shared.CargoGrid)
+	local Crates = req(Services.CrateService)
+	local Raid = req(Services.RaidService)
+	local owner = { Name = "CrO", DisplayName = "CrO", UserId = 601 }
+	local thief = { Name = "CrT", DisplayName = "CrT", UserId = 602 }
+	local st = StationCfg.defaultData()
+	local dataOf = {
+		[owner] = { level = 5, coins = 5000, station = st, crates = {}, backpack = CG.new(1), cargo = CG.new(1) },
+		[thief] = { level = 5, coins = 0, station = StationCfg.defaultData(), crates = {}, backpack = CG.new(1), cargo = CG.new(1) },
+	}
+	local svc = {
+		Station = Station,
+		Raid = Raid,
+		Data = { get = function(p) return dataOf[p] end, push = function() end, backpackRows = function() return 4 end, addXP = function() end },
+	}
+	pcall(Raid.init, svc)
+	pcall(Crates.init, svc)
+	Station.spawn(owner, { station = st })
+	local ok = Crates._actions.buy(owner, dataOf[owner], "M")
+	assert(ok and #dataOf[owner].crates == 1 and dataOf[owner].coins == 4300, "bought a medium crate")
+	Crates.setup(owner)
+	CG.add(dataOf[owner].crates[1].hold, 3, "wires_2", 4)
+	Crates._breakOpen(owner, 1, thief)
+	assert(#dataOf[thief].backpack.items == 1 and #dataOf[owner].crates[1].hold.items == 0, "raider emptied the crate")
+	print("crates: bought, filled, broken open ok; cap", StationCfg.crateCap(st))
 end
 
 print("smoke OK")

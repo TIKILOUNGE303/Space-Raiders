@@ -77,6 +77,46 @@ local function refresh()
 			end)
 		end
 	end
+	-- storage crates
+	local crates = d.crates or {}
+	local cap = StationConfig.crateCap(d.station)
+	local base = #StationConfig.ORDER
+	local header = Kit.new("Frame", { Size = UDim2.new(1, -8, 0, 54), BackgroundTransparency = 1, LayoutOrder = base + 1, Parent = list })
+	Kit.label(string.format("Storage Crates  %d / %d", #crates, cap), { Size = UDim2.new(1, 0, 0, 22), Font = T.bold, TextSize = 18, TextColor3 = T.edge, Parent = header })
+	Kit.label("Extra storage on your deck. Raiders can break them open, so fit locks and alarms.", { Position = UDim2.new(0, 0, 0, 24), Size = UDim2.new(1, 0, 0, 28), TextSize = 13, TextWrapped = true, TextColor3 = T.dim, Parent = header })
+	for ci, c in crates do
+		local def = (StationConfig.CRATES :: any)[c.size]
+		local row = Kit.new("Frame", { Size = UDim2.new(1, -8, 0, 40), BackgroundTransparency = 1, LayoutOrder = base + 1 + ci, Parent = list })
+		Kit.label(string.format("%d. %s%s%s", ci, if def then def.name else "Crate", if c.lock then "  (locked)" else "", if c.alarm then "  (alarm)" else ""), { Size = UDim2.new(0.5, 0, 1, 0), TextSize = 14, Parent = row })
+		if not c.lock then
+			Kit.button("Lock " .. StationConfig.CRATE_LOCK_COST, { Position = UDim2.new(0.5, 0, 0, 3), Size = UDim2.new(0.24, -4, 0, 34), TextSize = 13, Parent = row }, function()
+				local ok, msg = Remotes.func("CrateAction"):InvokeServer("lock", ci)
+				Toast.show(msg, if ok then "good" else "bad")
+			end)
+		end
+		if not c.alarm then
+			Kit.button("Alarm " .. StationConfig.CRATE_ALARM_COST, { Position = UDim2.new(0.76, 0, 0, 3), Size = UDim2.new(0.24, -4, 0, 34), TextSize = 13, Parent = row }, function()
+				local ok, msg = Remotes.func("CrateAction"):InvokeServer("alarm", ci)
+				Toast.show(msg, if ok then "good" else "bad")
+			end)
+		end
+	end
+	local buyRow = Kit.new("Frame", { Size = UDim2.new(1, -8, 0, 44), BackgroundTransparency = 1, LayoutOrder = base + 20, Parent = list }, {
+		Kit.list(Enum.FillDirection.Horizontal, 8),
+	})
+	for i, size in StationConfig.CRATE_ORDER do
+		local def = (StationConfig.CRATES :: any)[size]
+		Kit.button(string.format("Buy %s  %d", def.name, def.cost), {
+			Size = UDim2.new(0, 168, 0, 40),
+			TextSize = 13,
+			LayoutOrder = i,
+			BackgroundColor3 = if #crates < cap and d.coins >= def.cost then Color3.fromRGB(20, 60, 90) else Color3.fromRGB(40, 40, 46),
+			Parent = buyRow,
+		}, function()
+			local ok, msg = Remotes.func("CrateAction"):InvokeServer("buy", size)
+			Toast.show(msg, if ok then "good" else "bad")
+		end)
+	end
 end
 
 function StationUI.open()

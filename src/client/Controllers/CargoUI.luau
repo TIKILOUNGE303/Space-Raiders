@@ -30,7 +30,8 @@ local COLS = 5
 local GRID_W = COLS * CELL + 10
 local VISIBLE_ROWS = 6
 local ICONS = { material = "⚙", seed = "🌱", crystal = "💎", blueprint = "📘", plant = "🌿", part = "🔧", paint = "🎨" }
-local TITLES = { bag = "Bag (on you)", ship = "Ship Hold", vault = "Vault (safe)" }
+local TITLES = { bag = "Bag (on you)", ship = "Ship Hold", vault = "Vault (safe)", crate = "Storage Crate" }
+local StationConfig = require(Config:WaitForChild("Station"))
 
 type Sel = { kind: string, index: number } -- kind: bag / ship / vault / safe
 type Column = { name: string, root: Frame, title: TextLabel, grid: ScrollingFrame, safe: Frame? }
@@ -99,7 +100,34 @@ local function nearShip(): boolean
 	return pos ~= nil and ship ~= nil and ((ship :: Model):GetPivot().Position - (pos :: Vector3)).Magnitude <= 45
 end
 
+-- Index of your own storage crate within reach (the server re-checks), or nil.
+local function nearCrate(): number?
+	local pos = rootPos()
+	local stations = workspace:FindFirstChild("Stations")
+	if not pos or not stations then
+		return nil
+	end
+	local best, bestD = nil, 12
+	for _, d in stations:GetDescendants() do
+		if d.Name == "StorageCrate" and d:IsA("Model") and d:GetAttribute("OwnerId") == player.UserId then
+			local box = d:FindFirstChild("Box") :: BasePart?
+			if box then
+				local dist = (box.Position - (pos :: Vector3)).Magnitude
+				if dist < bestD then
+					best, bestD = d:GetAttribute("CrateIndex") :: number?, dist
+				end
+			end
+		end
+	end
+	return best
+end
+local crateIndex: number? = nil
+
 local function holdOf(d: any, name: string): any
+	if name == "crate" then
+		local c = crateIndex and d.crates and d.crates[crateIndex]
+		return if c then c.hold else { items = {}, safe = {} }
+	end
 	if name == "bag" then
 		return d.backpack
 	elseif name == "ship" then
@@ -109,6 +137,11 @@ local function holdOf(d: any, name: string): any
 end
 
 local function rowsOf(p: any, name: string): number
+	if name == "crate" then
+		local c = crateIndex and p.data.crates and p.data.crates[crateIndex]
+		local def = c and (StationConfig.CRATES :: any)[c.size]
+		return if def then def.rows else 2
+	end
 	if name == "bag" then
 		return p.backpackRows or 4
 	elseif name == "ship" then
@@ -454,9 +487,9 @@ local function drawInfo(d: any, visible: { [string]: boolean })
 				act("lock", s.kind, s.index, owner, slot)
 			end, Color3.fromRGB(60, 50, 14))
 		end
-		for i, target in { "bag", "ship", "vault" } do
+		for i, target in { "bag", "ship", "vault", "crate" } do
 			if target ~= s.kind and visible[target] and (target ~= "vault" or def.vaultable) then
-				btn("To " .. (if target == "bag" then "Bag" elseif target == "ship" then "Ship" else "Vault"), 10 + i, function()
+				btn("To " .. (if target == "bag" then "Bag" elseif target == "ship" then "Ship" elseif target == "crate" then "Crate" else "Vault"), 10 + i, function()
 					act("transfer", s.kind, s.index, target)
 				end, Color3.fromRGB(20, 50, 80))
 			end
@@ -506,9 +539,10 @@ function CargoUI.refresh()
 	end
 	local here = atStorage()
 	storageMode = here
-	local visible = { bag = true, ship = nearShip(), vault = here }
+	crateIndex = nearCrate()
+	local visible = { bag = true, ship = nearShip(), vault = here, crate = crateIndex ~= nil }
 	local order = 0
-	for _, name in { "bag", "ship", "vault" } do
+	for _, name in { "bag", "ship", "vault", "crate" } do
 		local col = columns[name]
 		col.root.Visible = visible[name]
 		if visible[name] then
@@ -595,7 +629,7 @@ function CargoUI.init()
 	body = Kit.new("Frame", { Position = UDim2.new(0, 0, 0, 0), Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Parent = content }, {
 		Kit.list(Enum.FillDirection.Horizontal, 12),
 	})
-	for _, name in { "bag", "ship", "vault" } do
+	for _, name in { "bag", "ship", "vault", "crate" } do
 		columns[name] = makeColumn(name)
 	end
 	infoFrame = Kit.new("Frame", { Size = UDim2.new(0, 224, 1, 0), BackgroundTransparency = 1, Parent = body }, {
@@ -647,7 +681,7 @@ function CargoUI.init()
 		end
 		acc = 0
 		pcall(function()
-			local key = tostring(nearShip()) .. tostring(atStorage())
+			local key = tostring(nearShip()) .. tostring(atStorage()) .. tostring(nearCrate())
 			if key ~= last then
 				last = key
 				CargoUI.refresh()

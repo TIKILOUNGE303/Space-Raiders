@@ -60,6 +60,7 @@ function DataService.defaults(): any
 		bagSafeSlots = 1, -- personal safe slot(s) in the bag; can't be stolen
 		paints = {}, -- extra paint colors unlocked from paint cans
 		research = {}, -- workshop research: { part = id, start = os.time(), dur = seconds }
+		crates = {}, -- placeable storage crates: { size, lock, alarm, hold }
 		farm = {}, -- farm plots: [index] = { seed = item id, planted = os.time() }
 		builtShip = false, -- parts of the ship you have built (rebuilding it is free until it's destroyed)
 		cargo = CargoGrid.new(1), -- ship hold (safe slots live here)

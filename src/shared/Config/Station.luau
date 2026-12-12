@@ -70,6 +70,25 @@ Station.MODULES = {
 	},
 } :: { [string]: ModuleDef }
 
+-- Placeable storage crates around the deck: cheap extra storage that raiders CAN break open
+-- (it takes them a while; a lock adds time, an alarm warns you).
+Station.CRATES = {
+	S = { name = "Small Crate", cost = 250, rows = 2, open = 5 },
+	M = { name = "Medium Crate", cost = 700, rows = 3, open = 8 },
+	L = { name = "Large Crate", cost = 1800, rows = 4, open = 12 },
+}
+Station.CRATE_ORDER = { "S", "M", "L" }
+Station.CRATE_LOCK_COST = 400
+Station.CRATE_LOCK_SECONDS = 6
+Station.CRATE_ALARM_COST = 250
+-- Where crates sit on the deck (degrees around the core, 0 = hangar side).
+Station.CRATE_SPOTS = { 35, 325, 145, 215, 60, 300, 120, 240 }
+
+-- How many crates you can place: 2 + command center tier.
+function Station.crateCap(st: any): number
+	return 2 + Station.tier(st, "command")
+end
+
 -- Player level needed for each command center tier.
 Station.COMMAND_LEVEL = { 1, 8, 18, 30, 45 }
 

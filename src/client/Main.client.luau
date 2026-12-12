@@ -63,6 +63,8 @@ Remotes.event("OpenUI").OnClientEvent:Connect(function(name: string)
 		Builder.open()
 	elseif name == "storage" then
 		CargoUI.open(true)
+	elseif name == "crate" then
+		CargoUI.open(false)
 	elseif name == "workshop" then
 		WorkshopUI.open()
 	elseif name == "station" then

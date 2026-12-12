@@ -46,6 +46,13 @@ local function container(player: Player, data: any, name: any): (any?, number, s
 			return nil, 0, "Get closer to your ship."
 		end
 		return data.cargo, S.Data.cargoRows(data), nil
+	elseif name == "crate" then
+		local idx = S.Crates and S.Crates.nearOwnCrate(player)
+		local c = idx and data.crates and data.crates[idx]
+		if not c then
+			return nil, 0, "Stand next to one of your storage crates."
+		end
+		return c.hold, S.Crates.rows(c), nil
 	elseif name == "vault" then
 		if not atStorage(player) then
 			return nil, 0, "Go to the storage bay terminal at your base to use the vault."

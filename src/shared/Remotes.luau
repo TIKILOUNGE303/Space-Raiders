@@ -18,6 +18,7 @@ local FUNCTIONS = {
 	"SetStationPaint", -- (slot, hex) -> ok, message
 	"GetProfile", -- () -> snapshot
 	"StationAction", -- (action, moduleId) -> ok, message
+	"CrateAction", -- (action, arg) -> ok, message
 	"WorkshopAction", -- (action, ...) -> ok, message
 	"MarketAction", -- (action, ...) -> ok, message
 	"PartyAction", -- (action, ...) -> ok, message
