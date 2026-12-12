@@ -59,6 +59,8 @@ function DataService.defaults(): any
 		safeSlots = 1,
 		bagSafeSlots = 1, -- personal safe slot(s) in the bag; can't be stolen
 		paints = {}, -- extra paint colors unlocked from paint cans
+		research = {}, -- workshop research: { part = id, start = os.time(), dur = seconds }
+		farm = {}, -- farm plots: [index] = { seed = item id, planted = os.time() }
 		builtShip = false, -- parts of the ship you have built (rebuilding it is free until it's destroyed)
 		cargo = CargoGrid.new(1), -- ship hold (safe slots live here)
 		backpack = CargoGrid.new(0), -- on-person bag
@@ -121,6 +123,9 @@ function DataService.load(player: Player): any
 			end
 		end
 	end
+	StationConfig.migrate(data.station)
+	-- ship safe slots come from the hangar tier (never fewer than before)
+	data.safeSlots = math.max(data.safeSlots or 1, StationConfig.tier(data.station, "hangar"))
 	CargoGrid.setSafeSlots(data.cargo, data.safeSlots)
 	if type(data.bagSafeSlots) ~= "number" then
 		data.bagSafeSlots = 1
@@ -171,7 +176,8 @@ function DataService.vaultCapacity(data: any): number
 end
 
 function DataService.vaultRows(data: any): number
-	return math.ceil(DataService.vaultCapacity(data) / Game.Progress.cargoWidth)
+	local bonus = StationConfig.EFFECTS.vaultBonusRows[math.max(1, StationConfig.tier(data.station, "storage"))] or 0
+	return math.ceil(DataService.vaultCapacity(data) / Game.Progress.cargoWidth) + bonus
 end
 
 function DataService.backpackRows(data: any): number

@@ -54,6 +54,7 @@ roblox.implementMethod("Model", "GetPivot", function(self)
 	end
 	return roblox.CFrame.new()
 end)
+roblox.implementMethod("Workspace", "GetServerTimeNow", function() return os.time() end)
 roblox.implementMethod("Model", "GetBoundingBox", function(self)
 	local lo, hi
 	for _, d in self:GetDescendants() do
@@ -355,6 +356,36 @@ do
 	Compass._update()
 	print("compass base marker:", Compass._markers.base.Visible, Compass._markers.base.Text)
 	assert(Compass._markers.base.Visible and Compass._markers.base.Text:find("BASE"), "compass should point to base")
+end
+
+
+-- station upgrades + workshop windows open and list things
+do
+	local State = req(Controllers.State)
+	local d = State.profile.data
+	d.station = req(Shared.Config.Station).defaultData()
+	table.insert(d.station.modules, { id = "workshop", tier = 1, design = 1, snap = 2 })
+	d.research = { { part = "single_t2", start = 0, dur = 10 } }
+	table.insert(d.backpack.items, { id = "part_t2", n = 1, x = 0, y = 0, r = 0, data = "single_t2" })
+	local StationUI = req(Controllers.StationUI)
+	StationUI.init()
+	StationUI.open()
+	local rows = 0
+	for _, f in playerGui:FindFirstChild("StationUI"):GetDescendants() do
+		if f:IsA("TextButton") and (string.find(f.Text, "Build") or string.find(f.Text, "Upgrade") or string.find(f.Text, "Command")) then rows += 1 end
+	end
+	print("station upgrade buttons:", rows)
+	assert(rows >= 4, "station window should list modules")
+	local WorkshopUI = req(Controllers.WorkshopUI)
+	pcall(WorkshopUI.init)
+	WorkshopUI.open()
+	local research, crafts = 0, 0
+	for _, f in playerGui:FindFirstChild("WorkshopUI"):GetDescendants() do
+		if f:IsA("TextButton") and f.Text == "Research" then research += 1 end
+		if f:IsA("TextButton") and string.find(f.Text, "Refined") then crafts += 1 end
+	end
+	print("workshop: research buttons", research, "craft buttons", crafts)
+	assert(research == 1 and crafts == 7, "workshop should list found parts and materials")
 end
 
 print("client smoke OK")

@@ -203,5 +203,27 @@ do
 	assert(ev == 1, "crash site should be on the compass")
 end
 
+
+-- a full station: workshop, farm and turrets; workshop crafting
+do
+	local st3 = StationCfg.defaultData()
+	table.insert(st3.modules, { id = "workshop", tier = 1, design = 1, snap = 2 })
+	table.insert(st3.modules, { id = "farm", tier = 3, design = 1, snap = 3 })
+	table.insert(st3.modules, { id = "defense", tier = 4, design = 1, snap = 0 })
+	local p3 = { Name = "T3", DisplayName = "T3", UserId = 33 }
+	Station.spawn(p3, { station = st3 })
+	local info3 = Station.get(p3)
+	print("full station: workshop", info3.workshopTerminal ~= nil, "plots", #info3.farmPlots, "turrets", #info3.turrets)
+	assert(info3.workshopTerminal and #info3.farmPlots == 16 and #info3.turrets == 4, "modules should build")
+	local CG = req(Shared.CargoGrid)
+	local Workshop = req(Services.WorkshopService)
+	local data = { station = st3, vault = CG.new(0), backpack = CG.new(0), unlocked = {}, research = {} }
+	CG.add(data.vault, 8, "cogs_1", 5)
+	pcall(Workshop.init, { Data = { vaultRows = function() return 8 end, backpackRows = function() return 4 end, addXP = function() end } })
+	local ok, msg = Workshop._actions.craft(p3, data, "cogs", 1)
+	print("craft:", ok, msg)
+	assert(ok and data.vault.items[1].id == "cogs_2", "5 cogs -> 1 refined cog")
+end
+
 print("smoke OK")
 process.exit(0)

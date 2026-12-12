@@ -23,6 +23,8 @@ local Builder = require(Controllers:WaitForChild("Builder"))
 local Flight = require(Controllers:WaitForChild("Flight"))
 local Jetpack = require(Controllers:WaitForChild("Jetpack"))
 local Compass = require(Controllers:WaitForChild("Compass"))
+local StationUI = require(Controllers:WaitForChild("StationUI"))
+local WorkshopUI = require(Controllers:WaitForChild("WorkshopUI"))
 
 State.init()
 Toast.init()
@@ -34,6 +36,8 @@ Flight.init()
 Jetpack.init()
 Compass.hidden = Builder.isOpen
 Compass.init()
+StationUI.init()
+WorkshopUI.init()
 
 HUD.onCargo = function()
 	if not Builder.isOpen() then
@@ -41,6 +45,7 @@ HUD.onCargo = function()
 	end
 end
 HUD.onPaint = PaintUI.toggle
+HUD.onStation = StationUI.toggle
 HUD.onBuilder = function()
 	if Builder.isOpen() then
 		Builder.close()
@@ -56,6 +61,10 @@ Remotes.event("OpenUI").OnClientEvent:Connect(function(name: string)
 		Builder.open()
 	elseif name == "storage" then
 		CargoUI.open(true)
+	elseif name == "workshop" then
+		WorkshopUI.open()
+	elseif name == "station" then
+		StationUI.open()
 	end
 end)
 

@@ -35,6 +35,7 @@ local S = {
 	Cargo = require(Services:WaitForChild("CargoService")),
 	Weapon = require(Services:WaitForChild("WeaponService")),
 	POI = require(Services:WaitForChild("POIService")),
+	Workshop = require(Services:WaitForChild("WorkshopService")),
 }
 
 Players.CharacterAutoLoads = false
@@ -75,6 +76,9 @@ start("Cargo", function()
 end)
 start("Places", function()
 	S.POI.init(S)
+end)
+start("Workshop", function()
+	S.Workshop.init(S)
 end)
 
 -- Spawns (or respawns) the player's character. Uses the newer API when available.

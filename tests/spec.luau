@@ -247,6 +247,26 @@ test("ship build cost: starter free, new parts cost tiered materials, only extra
 	print("  T3 engine costs: " .. ShipCost.describe(c))
 end)
 
+test("station modules: build, command cap, level gate, free snaps", function()
+	local Station = require(Shared.Config.Station)
+	local st = Station.defaultData()
+	local ok, cost = Station.nextStep(st, "workshop", 1)
+	assert(ok and cost == 600, "workshop buildable for 600")
+	table.insert(st.modules, { id = "workshop", tier = 1, design = 1, snap = Station.freeSnap(st) })
+	local ok2, _, why2 = Station.nextStep(st, "workshop", 1)
+	assert(not ok2 and why2:find("Command"), "workshop tier 2 needs command tier 2")
+	local ok3, _, why3 = Station.nextStep(st, "command", 1)
+	assert(not ok3 and why3:find("level"), "command tier 2 needs a level")
+	assert(Station.nextStep(st, "command", 10), "command tier 2 ok at level 10")
+	table.insert(st.modules, { id = "farm", tier = 1, design = 1, snap = Station.freeSnap(st) })
+	local ok4, _, why4 = Station.nextStep(st, "defense", 1)
+	assert(ok4, "defense needs no snap point: " .. tostring(why4))
+	assert(Station.freeSnap(st) == nil, "3 snap points used by storage, workshop, farm")
+	local old = { modules = { { id = "hangar", tier = 1, design = 1, snap = 0 }, { id = "storage", tier = 1, design = 1, snap = 1 } } }
+	Station.migrate(old)
+	assert(Station.tier(old, "command") == 1, "old saves get a command center")
+end)
+
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then
 	error("tests failed")

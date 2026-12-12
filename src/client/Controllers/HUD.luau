@@ -17,6 +17,8 @@ local speedLabel: TextLabel
 HUD.onCargo = nil :: (() -> ())?
 HUD.onPaint = nil :: (() -> ())?
 HUD.onBuilder = nil :: (() -> ())?
+HUD.onStation = nil :: (() -> ())?
+HUD.onParty = nil :: (() -> ())?
 
 function HUD.setHint(text: string?)
 	if hintLabel then
@@ -49,7 +51,7 @@ function HUD.init()
 
 	-- menu buttons (right side)
 	local menu = Kit.new("Frame", {
-		Size = UDim2.new(0, 170, 0, 200),
+		Size = UDim2.new(0, 170, 0, 260),
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -12, 0.5, 0),
 		BackgroundTransparency = 1,
@@ -68,6 +70,11 @@ function HUD.init()
 	Kit.button("Paint Station", { Size = UDim2.new(0, 170, 0, 40), LayoutOrder = 3, Parent = menu }, function()
 		if HUD.onPaint then
 			(HUD.onPaint :: () -> ())()
+		end
+	end)
+	Kit.button("Station Upgrades", { Size = UDim2.new(0, 170, 0, 40), LayoutOrder = 4, Parent = menu }, function()
+		if HUD.onStation then
+			(HUD.onStation :: () -> ())()
 		end
 	end)
 

@@ -77,6 +77,21 @@ Game.Areas = {
 	depositRespawn = 90,
 }
 
+-- Workshop: research turns a found part into a learned blueprint. Seconds per part tier.
+Game.Workshop = {
+	researchSeconds = { 60, 180, 600, 1800, 3600, 7200 },
+	studioSpeed = 10, -- research and farm growth run this many times faster in Studio
+}
+
+-- Farm: minutes for a seed to grow into a full plant.
+Game.Farm = {
+	seeds = {
+		seed_glowmoss = { plant = "plant_glowmoss", minutes = 10 },
+		seed_starbloom = { plant = "plant_starbloom", minutes = 25 },
+		seed_voidpepper = { plant = "plant_voidpepper", minutes = 60 },
+	},
+}
+
 -- Player progression
 Game.Progress = {
 	startCoins = 250,

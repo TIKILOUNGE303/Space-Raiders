@@ -17,6 +17,10 @@ local FUNCTIONS = {
 	"CargoAction", -- (action, ...) -> ok, message
 	"SetStationPaint", -- (slot, hex) -> ok, message
 	"GetProfile", -- () -> snapshot
+	"StationAction", -- (action, moduleId) -> ok, message
+	"WorkshopAction", -- (action, ...) -> ok, message
+	"MarketAction", -- (action, ...) -> ok, message
+	"PartyAction", -- (action, ...) -> ok, message
 }
 
 local Remotes = {}

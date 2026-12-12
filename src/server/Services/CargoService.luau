@@ -55,6 +55,8 @@ local function container(player: Player, data: any, name: any): (any?, number, s
 	return nil, 0, "Bad request"
 end
 
+CargoService.container = container
+
 local function readPos(pos: any): { x: number, y: number, r: number }?
 	if type(pos) ~= "table" then
 		return nil
@@ -399,9 +401,15 @@ actions.learn = function(player, data, cname, index)
 		table.remove(hold.items, index)
 	end
 	if data.unlocked[def.id] then
-		local coins = SCRAP_VALUE[def.tier] or 50
-		data.coins += coins
-		return true, "Already known. Scrapped " .. def.name .. " for " .. coins .. " coins."
+		-- already known: it becomes a stackable, tradeable blueprint copy (sell it to the trader)
+		local holdBack = if fromSafe then data.backpack else hold
+		local rows = if holdBack == data.vault then S.Data.vaultRows(data) elseif holdBack == data.cargo then S.Data.cargoRows(data) else S.Data.backpackRows(data)
+		if CargoGrid.add(holdBack, rows, "bp_copy", 1, def.id) == 0 then
+			local coins = SCRAP_VALUE[def.tier] or 50
+			data.coins += coins
+			return true, "Already known, and no room for a copy. Scrapped for " .. coins .. " coins."
+		end
+		return true, "Already known. It's now a Blueprint Copy: trade it or sell it to the trader."
 	end
 	data.unlocked[def.id] = true
 	S.Data.addXP(player, 25 * math.max(1, def.tier))
