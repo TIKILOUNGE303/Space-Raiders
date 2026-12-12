@@ -25,6 +25,7 @@ local Jetpack = require(Controllers:WaitForChild("Jetpack"))
 local Compass = require(Controllers:WaitForChild("Compass"))
 local StationUI = require(Controllers:WaitForChild("StationUI"))
 local WorkshopUI = require(Controllers:WaitForChild("WorkshopUI"))
+local PartyUI = require(Controllers:WaitForChild("PartyUI"))
 local Blaster = require(Controllers:WaitForChild("Blaster"))
 local MarketUI = require(Controllers:WaitForChild("MarketUI"))
 local PromptFilter = require(Controllers:WaitForChild("PromptFilter"))
@@ -43,6 +44,7 @@ StationUI.init()
 WorkshopUI.init()
 MarketUI.init()
 pcall(Blaster.init)
+PartyUI.init()
 pcall(PromptFilter.init)
 
 HUD.onCargo = function()
@@ -52,6 +54,7 @@ HUD.onCargo = function()
 end
 HUD.onPaint = PaintUI.toggle
 HUD.onStation = StationUI.toggle
+HUD.onParty = PartyUI.toggle
 HUD.onBuilder = function()
 	if Builder.isOpen() then
 		Builder.close()

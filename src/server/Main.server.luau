@@ -42,6 +42,7 @@ local S = {
 	Crates = require(Services:WaitForChild("CrateService")),
 	Market = require(Services:WaitForChild("MarketService")),
 	Drones = require(Services:WaitForChild("DroneService")),
+	Party = require(Services:WaitForChild("PartyService")),
 	Blaster = require(Services:WaitForChild("BlasterService")),
 }
 
@@ -86,6 +87,9 @@ start("Places", function()
 end)
 start("Workshop", function()
 	S.Workshop.init(S)
+end)
+start("Party", function()
+	S.Party.init(S)
 end)
 start("Drones", function()
 	S.Drones.init(S)

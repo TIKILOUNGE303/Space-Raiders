@@ -1,6 +1,7 @@
 --!strict
 -- Compass bar at the top of the screen. Shows which way you're facing and markers for your
 -- base (station hangar) and, when you're on foot, your parked ship, with distances.
+-- Also: crash-site events, the nearest places, and your party partners (light blue).
 -- A marker that's behind you sticks to the edge of the bar with an arrow.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -128,10 +129,31 @@ local function update()
 	if folder then
 		for _, m in folder:GetChildren() do
 			if m:IsA("BasePart") and m:GetAttribute("MarkerText") then
-				table.insert(list, { part = m, dist = (m.Position - here).Magnitude, event = m:GetAttribute("MarkerKind") == "event" })
+				local ev = m:GetAttribute("MarkerKind") == "event"
+				table.insert(list, {
+					pos = m.Position,
+					dist = (m.Position - here).Magnitude,
+					event = ev,
+					text = (if ev then "! " else "") .. string.upper(tostring(m:GetAttribute("MarkerText"))),
+					color = (m:GetAttribute("MarkerColor") :: Color3?) or T.text,
+					y = if ev then 19 else 59,
+				})
 			end
 		end
 	end
+	-- party partners (always shown, on the ship row)
+	pcall(function()
+		local myParty = player:GetAttribute("PartyId")
+		if myParty == nil then
+			return
+		end
+		for _, other in Players:GetPlayers() do
+			local ohrp = other ~= player and other:GetAttribute("PartyId") == myParty and other.Character and other.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if ohrp then
+				table.insert(list, { pos = ohrp.Position, dist = (ohrp.Position - here).Magnitude, event = true, text = other.DisplayName, color = Color3.fromRGB(110, 220, 255), y = 39 })
+			end
+		end
+	end)
 	table.sort(list, function(a, b)
 		if a.event ~= b.event then
 			return a.event
@@ -160,11 +182,10 @@ local function update()
 				})
 				extra[used] = l
 			end
-			local text = tostring(it.part:GetAttribute("MarkerText"))
-			l.TextColor3 = (it.part:GetAttribute("MarkerColor") :: Color3?) or T.text
+			l.TextColor3 = it.color
 			l.TextSize = if it.event then 15 else 13
-			placeOnBar(l, bearing(camCF, it.part.Position), (if it.event then "! " else "") .. string.upper(text) .. " " .. fmtDist(it.dist))
-			l.Position = UDim2.new(l.Position.X.Scale, 0, 0, if it.event then 19 else 59)
+			placeOnBar(l, bearing(camCF, it.pos), it.text .. " " .. fmtDist(it.dist))
+			l.Position = UDim2.new(l.Position.X.Scale, 0, 0, it.y)
 		end
 	end
 	for i = used + 1, #extra do

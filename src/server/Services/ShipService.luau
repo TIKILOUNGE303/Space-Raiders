@@ -455,7 +455,7 @@ function ShipService.launch(player: Player, slot: number): (boolean, string)
 				if not hum or hum.Health <= 0 or hum.Sit or pseat.Occupant then
 					return
 				end
-				local friend = who == player
+				local friend = who == player or (S.Party ~= nil and S.Party.same(who, player))
 				if not friend then
 					local ok, isFriend = pcall(function()
 						return (who :: any):IsFriendsWithAsync(player.UserId)
@@ -468,7 +468,7 @@ function ShipService.launch(player: Player, slot: number): (boolean, string)
 					friend = ok and isFriend == true
 				end
 				if not friend then
-					notify(who, "Only " .. player.DisplayName .. "'s friends can ride in this ship.", "bad")
+					notify(who, "Only " .. player.DisplayName .. "'s friends and party can ride in this ship.", "bad")
 					return
 				end
 				pseat:Sit(hum)

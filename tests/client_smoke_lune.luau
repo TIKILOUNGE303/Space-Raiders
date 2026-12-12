@@ -398,6 +398,12 @@ do
 	end
 	print("market: offers", buys, "sell rows", sells)
 	assert(buys == 3 and sells == 1, "market should show 3 offers and the copy")
+
+	local PartyUI = req(Controllers.PartyUI)
+	PartyUI.init()
+	PartyUI.open()
+	assert(playerGui:FindFirstChild("PartyUI"), "party window should exist")
+	print("party window ok")
 end
 
 print("client smoke OK")

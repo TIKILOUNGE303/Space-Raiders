@@ -343,6 +343,38 @@ do
 end
 
 
+-- parties: invite, accept, partners can't raid each other, leave
+do
+	local Party = req(Services.PartyService)
+	local Raid = req(Services.RaidService)
+	local CG = req(Shared.CargoGrid)
+	local function fake(name, id)
+		local attrs = {}
+		return setmetatable({ Name = name, DisplayName = name, UserId = id, Parent = game }, { __index = {
+			SetAttribute = function(_, k, v) attrs[k] = v end,
+			GetAttribute = function(_, k) return attrs[k] end,
+		} })
+	end
+	local a, b, c = fake("Ann", 701), fake("Bo", 702), fake("Cy", 703)
+	Party._players = function() return { a, b, c } end
+	pcall(Party.init, {})
+	local svc = { Party = Party, Data = { get = function() return { level = 9, backpack = CG.new(1), cargo = CG.new(1) } end, push = function() end, addXP = function() end } }
+	pcall(Raid.init, svc)
+	assert(Raid.canSteal(a, b), "strangers can raid")
+	assert(Party._actions.invite(a, 702), "invite")
+	local okAcc, msgAcc = Party._actions.accept(b, 701)
+	print("party:", okAcc, msgAcc, "ids", a:GetAttribute("PartyId"), b:GetAttribute("PartyId"))
+	assert(okAcc and Party.same(a, b) and not Party.same(a, c), "a and b in a party")
+	assert(not Raid.canSteal(a, b) and not Raid.canFight(a, b), "partners can't raid or fight")
+	local _, st = Party._actions.state(a)
+	assert(#st.members == 2, "state lists 2 members")
+	assert(not Party._actions.accept(c, 701), "no invite, no join")
+	Party._actions.leave(b)
+	assert(not Party.same(a, b) and a:GetAttribute("PartyId") == nil, "party of one dissolves")
+	print("party: invite, accept, protection, leave ok")
+end
+
+
 -- storage crates: buy, store, a raider breaks one open
 do
 	local CG = req(Shared.CargoGrid)

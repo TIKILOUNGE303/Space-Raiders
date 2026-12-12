@@ -77,6 +77,11 @@ function HUD.init()
 			(HUD.onStation :: () -> ())()
 		end
 	end)
+	Kit.button("Party", { Size = UDim2.new(0, 170, 0, 40), LayoutOrder = 5, Parent = menu }, function()
+		if HUD.onParty then
+			(HUD.onParty :: () -> ())()
+		end
+	end)
 
 	-- hint + speed (bottom center)
 	hintLabel = Kit.label("", {
