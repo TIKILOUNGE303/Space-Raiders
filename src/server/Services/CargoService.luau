@@ -8,6 +8,7 @@ local Config = Shared:WaitForChild("Config")
 local Items = require(Config:WaitForChild("Items"))
 local Parts = require(Config:WaitForChild("Parts"))
 local CargoGrid = require(Shared:WaitForChild("CargoGrid"))
+local ShipCost = require(Shared:WaitForChild("ShipCost"))
 local Util = require(Shared:WaitForChild("Util"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
@@ -355,6 +356,33 @@ actions.sellAll = function(player, data)
 end
 
 -- Move every material and seed from your bag and ship into the vault.
+-- Move everything in the bag (not its safe slot) into the ship hold, while the hold has room.
+actions.bagToShip = function(player, data)
+	local ship, srows, why = container(player, data, "ship")
+	if not ship then
+		return false, why :: string
+	end
+	local moved, stuck = 0, false
+	local i = 1
+	while i <= #data.backpack.items do
+		local e = data.backpack.items[i]
+		local before = e.n
+		local added = CargoGrid.add(ship, srows, e.id, e.n, e.data)
+		moved += added
+		if added >= before then
+			table.remove(data.backpack.items, i)
+			continue
+		end
+		e.n -= added
+		stuck = true
+		i += 1
+	end
+	if moved == 0 then
+		return false, if stuck then "Your ship hold is full." else "Your bag is empty."
+	end
+	return true, if stuck then "Moved " .. moved .. " to your ship. The hold is full, so some stayed in your bag." else "Moved " .. moved .. " to your ship."
+end
+
 actions.stashAll = function(player, data)
 	local vault, vrows, why = container(player, data, "vault")
 	if not vault then
@@ -394,7 +422,7 @@ end
 -- cname is "bag", "ship", "vault", "safe" (a ship safe slot) or "bagsafe" (personal safe slot).
 actions.learn = function(player, data, cname, index)
 	if not atStation(player) then
-		return false, "Bring Blueprints home to your station to learn them."
+		return false, "Bring it home to your station to learn it."
 	end
 	local fromSafe = cname == "safe" or cname == "bagsafe"
 	local hold, _, why = container(player, data, if cname == "safe" then "ship" elseif cname == "bagsafe" then "bag" else cname)
@@ -407,14 +435,19 @@ actions.learn = function(player, data, cname, index)
 	else
 		e = type(index) == "number" and hold.items[index]
 	end
-	if not e or e.id ~= "bp_copy" or type(e.data) ~= "string" then
-		return false, "That's not a Blueprint"
+	local itemDef = e and Items.byId[e.id]
+	local isPart = itemDef ~= nil and itemDef.category == "part"
+	if not e or (e.id ~= "bp_copy" and not isPart) or type(e.data) ~= "string" then
+		return false, "That's not a Blueprint or a ship part"
 	end
 	local def = Parts.byId[e.data]
 	if not def then
 		return false, "Unknown blueprint"
 	end
 	if data.unlocked[def.id] then
+		if isPart then
+			return false, "You already know " .. def.name .. ". Disassemble it for materials, or sell it at your storage."
+		end
 		return false, "You already know " .. def.name .. ". Trade it, or sell it at the MARKET."
 	end
 	e.n = (e.n or 1) - 1
@@ -428,6 +461,36 @@ actions.learn = function(player, data, cname, index)
 	data.unlocked[def.id] = true
 	S.Data.addXP(player, 25 * math.max(1, def.tier))
 	return true, "Learned " .. def.name .. "! It's in your ship builder now."
+end
+
+-- Break a found part you already know into materials (more for higher tiers: what it costs
+-- to build). They go to your vault, then your bag. At your station.
+actions.disassemble = function(player, data, cname, index)
+	if not atStation(player) then
+		return false, "Bring it home to your station to take it apart."
+	end
+	local hold, _, why = container(player, data, cname)
+	if not hold then
+		return false, why :: string
+	end
+	local e = type(index) == "number" and hold.items[index]
+	local itemDef = e and Items.byId[e.id]
+	local part = e and type(e.data) == "string" and Parts.byId[e.data]
+	if not e or not itemDef or itemDef.category ~= "part" or not part then
+		return false, "Only ship parts can be taken apart."
+	end
+	table.remove(hold.items, index)
+	local cost = ShipCost.partCost(part)
+	if ShipCost.isFree(cost) then
+		cost = { metal_1 = 2 }
+	end
+	for id, n in cost do
+		local added = CargoGrid.add(data.vault, S.Data.vaultRows(data), id, n)
+		if added < n then
+			CargoGrid.add(data.backpack, S.Data.backpackRows(data), id, n - added)
+		end
+	end
+	return true, "Took apart " .. part.name .. ": got " .. ShipCost.describe(cost) .. "."
 end
 
 function CargoService.init(services: any)

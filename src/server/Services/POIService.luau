@@ -115,7 +115,7 @@ function POIService.shuffleLayout(seed: number)
 	local sites = {}
 	for i, s in W.marsSitesBase do
 		local a = start + (i - 1) * math.pi * 2 / 3 + r:NextNumber(-0.35, 0.35)
-		local d = r:NextNumber(190, 320)
+		local d = r:NextNumber(170, 270)
 		sites[i] = { math.floor(math.cos(a) * d), math.floor(math.sin(a) * d), s[3] }
 	end
 	W.marsSites = sites

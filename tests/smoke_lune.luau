@@ -625,6 +625,14 @@ do
 	assert(not ok2 and bd.backpack.items[1].n == 1, "a known Blueprint stays to sell or trade")
 	local old = { backpack = { items = { { id = "bp_chip", n = 1, data = "single_t3" } }, safe = { { id = "bp_chip", n = 1, data = "single_t4" } } }, vault = { items = {} }, cargo = { items = {} }, crates = {} }
 	assert(Data.migrateChips(old) == 2 and old.backpack.items[1].id == "bp_copy" and old.backpack.safe[1].id == "bp_copy", "old chips become Blueprints")
+	-- a found part is learned on the spot and used up; a known one becomes its Blueprint
+	bd.backpack.items = {}
+	CGb.add(bd.backpack, 4, "part_t4", 1, "cockpit_t4")
+	local ok3, m3 = Cargo._actions.learn({ Name = "Bp" }, bd, "bag", 1)
+	print("learn part:", ok3, m3)
+	assert(ok3 and bd.unlocked.cockpit_t4 and #bd.backpack.items == 0, "found part learned and used up")
+	CGb.add(bd.backpack, 4, "part_t4", 1, "cockpit_t4")
+	assert(not Cargo._actions.learn({ Name = "Bp" }, bd, "bag", 1), "a known part can't be learned again")
 	print("blueprint merge ok")
 end
 

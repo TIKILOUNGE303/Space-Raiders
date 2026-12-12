@@ -45,6 +45,9 @@ local win: Frame
 local body: Frame
 local infoFrame: Frame
 local stationBar: Frame
+local barTitle: TextLabel
+local storageButtons: { GuiObject } = {}
+local toShipButton: GuiObject
 local columns: { [string]: Column } = {}
 local storageMode = false
 local selected: Sel? = nil
@@ -612,6 +615,23 @@ local function drawInfo(d: any, visible: { [string]: boolean })
 			act("usePaint", s.kind, s.index)
 		end, Color3.fromRGB(80, 40, 14))
 	end
+	if def.category == "part" and type(e.data) == "string" and Parts.byId[e.data] then
+		-- found ship parts are learned on the spot, like a Blueprint (Ryan, Dec 12)
+		local known = d.unlocked and d.unlocked[e.data]
+		if known then
+			-- already learned: take it apart for materials, or sell it (Sell shows at storage)
+			hint("You know this part already.", 4, T.gold)
+			if s.kind ~= "safe" and s.kind ~= "bagsafe" then
+				btn("Disassemble", 5, function()
+					act("disassemble", s.kind, s.index)
+				end, Color3.fromRGB(80, 50, 20))
+			end
+		else
+			btn(if storageMode then "Learn Part" else "Learn (at your station)", 5, function()
+				act("learn", s.kind, s.index)
+			end, Color3.fromRGB(20, 80, 50))
+		end
+	end
 	if def.category == "blueprint" then
 		local known = d.unlocked and type(e.data) == "string" and d.unlocked[e.data]
 		if known then
@@ -658,14 +678,21 @@ function CargoUI.refresh()
 	if visible.ship then
 		drawSafe(columns.ship, d)
 	end
-	stationBar.Visible = storageMode
-	-- keep the grids below the station bar when it shows
-	body.Position = UDim2.new(0, 0, 0, if storageMode then 54 else 0)
-	body.Size = UDim2.new(1, 0, 1, if storageMode then -54 else 0)
+	-- top bar: storage buttons at the storage bay, "Bag to Ship" whenever the ship is near
+	local barOn = storageMode or visible.ship
+	stationBar.Visible = barOn
+	barTitle.Text = if storageMode then "Storage Bay" else "Ship"
+	for _, b in storageButtons do
+		b.Visible = storageMode
+	end
+	toShipButton.Visible = visible.ship == true
+	-- keep the grids below the bar when it shows
+	body.Position = UDim2.new(0, 0, 0, if barOn then 54 else 0)
+	body.Size = UDim2.new(1, 0, 1, if barOn then -54 else 0)
 	infoFrame.LayoutOrder = order + 1
 	drawInfo(d, visible)
 	local width = gridsWidth + 236
-	win.Size = UDim2.new(0, width + 24, 0, if storageMode then 560 else 520)
+	win.Size = UDim2.new(0, width + 24, 0, if barOn then 560 else 520)
 end
 
 function CargoUI.open(atStorage: boolean?)
@@ -720,12 +747,16 @@ function CargoUI.init()
 	stationBar = Kit.new("Frame", { Size = UDim2.new(1, 0, 0, 46), BackgroundTransparency = 1, Visible = false, Parent = content }, {
 		Kit.list(Enum.FillDirection.Horizontal, 8),
 	})
-	Kit.label("Storage Bay", { Font = T.bold, TextColor3 = T.edge, TextSize = 18, Size = UDim2.new(0, 130, 1, 0), Parent = stationBar })
-	Kit.button("Sell All", { Size = UDim2.new(0, 200, 0, 44), LayoutOrder = 1, BackgroundColor3 = Color3.fromRGB(60, 50, 14), Parent = stationBar }, function()
+	barTitle = Kit.label("Storage Bay", { Font = T.bold, TextColor3 = T.edge, TextSize = 18, Size = UDim2.new(0, 130, 1, 0), Parent = stationBar })
+	table.insert(storageButtons, Kit.button("Sell All", { Size = UDim2.new(0, 200, 0, 44), LayoutOrder = 1, BackgroundColor3 = Color3.fromRGB(60, 50, 14), Parent = stationBar }, function()
 		act("sellAll")
-	end)
-	Kit.button("Stash All in Vault", { Size = UDim2.new(0, 200, 0, 44), LayoutOrder = 2, BackgroundColor3 = Color3.fromRGB(20, 50, 80), Parent = stationBar }, function()
+	end))
+	table.insert(storageButtons, Kit.button("Stash All in Vault", { Size = UDim2.new(0, 200, 0, 44), LayoutOrder = 2, BackgroundColor3 = Color3.fromRGB(20, 50, 80), Parent = stationBar }, function()
 		act("stashAll")
+	end))
+	-- move everything in your bag (not the safe slot) into the ship hold
+	toShipButton = Kit.button("Bag to Ship", { Size = UDim2.new(0, 180, 0, 44), LayoutOrder = 3, BackgroundColor3 = Color3.fromRGB(20, 80, 60), Parent = stationBar }, function()
+		act("bagToShip")
 	end)
 
 	body = Kit.new("Frame", { Position = UDim2.new(0, 0, 0, 0), Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Parent = content }, {

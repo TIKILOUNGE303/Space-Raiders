@@ -9,6 +9,7 @@ local Config = Shared:WaitForChild("Config")
 local Game = require(Config:WaitForChild("Game"))
 local StationConfig = require(Config:WaitForChild("Station"))
 local Paints = require(Config:WaitForChild("Paints"))
+local Items = require(Config:WaitForChild("Items"))
 local Util = require(Shared:WaitForChild("Util"))
 local CargoGrid = require(Shared:WaitForChild("CargoGrid"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
@@ -976,21 +977,54 @@ function StationService.unloadShip(player: Player): (boolean, string)
 	if not ship or not ship.root or not info.plate or (ship.root.Position - info.plate.Position).Magnitude > 70 then
 		return false, "Park your ship on your hangar pad first."
 	end
-	local rows = S.Data.vaultRows(data)
-	local moved, left = 0, 0
-	for i = #data.cargo.items, 1, -1 do
-		local e = data.cargo.items[i]
-		local got = CargoGrid.add(data.vault, rows, e.id, e.n, e.data)
-		moved += got
-		if got >= e.n then
-			table.remove(data.cargo.items, i)
-		else
-			e.n -= got
+	-- fill the safe vault first, then locked storage crates, then the other crates (Ryan)
+	local targets: { { hold: any, rows: number, vault: boolean } } = { { hold = data.vault, rows = S.Data.vaultRows(data), vault = true } }
+	for _, wantLock in { true, false } do
+		for _, c in (data.crates or {}) :: { any } do
+			if type(c) == "table" and type(c.hold) == "table" and (c.lock == true) == wantLock then
+				table.insert(targets, { hold = c.hold, rows = if S.Crates and S.Crates.rows then S.Crates.rows(c) else 2, vault = false })
+			end
+		end
+	end
+	-- most valuable first, so the best loot gets the safest spots (Ryan)
+	local function worth(e: any): number
+		local def = Items.byId[e.id]
+		if not def then
+			return 0
+		end
+		return (def.value or 0) + (def.crystals or 0) * 200 + (def.tier or 0) * 10
+	end
+	local order = table.clone(data.cargo.items)
+	table.sort(order, function(a, b)
+		return worth(a) > worth(b)
+	end)
+	local moved, left, toCrates = 0, 0, 0
+	for _, e in order do
+		local def = Items.byId[e.id]
+		for _, t in targets do
+			if e.n <= 0 then
+				break
+			end
+			if not t.vault or (def and def.vaultable) then
+				local got = CargoGrid.add(t.hold, t.rows, e.id, e.n, e.data)
+				moved += got
+				if not t.vault then
+					toCrates += got
+				end
+				e.n -= got
+			end
+		end
+		if e.n > 0 then
 			left += e.n
 		end
 	end
+	for i = #data.cargo.items, 1, -1 do
+		if data.cargo.items[i].n <= 0 then
+			table.remove(data.cargo.items, i)
+		end
+	end
 	if moved == 0 then
-		return false, if left > 0 then "Your vault is full!" else "Your ship hold is empty."
+		return false, if left > 0 then "Your vault and crates are full!" else "Your ship hold is empty."
 	end
 	S.Data.push(player)
 	-- a little drone zips from the ship to the storage bay
@@ -1012,10 +1046,11 @@ function StationService.unloadShip(player: Player): (boolean, string)
 			game:GetService("Debris"):AddItem(drone, 3)
 		end)
 	end
+	local where = if toCrates > 0 then " (" .. toCrates .. " went into your storage crates)" else ""
 	if left > 0 then
-		return true, "Cargo Drone moved " .. moved .. " items. The vault is full, so " .. left .. " stayed in the ship."
+		return true, "Cargo Drone moved " .. moved .. " items" .. where .. ". No room for " .. left .. ", so they stayed in the ship."
 	end
-	return true, "Cargo Drone moved " .. moved .. " items to your vault!"
+	return true, "Cargo Drone moved " .. moved .. " items to your vault" .. where .. "!"
 end
 
 -- Is the player at a console where they can repaint (UPGRADES console or workshop terminal)?
