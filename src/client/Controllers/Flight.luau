@@ -4,6 +4,7 @@
 --   W / S  forward / back      A / D  turn
 --   Space / E  up              Ctrl / Q  down
 --   F  leave the pilot seat
+--   Click (PC) or the big FIRE button (touch): fire your ship's weapons
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -25,6 +26,10 @@ local pitch = 0
 local velocity = Vector3.zero
 local touchInput = { throttle = 0, turn = 0, lift = 0 }
 local touchPad: Frame? = nil
+local fireBtn: TextButton? = nil
+local firing = false
+local lastFire = 0
+local FIRE_COOLDOWN = 0.35 -- matches Game.Weapons.cooldown (server enforces it)
 
 local function key(k: Enum.KeyCode): number
 	return if UserInputService:IsKeyDown(k) then 1 else 0
@@ -44,6 +49,10 @@ local function stopPiloting()
 	HUD.setSpeed(nil)
 	if touchPad then
 		touchPad.Visible = false
+	end
+	firing = false
+	if fireBtn then
+		fireBtn.Visible = false
 	end
 end
 
@@ -74,9 +83,13 @@ local function startPiloting(seat: Seat)
 		return Enum.ContextActionResult.Sink
 	end, false, Enum.KeyCode.F, Enum.KeyCode.ButtonB)
 	player.CameraMinZoomDistance = 28
-	HUD.setHint("W/S thrust · A/D turn · Space/Ctrl up/down · F leave seat")
+	local guns = (model:GetAttribute("Weapons") :: number?) or 0
+	HUD.setHint("W/S thrust · A/D turn · Space/Ctrl up/down · F leave seat" .. (if guns > 0 then " · Click to fire" else ""))
 	if touchPad then
 		touchPad.Visible = true
+	end
+	if fireBtn then
+		fireBtn.Visible = guns > 0
 	end
 end
 
@@ -90,6 +103,15 @@ local function step(dt: number)
 	local ao = r:FindFirstChild("FlightGyro") :: AlignOrientation?
 	if not lv or not ao or not lv.Enabled then
 		return
+	end
+	if firing and os.clock() - lastFire >= FIRE_COOLDOWN then
+		lastFire = os.clock()
+		local aim: Vector3? = nil
+		if not UserInputService.TouchEnabled then
+			local m = UserInputService:GetMouseLocation()
+			aim = workspace.CurrentCamera:ViewportPointToRay(m.X, m.Y).Direction
+		end
+		Remotes.event("FireWeapons"):FireServer(aim)
 	end
 	local maxSpeed = (s:GetAttribute("MaxSpeed") :: number?) or 0
 	local accel = (s:GetAttribute("Accel") :: number?) or 40
@@ -158,6 +180,25 @@ local function buildTouchPad()
 	Kit.button("Exit", { Size = UDim2.new(0, 70, 0, 44), Position = UDim2.new(0, -80, 0, 124), Parent = pad }, function()
 		Remotes.event("ExitShip"):FireServer()
 	end)
+	-- big FIRE button on the left thumb side (hold to keep firing; aim assist helps)
+	local fb = Kit.button("FIRE", {
+		Size = UDim2.new(0, 120, 0, 120),
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 30, 1, -150),
+		TextSize = 28,
+		BackgroundColor3 = Color3.fromRGB(140, 30, 45),
+		Visible = false,
+		Parent = gui,
+	})
+	fb.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			firing = true
+		end
+	end)
+	fb.InputEnded:Connect(function()
+		firing = false
+	end)
+	fireBtn = fb
 end
 
 local function hookCharacter(character: Model)
@@ -184,6 +225,17 @@ function Flight.init()
 	end
 	player.CharacterAdded:Connect(hookCharacter)
 	RunService.RenderStepped:Connect(step)
+	-- PC: hold the left mouse button to fire while piloting
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if not processed and ship and input.UserInputType == Enum.UserInputType.MouseButton1 then
+			firing = true
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 and not UserInputService.TouchEnabled then
+			firing = false
+		end
+	end)
 end
 
 return Flight

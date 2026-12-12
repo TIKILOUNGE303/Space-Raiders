@@ -102,13 +102,13 @@ local LEVEL_TEXT = {
 
 local ROLE_TEXT = {
 	cockpit = "Where you sit. One per ship.",
-	hull = "Basic frame block.",
+	hull = "Ship body block. Adds health.",
 	reactor = "Makes power for engines and gear.",
 	engine = "Pushes your ship. Uses power.",
 	cargo = "More cargo space.",
 	armor = "Tough plating. Heavy.",
 	utility = "Shield. Uses power.",
-	weapon = "Laser. Uses power.",
+	weapon = "You fire it while flying. Uses power.",
 	structure = "Shape piece. Light and cheap.",
 }
 
@@ -219,7 +219,8 @@ local function refreshStats()
 	local tough = math.clamp(stats.health / 2000, 0, 1)
 	toughBar.set(tough, if tough > 0.5 then T.good elseif tough > 0.2 then T.warn else Color3.fromRGB(255, 140, 80), Util.formatNumber(stats.health) .. " HP")
 	starsLabel.Text = string.rep("★", stats.stars) .. string.rep("☆", 5 - stats.stars)
-	cargoLabel.Text = string.format("Cargo hold: %d slots   ·   Parts: %d", stats.cargoSlots, stats.partCount)
+	cargoLabel.Text = string.format("Top speed: %d   ·   Cargo: %d slots   ·   Parts: %d", math.floor(stats.maxSpeed + 0.5), stats.cargoSlots, stats.partCount)
+	cargoLabel.TextColor3 = T.text
 	local lines = {}
 	for _, w in stats.warnings do
 		table.insert(lines, "⚠ " .. w)
@@ -309,7 +310,7 @@ local function partButton(def: Parts.PartDef, order: number, unlocked: boolean)
 	local sx, sy, sz = def.size[1], def.size[2], def.size[3]
 	local sub = string.format("%s · %dx%dx%d", if def.tier > 0 then Tiers.get(def.tier).name else "Basic", sx, sy, sz)
 	Kit.label(sub, { Position = UDim2.new(0, 72, 0, 24), Size = UDim2.new(1, -78, 0, 16), TextSize = 12, TextColor3 = glow, Parent = b })
-	local bottom = ROLE_TEXT[def.type] or ""
+	local bottom = if def.cargo > 0 then string.format("+%d cargo slots, but weaker.", def.cargo) else (ROLE_TEXT[def.type] or "")
 	if not unlocked then
 		if def.cost.crystals > 0 then
 			bottom = "🔒 Buy: 💎 " .. Util.formatNumber(def.cost.crystals)
@@ -1218,7 +1219,7 @@ local function buildUI()
 	speedBar = Kit.bar("Speed", right, 2)
 	powerBar = Kit.bar("Power", right, 3)
 	toughBar = Kit.bar("Toughness", right, 4)
-	cargoLabel = Kit.label("", { TextSize = 13, TextColor3 = T.dim, LayoutOrder = 5, Parent = right })
+	cargoLabel = Kit.label("", { TextSize = 15, Font = T.bold, TextWrapped = true, Size = UDim2.new(1, 0, 0, 38), TextColor3 = T.text, LayoutOrder = 5, Parent = right })
 	warningsLabel = Kit.label("", {
 		TextSize = 13,
 		TextWrapped = true,

@@ -22,6 +22,14 @@ Game.Flight = {
 	verticalFactor = 0.6, -- vertical speed as a fraction of max speed
 }
 
+-- Ship weapons: pilot-fired, with aim assist toward the nearest target in front.
+Game.Weapons = {
+	cooldown = 0.35, -- seconds between shots (all guns fire together)
+	range = 400, -- studs
+	assistAngle = 18, -- degrees: targets inside this cone pull your shots onto them
+	freeAimAngle = 35, -- degrees: PC mouse aim allowed this far off your nose
+}
+
 -- Jetpack (everyone gets the T1 booster pack for free; better packs come from blueprints later)
 Game.Jetpack = {
 	fuel = 100, -- seconds of fuel x 25

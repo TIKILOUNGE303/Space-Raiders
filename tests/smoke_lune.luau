@@ -21,6 +21,9 @@ roblox.implementMethod("Workspace", "Raycast", function(self, from, dir)
 	return { Position = from + dir * 0.5, Normal = roblox.Vector3.new(0, 1, 0) }
 end)
 roblox.implementMethod("RunService", "IsServer", function() return true end)
+roblox.implementMethod("CollectionService", "GetTagged", function() return {} end)
+roblox.implementMethod("CollectionService", "HasTag", function() return false end)
+roblox.implementMethod("Debris", "AddItem", function() end)
 roblox.implementMethod("Model", "GetPivot", function(self)
 	if self.PrimaryPart then
 		local ok, off = pcall(function() return self.PrimaryPart.PivotOffset end)
@@ -123,3 +126,24 @@ local o2 = ShipAssembler.gridOrigin(info.plate)
 local ship2 = ShipAssembler.assemble(Parts.starterDesign(), o2)
 print("Ship on pad at", ship2.PrimaryPart.CFrame.Position, "plate at", info.plate.CFrame.Position)
 
+
+-- weapons: pilot fires, a bolt appears
+local shipsFolder = Instance.new("Folder"); shipsFolder.Name = "Ships"; shipsFolder.Parent = game.Workspace
+local armed = Parts.starterDesign()
+table.insert(armed.parts, { id = "laser_t1", x = 10, y = 1, z = 10, r = 0 })
+local gunShip, gunSeat = ShipAssembler.assemble(armed, o2)
+gunShip.Parent = shipsFolder
+local hum = Instance.new("Humanoid")
+local char = Instance.new("Model"); hum.Parent = char
+local shooter = { Name = "Gunner", UserId = 3, Character = char }
+local okSeat = pcall(function() gunSeat.Occupant = hum end)
+local Weapon = req(Services.WeaponService)
+local fakeSeat = { Occupant = hum }
+pcall(Weapon.init, { Ship = { get = function() return { model = gunShip, root = gunShip.PrimaryPart, seat = fakeSeat } end } }) -- remote hookup isn't emulated
+local before = 0
+for _, c in game.Workspace:GetChildren() do if c.Name == "Bolt" then before += 1 end end
+Weapon.fire(shooter, nil)
+local after = 0
+for _, c in game.Workspace:GetChildren() do if c.Name == "Bolt" then after += 1 end end
+print("bolts fired:", after - before)
+assert(after - before == 1, "one laser should fire one bolt")

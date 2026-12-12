@@ -11,6 +11,7 @@ local S = {
 	Ship = require(Services:WaitForChild("ShipService")),
 	Loot = require(Services:WaitForChild("LootService")),
 	Cargo = require(Services:WaitForChild("CargoService")),
+	Weapon = require(Services:WaitForChild("WeaponService")),
 }
 
 Players.CharacterAutoLoads = false
@@ -37,6 +38,9 @@ start("Ship", function()
 end)
 start("Loot", function()
 	S.Loot.init(S)
+end)
+start("Weapon", function()
+	S.Weapon.init(S)
 end)
 start("Cargo", function()
 	S.Cargo.init(S)

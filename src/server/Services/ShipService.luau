@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Game = require(Config:WaitForChild("Game"))
+local Parts = require(Config:WaitForChild("Parts"))
 local ShipStats = require(Shared:WaitForChild("ShipStats"))
 local ShipValidate = require(Shared:WaitForChild("ShipValidate"))
 local ShipAssembler = require(Shared:WaitForChild("ShipAssembler"))
@@ -78,7 +79,18 @@ function ShipService.updateStats(player: Player)
 	info.model:SetAttribute("Accel", stats.accel)
 	info.model:SetAttribute("TurnRate", stats.turnRate)
 	info.model:SetAttribute("VerticalSpeed", stats.maxSpeed * Game.Flight.verticalFactor)
-	info.model:SetAttribute("Health", stats.health)
+	info.model:SetAttribute("MaxHealth", stats.health)
+	if info.model:GetAttribute("Health") == nil then
+		info.model:SetAttribute("Health", stats.health)
+	end
+	local guns = 0
+	for _, p in info.design.parts do
+		local def = Parts.byId[p.id]
+		if def and def.type == "weapon" then
+			guns += 1
+		end
+	end
+	info.model:SetAttribute("Weapons", guns)
 	info.model:SetAttribute("CanFly", stats.canFly)
 end
 
