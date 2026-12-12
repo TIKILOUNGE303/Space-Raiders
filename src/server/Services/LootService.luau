@@ -165,11 +165,17 @@ local function onGrab(crate: Crate, player: Player)
 	if not data or not crates[crate.model] then
 		return
 	end
-	local rows = S.Data.cargoRows(data)
+	-- flying: straight into the ship hold. On foot: into your bag.
+	local hold, rows, where = data.backpack, S.Data.backpackRows(data), "bag"
+	local ship = S.Ship.get(player)
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if ship and ship.seat and humanoid and ship.seat.Occupant == humanoid then
+		hold, rows, where = data.cargo, S.Data.cargoRows(data), "ship hold"
+	end
 	local given: { Content } = {}
 	local left: { Content } = {}
 	for _, c in crate.contents do
-		local added = CargoGrid.add(data.cargo, rows, c.id, c.n, c.data)
+		local added = CargoGrid.add(hold, rows, c.id, c.n, c.data)
 		if added > 0 then
 			table.insert(given, { id = c.id, n = added, data = c.data })
 		end
@@ -178,7 +184,7 @@ local function onGrab(crate: Crate, player: Player)
 		end
 	end
 	if #given == 0 then
-		Remotes.event("Notify"):FireClient(player, "Cargo hold is full! Sell or store cargo at your station.", "bad")
+		Remotes.event("Notify"):FireClient(player, "Your " .. where .. " is full! Move things to your ship or sell them at your station.", "bad")
 		return
 	end
 	Remotes.event("Notify"):FireClient(player, describe(given), "good")

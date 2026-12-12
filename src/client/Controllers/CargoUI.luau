@@ -1,6 +1,10 @@
 --!strict
--- The cargo hold window: a 5-wide shape grid, safe slots, and (at your storage bay)
--- selling, the vault and learning blueprint chips.
+-- Inventory window: three drag-and-drop grids side by side.
+--   Bag   - what you carry on foot (20 slots, grows as you level)
+--   Ship  - your ship's hold (30 with the starter cargo pod) + gold safe slots
+--   Vault - at your station's storage bay, can never be stolen
+-- Drag an item inside a grid to move it, onto another grid to transfer it, or onto a
+-- gold safe slot to lock it. Works with mouse and touch. The server checks everything.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local Players = game:GetService("Players")
@@ -11,52 +15,127 @@ local Items = require(Config:WaitForChild("Items"))
 local Parts = require(Config:WaitForChild("Parts"))
 local Tiers = require(Config:WaitForChild("Tiers"))
 local CargoGrid = require(Shared:WaitForChild("CargoGrid"))
-local Util = require(Shared:WaitForChild("Util"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local Util = require(Shared:WaitForChild("Util"))
 local Kit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Kit"))
 local State = require(script.Parent:WaitForChild("State"))
 local Toast = require(script.Parent:WaitForChild("Toast"))
 
 local CargoUI = {}
 local T = Kit.Theme
-local CELL = 50
+local CELL = 44
+local COLS = 5
+local GRID_W = COLS * CELL + 10
+local VISIBLE_ROWS = 6
 local ICONS = { material = "⚙", seed = "🌱", crystal = "💎", blueprint = "📘", plant = "🌿" }
+local TITLES = { bag = "Bag (on you)", ship = "Ship Hold", vault = "Vault (safe)" }
 
+type Sel = { kind: string, index: number } -- kind: bag / ship / vault / safe
+type Column = { name: string, root: Frame, title: TextLabel, grid: ScrollingFrame, safe: Frame? }
+
+local player = Players.LocalPlayer
 local win: Frame
-local gridFrame: ScrollingFrame
-local safeFrame: Frame
+local body: Frame
 local infoFrame: Frame
-local stationFrame: Frame
-local vaultList: ScrollingFrame
-local vaultLabel: TextLabel
+local stationBar: Frame
+local columns: { [string]: Column } = {}
 local storageMode = false
-local selected: { kind: string, index: number }? = nil
+local selected: Sel? = nil
 
-local function act(action: string, a: any?, b: any?)
-	local ok, msg = Remotes.func("CargoAction"):InvokeServer(action, a, b)
+local function act(action: string, ...: any)
+	local ok, msg = Remotes.func("CargoAction"):InvokeServer(action, ...)
 	if msg and msg ~= "" then
 		Toast.show(msg, if ok then "good" else "bad")
 	end
 	if ok then
 		selected = nil
 	end
+	CargoUI.refresh()
 end
 
 ----------------------------------------------------------------------------------------
--- drag and drop (mouse and touch): drag items around the hold or onto a safe slot
+-- what can I reach right now? (the server re-checks)
+----------------------------------------------------------------------------------------
+local function rootPos(): Vector3?
+	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	return if hrp then hrp.Position else nil
+end
+
+local function ownModel(folderName: string): Model?
+	local f = workspace:FindFirstChild(folderName)
+	if not f then
+		return nil
+	end
+	for _, m in f:GetChildren() do
+		if m:IsA("Model") and m:GetAttribute("OwnerId") == player.UserId then
+			return m
+		end
+	end
+	return nil
+end
+
+local function nearStation(): boolean
+	if storageMode then
+		return true
+	end
+	local pos, st = rootPos(), ownModel("Stations")
+	return pos ~= nil and st ~= nil and ((st :: Model):GetPivot().Position - (pos :: Vector3)).Magnitude <= 90
+end
+
+local function nearShip(): boolean
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if humanoid and humanoid.Sit then
+		return true
+	end
+	local pos, ship = rootPos(), ownModel("Ships")
+	return pos ~= nil and ship ~= nil and ((ship :: Model):GetPivot().Position - (pos :: Vector3)).Magnitude <= 45
+end
+
+local function holdOf(d: any, name: string): any
+	if name == "bag" then
+		return d.backpack
+	elseif name == "ship" then
+		return d.cargo
+	end
+	return d.vault
+end
+
+local function rowsOf(p: any, name: string): number
+	if name == "bag" then
+		return p.backpackRows or 4
+	elseif name == "ship" then
+		return p.cargoRows or 6
+	end
+	return p.vaultRows or 4
+end
+
+----------------------------------------------------------------------------------------
+-- drag and drop
 ----------------------------------------------------------------------------------------
 type Drag = { kind: string, index: number, entry: any, tile: GuiObject, ghost: Frame, start: Vector2, grab: Vector2, moved: boolean, r: number, onClick: () -> () }
 local drag: Drag? = nil
 local overlay: ScreenGui
 
-local function cellPixels(): number
-	-- CELL scaled by any UIScale on the window
-	return gridFrame.AbsoluteSize.X / (5 * CELL + 12) * CELL
+local function cellPixels(grid: GuiObject): number
+	-- CELL after any UIScale on the window
+	return grid.AbsoluteSize.X / GRID_W * CELL
 end
 
 local function inside(gui: GuiObject, p: Vector2): boolean
+	if not gui.Visible then
+		return false
+	end
 	local a, sz = gui.AbsolutePosition, gui.AbsoluteSize
 	return p.X >= a.X and p.Y >= a.Y and p.X <= a.X + sz.X and p.Y <= a.Y + sz.Y
+end
+
+local function freeSafeSlot(d: any): number?
+	for i, v in d.cargo.safe do
+		if not v then
+			return i
+		end
+	end
+	return nil
 end
 
 local function finishDrag(pos: Vector2)
@@ -71,27 +150,43 @@ local function finishDrag(pos: Vector2)
 		d.onClick()
 		return
 	end
-	-- dropped on a safe slot?
-	for _, slot in safeFrame:GetChildren() do
-		if slot:IsA("Frame") and inside(slot, pos) then
-			if d.kind == "hold" then
-				act("toSafe", d.index, slot.LayoutOrder)
+	-- onto a safe slot?
+	local ship = columns.ship
+	if ship.root.Visible and ship.safe then
+		for _, slot in (ship.safe :: Frame):GetChildren() do
+			if slot:IsA("Frame") and inside(slot, pos) then
+				if d.kind == "ship" then
+					act("toSafe", d.index, slot.LayoutOrder)
+				elseif d.kind == "bag" then
+					act("bagToSafe", d.index, slot.LayoutOrder)
+				end
+				return
+			end
+		end
+	end
+	-- onto a grid?
+	for name, col in columns do
+		if col.root.Visible and inside(col.grid, pos) then
+			if d.kind == "safe" then
+				if name == "ship" then
+					act("fromSafe", d.index)
+				else
+					Toast.show("Move it to the ship hold first.", "bad")
+					CargoUI.refresh()
+				end
+				return
+			end
+			local px = cellPixels(col.grid)
+			local rel = pos - col.grid.AbsolutePosition + col.grid.CanvasPosition - d.grab
+			local x = math.floor(rel.X / px + 0.5)
+			local y = math.floor(rel.Y / px + 0.5)
+			if name == d.kind then
+				act("move", name, d.index, { x = x, y = y, r = d.r })
+			else
+				act("transfer", d.kind, d.index, name, { x = x, y = y, r = d.r })
 			end
 			return
 		end
-	end
-	-- dropped on the hold grid?
-	if inside(gridFrame, pos) then
-		if d.kind == "safe" then
-			act("fromSafe", d.index)
-			return
-		end
-		local px = cellPixels()
-		local rel = pos - gridFrame.AbsolutePosition + gridFrame.CanvasPosition - d.grab
-		local x = math.floor(rel.X / px + 0.5)
-		local y = math.floor(rel.Y / px + 0.5)
-		act("move", d.index, { x = x, y = y, r = d.r })
-		return
 	end
 	CargoUI.refresh() -- dropped somewhere else: snap back
 end
@@ -136,13 +231,16 @@ local function rotateDrag()
 		return
 	end
 	d.r = 1 - d.r
-	local px = cellPixels()
+	local px = cellPixels(columns.bag.grid)
 	local w, h = CargoGrid.size(def, d.r)
 	d.ghost.Size = UDim2.fromOffset(w * px - 4, h * px - 4)
 	d.grab = Vector2.new(math.min(d.grab.X, w * px - 8), math.min(d.grab.Y, h * px - 8))
 end
 
-local function itemTile(parent: Instance, e: any, pos: UDim2, size: UDim2, isSelected: boolean, onClick: () -> (), kind: string?, index: number?)
+----------------------------------------------------------------------------------------
+-- drawing
+----------------------------------------------------------------------------------------
+local function itemTile(parent: Instance, e: any, pos: UDim2, size: UDim2, isSelected: boolean, kind: string, index: number, onClick: () -> ())
 	local def = Items.byId[e.id]
 	if not def then
 		return
@@ -167,8 +265,8 @@ local function itemTile(parent: Instance, e: any, pos: UDim2, size: UDim2, isSel
 		end
 	end
 	Kit.label((ICONS[def.category] or "") .. " " .. name, {
-		Size = UDim2.new(1, -6, 1, -18),
-		Position = UDim2.new(0, 4, 0, 2),
+		Size = UDim2.new(1, -6, 1, -16),
+		Position = UDim2.new(0, 3, 0, 2),
 		TextWrapped = true,
 		TextScaled = true,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -179,199 +277,224 @@ local function itemTile(parent: Instance, e: any, pos: UDim2, size: UDim2, isSel
 	})
 	if e.n > 1 then
 		Kit.label("x" .. e.n, {
-			Size = UDim2.new(1, -6, 0, 16),
-			Position = UDim2.new(0, 0, 1, -17),
+			Size = UDim2.new(1, -4, 0, 14),
+			Position = UDim2.new(0, 0, 1, -15),
 			TextXAlignment = Enum.TextXAlignment.Right,
 			Font = T.bold,
-			TextSize = 14,
+			TextSize = 13,
 			TextColor3 = color,
 			Parent = tile,
 		})
 	end
-	if kind and index then
-		tile.InputBegan:Connect(function(input)
-			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-				startDrag(kind, index, e, tile, input, onClick)
-			end
-		end)
-	else
-		tile.Activated:Connect(onClick)
-	end
-end
-
-local function selectedEntry(): any
-	local d = State.data()
-	if not d or not selected then
-		return nil
-	end
-	local s = selected :: { kind: string, index: number }
-	if s.kind == "hold" then
-		return d.cargo.items[s.index]
-	end
-	local e = d.cargo.safe[s.index]
-	return if e then e else nil
+	tile.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			startDrag(kind, index, e, tile, input, onClick)
+		end
+	end)
 end
 
 local function clear(frame: Instance)
 	for _, c in frame:GetChildren() do
-		if not c:IsA("UIListLayout") and not c:IsA("UIPadding") then
+		if not c:IsA("UIListLayout") and not c:IsA("UIPadding") and not c:IsA("UIGridLayout") then
 			c:Destroy()
 		end
 	end
 end
 
-function CargoUI.refresh()
-	local p = State.profile
-	if not p or not win then
-		return
-	end
-	local d = p.data
-	local rows = p.cargoRows
+local function used(hold: any): number
+	return CargoGrid.usedCells(hold)
+end
 
-	-- hold grid
-	clear(gridFrame)
-	gridFrame.CanvasSize = UDim2.new(0, 0, 0, rows * CELL)
+local function drawGrid(col: Column, hold: any, rows: number)
+	local grid = col.grid
+	clear(grid)
+	grid.CanvasSize = UDim2.new(0, 0, 0, rows * CELL)
 	for y = 0, rows - 1 do
-		for x = 0, 4 do
+		for x = 0, COLS - 1 do
 			Kit.new("Frame", {
 				Position = UDim2.new(0, x * CELL, 0, y * CELL),
 				Size = UDim2.new(0, CELL - 4, 0, CELL - 4),
 				BackgroundColor3 = Color3.fromRGB(8, 12, 20),
 				BorderSizePixel = 0,
-				Parent = gridFrame,
+				Parent = grid,
 			}, { Kit.corner(6) })
 		end
 	end
-	for i, e in d.cargo.items do
+	for i, e in hold.items do
 		local def = Items.byId[e.id]
 		if def then
 			local w, h = CargoGrid.size(def, e.r)
-			local isSel = selected ~= nil and selected.kind == "hold" and selected.index == i
-			itemTile(gridFrame, e, UDim2.new(0, e.x * CELL, 0, e.y * CELL), UDim2.new(0, w * CELL - 4, 0, h * CELL - 4), isSel, function()
-				selected = { kind = "hold", index = i }
+			local isSel = selected ~= nil and selected.kind == col.name and selected.index == i
+			itemTile(grid, e, UDim2.new(0, e.x * CELL, 0, e.y * CELL), UDim2.new(0, w * CELL - 4, 0, h * CELL - 4), isSel, col.name, i, function()
+				selected = { kind = col.name, index = i }
 				CargoUI.refresh()
-			end, "hold", i)
+			end)
 		end
 	end
+	col.title.Text = string.format("%s  %d/%d", TITLES[col.name], used(hold), rows * COLS)
+end
 
-	-- safe slots
-	clear(safeFrame)
+local function drawSafe(col: Column, d: any)
+	local safe = col.safe :: Frame
+	clear(safe)
 	for i, e in d.cargo.safe do
 		local slot = Kit.new("Frame", {
 			Size = UDim2.new(0, CELL - 4, 0, CELL - 4),
 			BackgroundColor3 = Color3.fromRGB(30, 26, 8),
 			BorderSizePixel = 0,
 			LayoutOrder = i,
-			Parent = safeFrame,
+			Parent = safe,
 		}, { Kit.corner(6), Kit.stroke(T.gold, 1.5, 0.2) })
 		if e then
 			local isSel = selected ~= nil and selected.kind == "safe" and selected.index == i
-			itemTile(slot, e, UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), isSel, function()
+			itemTile(slot, e, UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), isSel, "safe", i, function()
 				selected = { kind = "safe", index = i }
 				CargoUI.refresh()
-			end, "safe", i)
+			end)
 		else
 			Kit.label("🔒", { Size = UDim2.new(1, 0, 1, 0), TextXAlignment = Enum.TextXAlignment.Center, TextSize = 18, Parent = slot })
 		end
 	end
+end
 
-	-- info + actions for the selected item
+local function selectedEntry(d: any): any
+	local s = selected
+	if not s then
+		return nil
+	end
+	if s.kind == "safe" then
+		local e = d.cargo.safe[s.index]
+		return if e then e else nil
+	end
+	return holdOf(d, s.kind).items[s.index]
+end
+
+local function drawInfo(d: any, visible: { [string]: boolean })
 	clear(infoFrame)
-	local e = selectedEntry()
+	local e = selectedEntry(d)
+	local function hint(text: string, order: number, color: Color3?)
+		Kit.label(text, { TextWrapped = true, Size = UDim2.new(1, 0, 0, 44), TextSize = 14, TextColor3 = color or T.dim, LayoutOrder = order, Parent = infoFrame })
+	end
 	if not e then
-		Kit.label("Drag items to move them. Drag onto a gold safe slot to lock them. Tap an item for more.", { TextWrapped = true, Size = UDim2.new(1, 0, 0, 40), TextColor3 = T.dim, Parent = infoFrame })
-		Kit.label("Heavier cargo makes your ship slower.", { TextWrapped = true, Size = UDim2.new(1, 0, 0, 40), TextColor3 = T.dim, LayoutOrder = 2, Parent = infoFrame })
-		Kit.label("Safe slots keep 1x1 items safe from raiders.", { TextWrapped = true, Size = UDim2.new(1, 0, 0, 40), TextColor3 = T.gold, LayoutOrder = 3, Parent = infoFrame })
+		selected = nil
+		hint("Drag items to move them, or drag them onto another grid.", 1)
+		hint("Drag a 1x1 item onto a gold slot to lock it. Locked items can't be stolen.", 2, T.gold)
+		hint("Tap an item for more options.", 3)
+		if not visible.ship then
+			hint("Get close to your ship to load its hold.", 4)
+		end
+		if not visible.vault then
+			hint("Your vault is at your station's storage bay.", 5)
+		end
+		return
+	end
+	local s = selected :: Sel
+	local def = Items.byId[e.id] :: Items.ItemDef
+	local title = def.name
+	if e.data and Parts.byId[e.data] then
+		title = "Blueprint: " .. (Parts.byId[e.data] :: Parts.PartDef).name
+	end
+	Kit.label(title, { Font = T.bold, TextSize = 17, TextWrapped = true, Size = UDim2.new(1, 0, 0, 40), LayoutOrder = 1, Parent = infoFrame })
+	local details = string.format("%dx%d  ·  stack %d", def.w, def.h, def.stack)
+	if def.value > 0 then
+		details ..= "  ·  " .. def.value .. " coins each"
+	elseif def.crystals > 0 then
+		details ..= "  ·  " .. def.crystals .. " crystals each"
+	end
+	Kit.label(details, { TextSize = 13, TextWrapped = true, Size = UDim2.new(1, 0, 0, 30), TextColor3 = T.dim, LayoutOrder = 2, Parent = infoFrame })
+	local function btn(text: string, order: number, fn: () -> (), color: Color3?)
+		Kit.button(text, { Size = UDim2.new(1, 0, 0, 44), TextSize = 15, LayoutOrder = order, BackgroundColor3 = color or T.panel2, Parent = infoFrame }, fn)
+	end
+	if s.kind == "safe" then
+		btn("Move to Ship Hold", 10, function()
+			act("fromSafe", s.index)
+		end)
 	else
-		local def = Items.byId[e.id] :: Items.ItemDef
-		local title = def.name
-		if e.data and Parts.byId[e.data] then
-			title = "Blueprint: " .. (Parts.byId[e.data] :: Parts.PartDef).name
+		if def.w == 1 and def.h == 1 and visible.ship and s.kind ~= "vault" then
+			btn("Lock in Safe Slot", 10, function()
+				local slot = freeSafeSlot(d)
+				if not slot then
+					Toast.show("No free safe slot.", "bad")
+					return
+				end
+				act(if s.kind == "ship" then "toSafe" else "bagToSafe", s.index, slot)
+			end, Color3.fromRGB(60, 50, 14))
 		end
-		Kit.label(title, { Font = T.bold, TextSize = 17, TextWrapped = true, Size = UDim2.new(1, 0, 0, 40), LayoutOrder = 1, Parent = infoFrame })
-		local details = string.format("%dx%d  ·  stack %d", def.w, def.h, def.stack)
-		if def.value > 0 then
-			details ..= "  ·  " .. def.value .. " coins each"
-		elseif def.crystals > 0 then
-			details ..= "  ·  💎 " .. def.crystals .. " each"
-		end
-		Kit.label(details, { TextSize = 13, TextColor3 = T.dim, LayoutOrder = 2, Parent = infoFrame })
-		local s = selected :: { kind: string, index: number }
-		local function btn(text: string, order: number, fn: () -> (), color: Color3?)
-			Kit.button(text, { Size = UDim2.new(1, 0, 0, 34), LayoutOrder = order, BackgroundColor3 = color or T.panel2, Parent = infoFrame }, fn)
-		end
-		if s.kind == "hold" then
-			if def.w == 1 and def.h == 1 then
-				btn("Lock in Safe Slot", 10, function()
-					local slot = nil
-					for i, v in d.cargo.safe do
-						if not v then
-							slot = i
-							break
-						end
-					end
-					if not slot then
-						Toast.show("No free safe slot.", "bad")
-						return
-					end
-					act("toSafe", s.index, slot)
-				end, Color3.fromRGB(60, 50, 14))
+		for i, target in { "bag", "ship", "vault" } do
+			if target ~= s.kind and visible[target] and (target ~= "vault" or def.vaultable) then
+				btn("To " .. (if target == "bag" then "Bag" elseif target == "ship" then "Ship" else "Vault"), 10 + i, function()
+					act("transfer", s.kind, s.index, target)
+				end, Color3.fromRGB(20, 50, 80))
 			end
-			if def.w ~= def.h then
-				btn("Rotate", 11, function()
-					local cur = d.cargo.items[s.index]
-					if cur then
-						act("move", s.index, { x = cur.x, y = cur.y, r = 1 - cur.r })
-						selected = s
-					end
-				end)
-			end
-			btn("Drop in Space", 12, function()
-				act("drop", s.index)
-			end, Color3.fromRGB(60, 24, 34))
-		else
-			btn("Move to Hold", 10, function()
-				act("fromSafe", s.index)
+		end
+		if def.w ~= def.h then
+			btn("Rotate", 15, function()
+				local cur = holdOf(d, s.kind).items[s.index]
+				if cur then
+					local keep = s
+					act("move", s.kind, s.index, { x = cur.x, y = cur.y, r = 1 - cur.r })
+					selected = keep
+					CargoUI.refresh()
+				end
 			end)
 		end
-		if def.category == "blueprint" then
-			btn(if storageMode then "Learn Blueprint" else "Learn (at your station)", 5, function()
-				act("learn", s.index, s.kind == "safe")
-			end, Color3.fromRGB(20, 50, 80))
+		if storageMode and (def.value > 0 or def.crystals > 0) then
+			btn("Sell", 16, function()
+				act("sellItem", s.kind, s.index)
+			end, Color3.fromRGB(60, 50, 14))
+		end
+		if s.kind ~= "vault" then
+			btn("Drop", 17, function()
+				act("drop", s.kind, s.index)
+			end, Color3.fromRGB(60, 24, 34))
 		end
 	end
+	if def.category == "blueprint" then
+		btn(if storageMode then "Learn Blueprint" else "Learn (at your station)", 5, function()
+			act("learn", s.kind, s.index)
+		end, Color3.fromRGB(20, 80, 50))
+	end
+end
 
-	-- station section
-	stationFrame.Visible = storageMode
-	if storageMode then
-		clear(vaultList)
-		vaultLabel.Text = string.format("Vault: %d / %d stacks  (safe from raiders)", p.vaultUsed, p.vaultCapacity)
-		local order = 0
-		for id, n in d.vault do
-			local def = Items.byId[id]
-			if def and n > 0 then
-				order += 1
-				local row = Kit.new("Frame", { Size = UDim2.new(1, -8, 0, 32), BackgroundTransparency = 1, LayoutOrder = order, Parent = vaultList })
-				Kit.label((ICONS[def.category] or "") .. " " .. def.name .. "  x" .. n, { Size = UDim2.new(1, -130, 1, 0), TextSize = 14, Parent = row })
-				Kit.button("Take", { Size = UDim2.new(0, 56, 0, 28), Position = UDim2.new(1, -122, 0, 2), TextSize = 13, Parent = row }, function()
-					act("fromVault", id)
-				end)
-				Kit.button("Sell", { Size = UDim2.new(0, 56, 0, 28), Position = UDim2.new(1, -60, 0, 2), TextSize = 13, BackgroundColor3 = Color3.fromRGB(60, 50, 14), Parent = row }, function()
-					act("sellVault", id)
-				end)
-			end
-		end
-		vaultList.CanvasSize = UDim2.new(0, 0, 0, order * 36)
-		if order == 0 then
-			Kit.label("Empty. Store materials and seeds here to keep them safe.", { TextWrapped = true, Size = UDim2.new(1, 0, 0, 40), TextSize = 13, TextColor3 = T.dim, Parent = vaultList })
+function CargoUI.refresh()
+	local p = State.profile
+	if not p or not win or not win.Visible then
+		return
+	end
+	local d = p.data
+	if not d.backpack or not d.vault or not d.vault.items then
+		return -- old profile shape; a fresh one is on its way
+	end
+	local visible = { bag = true, ship = nearShip() or nearStation(), vault = nearStation() }
+	local order = 0
+	for _, name in { "bag", "ship", "vault" } do
+		local col = columns[name]
+		col.root.Visible = visible[name]
+		if visible[name] then
+			order += 1
+			col.root.LayoutOrder = order
+			drawGrid(col, holdOf(d, name), rowsOf(p, name))
 		end
 	end
+	if selected and selected.kind ~= "safe" and not visible[selected.kind] then
+		selected = nil
+	end
+	if visible.ship then
+		drawSafe(columns.ship, d)
+	end
+	stationBar.Visible = storageMode
+	-- keep the grids below the station bar when it shows
+	body.Position = UDim2.new(0, 0, 0, if storageMode then 54 else 0)
+	body.Size = UDim2.new(1, 0, 1, if storageMode then -54 else 0)
+	infoFrame.LayoutOrder = order + 1
+	drawInfo(d, visible)
+	local width = order * (GRID_W + 12) + 236
+	win.Size = UDim2.new(0, width + 24, 0, if storageMode then 560 else 520)
 end
 
 function CargoUI.open(atStorage: boolean?)
 	storageMode = atStorage == true
 	selected = nil
-	win.Size = if storageMode then UDim2.new(0, 860, 0, 520) else UDim2.new(0, 560, 0, 520)
 	win.Visible = true
 	CargoUI.refresh()
 end
@@ -384,65 +507,61 @@ function CargoUI.toggle()
 	end
 end
 
+local function makeColumn(name: string): Column
+	local root = Kit.new("Frame", { Size = UDim2.new(0, GRID_W, 1, 0), BackgroundTransparency = 1, Parent = body })
+	local title = Kit.label(TITLES[name], { Font = T.bold, TextColor3 = T.edge, TextSize = 14, Size = UDim2.new(1, 0, 0, 20), Parent = root })
+	local grid = Kit.new("ScrollingFrame", {
+		Position = UDim2.new(0, 0, 0, 24),
+		Size = UDim2.new(0, GRID_W, 0, VISIBLE_ROWS * CELL + 4),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 6,
+		Parent = root,
+	})
+	local col: Column = { name = name, root = root, title = title, grid = grid, safe = nil }
+	if name == "ship" then
+		Kit.label("Safe slots (can't be stolen)", { Font = T.bold, TextColor3 = T.gold, TextSize = 13, Size = UDim2.new(1, 0, 0, 18), Position = UDim2.new(0, 0, 0, VISIBLE_ROWS * CELL + 34), Parent = root })
+		col.safe = Kit.new("Frame", {
+			Position = UDim2.new(0, 0, 0, VISIBLE_ROWS * CELL + 54),
+			Size = UDim2.new(1, 0, 0, CELL * 2),
+			BackgroundTransparency = 1,
+			Parent = root,
+		}, { Kit.new("UIGridLayout", { CellSize = UDim2.new(0, CELL - 4, 0, CELL - 4), CellPadding = UDim2.new(0, 4, 0, 4), SortOrder = Enum.SortOrder.LayoutOrder }) })
+	end
+	return col
+end
+
 function CargoUI.init()
 	local gui = Kit.screen("Cargo", 10)
 	local content
-	win, content = Kit.window(gui, "Cargo Hold", UDim2.new(0, 560, 0, 520))
+	win, content = Kit.window(gui, "Inventory", UDim2.new(0, 760, 0, 520))
 
-	Kit.label("Hold", { Font = T.bold, TextColor3 = T.dim, Size = UDim2.new(0, 260, 0, 18), Parent = content })
-	gridFrame = Kit.new("ScrollingFrame", {
-		Position = UDim2.new(0, 0, 0, 22),
-		Size = UDim2.new(0, 5 * CELL + 12, 1, -112),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		ScrollBarThickness = 6,
-		Parent = content,
+	stationBar = Kit.new("Frame", { Size = UDim2.new(1, 0, 0, 46), BackgroundTransparency = 1, Visible = false, Parent = content }, {
+		Kit.list(Enum.FillDirection.Horizontal, 8),
 	})
-	Kit.label("Safe slots", { Font = T.bold, TextColor3 = T.gold, Size = UDim2.new(0, 260, 0, 18), Position = UDim2.new(0, 0, 1, -84), Parent = content })
-	safeFrame = Kit.new("Frame", {
-		Position = UDim2.new(0, 0, 1, -62),
-		Size = UDim2.new(0, 5 * CELL + 12, 0, CELL * 2),
-		BackgroundTransparency = 1,
-		Parent = content,
-	}, { Kit.list(Enum.FillDirection.Horizontal, 4) })
-
-	infoFrame = Kit.new("Frame", {
-		Position = UDim2.new(0, 5 * CELL + 28, 0, 22),
-		Size = UDim2.new(0, 240, 1, -22),
-		BackgroundTransparency = 1,
-		Parent = content,
-	}, { Kit.list(Enum.FillDirection.Vertical, 8) })
-
-	stationFrame = Kit.new("Frame", {
-		Position = UDim2.new(0, 5 * CELL + 290, 0, 0),
-		Size = UDim2.new(1, -(5 * CELL + 290), 1, 0),
-		BackgroundTransparency = 1,
-		Visible = false,
-		Parent = content,
-	})
-	Kit.label("Storage Bay", { Font = T.bold, TextColor3 = T.edge, TextSize = 18, Parent = stationFrame })
-	Kit.button("Sell All Cargo", { Size = UDim2.new(0.5, -4, 0, 38), Position = UDim2.new(0, 0, 0, 28), BackgroundColor3 = Color3.fromRGB(60, 50, 14), Parent = stationFrame }, function()
+	Kit.label("Storage Bay", { Font = T.bold, TextColor3 = T.edge, TextSize = 18, Size = UDim2.new(0, 130, 1, 0), Parent = stationBar })
+	Kit.button("Sell All (Bag + Ship)", { Size = UDim2.new(0, 200, 0, 44), LayoutOrder = 1, BackgroundColor3 = Color3.fromRGB(60, 50, 14), Parent = stationBar }, function()
 		act("sellAll")
 	end)
-	Kit.button("Store in Vault", { Size = UDim2.new(0.5, -4, 0, 38), Position = UDim2.new(0.5, 4, 0, 28), BackgroundColor3 = Color3.fromRGB(20, 50, 80), Parent = stationFrame }, function()
-		act("toVault")
+	Kit.button("Stash All in Vault", { Size = UDim2.new(0, 200, 0, 44), LayoutOrder = 2, BackgroundColor3 = Color3.fromRGB(20, 50, 80), Parent = stationBar }, function()
+		act("stashAll")
 	end)
-	vaultLabel = Kit.label("Vault", { Position = UDim2.new(0, 0, 0, 78), TextColor3 = T.dim, TextSize = 13, Parent = stationFrame })
-	vaultList = Kit.new("ScrollingFrame", {
-		Position = UDim2.new(0, 0, 0, 102),
-		Size = UDim2.new(1, 0, 1, -102),
-		BackgroundColor3 = Color3.fromRGB(8, 12, 20),
-		BackgroundTransparency = 0.3,
-		BorderSizePixel = 0,
-		ScrollBarThickness = 6,
-		Parent = stationFrame,
-	}, { Kit.corner(8), Kit.padding(6), Kit.list(Enum.FillDirection.Vertical, 4) })
+
+	body = Kit.new("Frame", { Position = UDim2.new(0, 0, 0, 0), Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Parent = content }, {
+		Kit.list(Enum.FillDirection.Horizontal, 12),
+	})
+	for _, name in { "bag", "ship", "vault" } do
+		columns[name] = makeColumn(name)
+	end
+	infoFrame = Kit.new("Frame", { Size = UDim2.new(0, 224, 1, 0), BackgroundTransparency = 1, Parent = body }, {
+		Kit.list(Enum.FillDirection.Vertical, 6),
+	})
 
 	overlay = Instance.new("ScreenGui")
 	overlay.Name = "CargoDrag"
 	overlay.ResetOnSpawn = false
 	overlay.DisplayOrder = 60
-	overlay.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	overlay.Parent = player:WaitForChild("PlayerGui")
 
 	UserInputService.InputChanged:Connect(function(input)
 		local d = drag
@@ -472,9 +591,7 @@ function CargoUI.init()
 	end)
 
 	State.changed:Connect(function()
-		if win.Visible then
-			CargoUI.refresh()
-		end
+		CargoUI.refresh()
 	end)
 end
 

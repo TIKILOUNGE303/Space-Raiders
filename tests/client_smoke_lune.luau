@@ -158,9 +158,11 @@ local profile = {
 		coins = 250, crystals = 0, level = 1, xp = 0, activeDesign = 1,
 		unlocked = { cockpit_t1 = true, hull_t1 = true, reactor_t1 = true, small_t1 = true, single_t1 = true, cargo_t1 = true, wing = true, nose = true },
 		designs = { Parts.starterDesign(), false, false, false },
-		cargo = { items = {}, safe = { false } }, vault = {}, station = StationCfg.defaultData(),
+		cargo = { items = { { id = "metal_1", x = 0, y = 0, r = 0, n = 3 } }, safe = { false } },
+		backpack = { items = { { id = "seed_glowmoss", x = 0, y = 0, r = 0, n = 2 } }, safe = {} },
+		vault = { items = {}, safe = {} }, station = StationCfg.defaultData(),
 	},
-	cargoRows = 6, vaultCapacity = 20, vaultUsed = 0, designSlots = 4,
+	cargoRows = 6, backpackRows = 4, vaultRows = 4, designSlots = 4,
 }
 State.profile = profile
 local Toast = req(Controllers.Toast); Toast.init()
@@ -200,3 +202,18 @@ for _, id in { "hull_t1", "reactor_t1", "small_t1" } do
 	print("after " .. id .. ":", #Builder._design().parts)
 end
 assert(#Builder._design().parts == 4, "scratch build should have 4 parts")
+
+-- inventory window: bag + ship + vault grids at the storage bay
+hrp.Position = hrp.CFrame.Position
+local CargoUI = req(Controllers.CargoUI)
+CargoUI.init()
+CargoUI.open(true)
+local inv = playerGui:FindFirstChild("Cargo")
+local tiles = 0
+for _, d in inv:GetDescendants() do
+	if d:IsA("TextButton") and d.Text == "" then
+		tiles += 1
+	end
+end
+print("inventory tiles:", tiles)
+assert(tiles >= 2, "bag and ship items should be drawn")

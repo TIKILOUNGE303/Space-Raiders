@@ -1,6 +1,6 @@
 --!strict
--- Cargo hold actions: safe slots, dropping, and (at your station) selling, the vault
--- and learning blueprint chips. Also buying blueprints with coins/crystals.
+-- Inventory actions across the bag, ship hold and vault grids: drag moves, transfers,
+-- safe slots, dropping, and (at your station) selling, stashing and learning chips. Also buying blueprints with coins/crystals.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -21,57 +21,50 @@ local function atStation(player: Player): boolean
 	return S.Station.isNear(player, 90)
 end
 
-local actions: { [string]: (Player, any, any, any) -> (boolean, string) } = {}
-
-actions.toSafe = function(player, data, index, slot)
-	if type(index) ~= "number" or type(slot) ~= "number" then
-		return false, "Bad request"
+-- Three grids: "bag" (on your person), "ship" (your ship's hold, with safe slots) and
+-- "vault" (at your station, can't be stolen). Returns the hold and its row count,
+-- or nil + a reason when you're too far away to reach it.
+local function container(player: Player, data: any, name: any): (any?, number, string?)
+	if name == "bag" then
+		return data.backpack, S.Data.backpackRows(data), nil
+	elseif name == "ship" then
+		local info = S.Ship.get(player)
+		local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local near = atStation(player)
+		if info and hrp then
+			local seated = info.seat and info.seat.Occupant and info.seat.Occupant.Parent == player.Character
+			if seated or (hrp.Position - info.root.Position).Magnitude <= 45 then
+				near = true
+			end
+		end
+		if not near then
+			return nil, 0, "Get closer to your ship."
+		end
+		return data.cargo, S.Data.cargoRows(data), nil
+	elseif name == "vault" then
+		if not atStation(player) then
+			return nil, 0, "The vault is at your station's storage bay."
+		end
+		return data.vault, S.Data.vaultRows(data), nil
 	end
-	local ok, err = CargoGrid.toSafe(data.cargo, index, slot)
-	return ok, if ok then "Locked in your safe slot. It can't be stolen." else err :: string
+	return nil, 0, "Bad request"
 end
 
-actions.move = function(player, data, index, pos)
-	if type(index) ~= "number" or type(pos) ~= "table" then
-		return false, "Bad request"
+local function readPos(pos: any): { x: number, y: number, r: number }?
+	if type(pos) ~= "table" then
+		return nil
 	end
 	local x, y, r = tonumber(pos.x), tonumber(pos.y), tonumber(pos.r)
-	if not x or not y or not r or x % 1 ~= 0 or y % 1 ~= 0 then
-		return false, "Bad request"
+	if not x or not y or not r or x % 1 ~= 0 or y % 1 ~= 0 or (r ~= 0 and r ~= 1) then
+		return nil
 	end
-	local ok, err = CargoGrid.move(data.cargo, S.Data.cargoRows(data), index, x, y, r)
-	return ok, if ok then "" else err :: string
+	return { x = x, y = y, r = r }
 end
 
-actions.fromSafe = function(player, data, slot)
-	if type(slot) ~= "number" then
-		return false, "Bad request"
-	end
-	local ok, err = CargoGrid.fromSafe(data.cargo, S.Data.cargoRows(data), slot)
-	return ok, if ok then "Moved back to the hold." else err :: string
-end
-
-actions.drop = function(player, data, index)
-	local e = type(index) == "number" and data.cargo.items[index]
-	if not e then
-		return false, "Nothing there"
-	end
-	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not hrp then
-		return false, "No character"
-	end
-	table.remove(data.cargo.items, index)
-	S.Loot.drop(hrp.Position + hrp.CFrame.LookVector * 6, { { id = e.id, n = e.n, data = e.data } })
-	return true, "Dropped. Anyone can grab it now!"
-end
-
-actions.sellAll = function(player, data)
-	if not atStation(player) then
-		return false, "Sell at your station's storage bay."
-	end
+local function sellEntries(data: any, hold: any): (number, number, number)
 	local coins, crystals, sold = 0, 0, 0
 	local keep = {}
-	for _, e in data.cargo.items do
+	for _, e in hold.items do
 		local def = Items.byId[e.id]
 		if def and (def.value > 0 or def.crystals > 0) then
 			coins += def.value * e.n
@@ -81,10 +74,154 @@ actions.sellAll = function(player, data)
 			table.insert(keep, e)
 		end
 	end
+	hold.items = keep
+	return coins, crystals, sold
+end
+
+local actions: { [string]: (Player, any, any, any, any, any) -> (boolean, string) } = {}
+
+-- Drag inside one grid.
+actions.move = function(player, data, cname, index, pos)
+	local hold, rows, why = container(player, data, cname)
+	local p = readPos(pos)
+	if not hold then
+		return false, why :: string
+	end
+	if type(index) ~= "number" or not p then
+		return false, "Bad request"
+	end
+	local ok, err = CargoGrid.move(hold, rows, index, p.x, p.y, p.r)
+	return ok, if ok then "" else err :: string
+end
+
+-- Drag from one grid to another (pos optional: auto-place when missing).
+actions.transfer = function(player, data, fromName, index, toName, pos)
+	if fromName == toName then
+		return false, "Bad request"
+	end
+	local from, _, why1 = container(player, data, fromName)
+	if not from then
+		return false, why1 :: string
+	end
+	local to, toRows, why2 = container(player, data, toName)
+	if not to then
+		return false, why2 :: string
+	end
+	local e = type(index) == "number" and from.items[index]
+	if not e then
+		return false, "Nothing there"
+	end
+	if toName == "vault" then
+		local def = Items.byId[e.id]
+		if not def or not def.vaultable then
+			return false, "The vault holds materials and seeds only."
+		end
+	end
+	local p = if pos ~= nil then readPos(pos) else nil
+	local ok, err = CargoGrid.transfer(from, index, to, toRows, p)
+	return ok, if ok then "" else err :: string
+end
+
+actions.toSafe = function(player, data, index, slot)
+	local hold, _, why = container(player, data, "ship")
+	if not hold then
+		return false, why :: string
+	end
+	if type(index) ~= "number" or type(slot) ~= "number" then
+		return false, "Bad request"
+	end
+	local ok, err = CargoGrid.toSafe(hold, index, slot)
+	return ok, if ok then "Locked in your safe slot. It can't be stolen." else err :: string
+end
+
+-- Drag from the bag straight into a ship safe slot.
+actions.bagToSafe = function(player, data, index, slot)
+	local hold, _, why = container(player, data, "ship")
+	if not hold then
+		return false, why :: string
+	end
+	local e = type(index) == "number" and data.backpack.items[index]
+	if not e or type(slot) ~= "number" then
+		return false, "Bad request"
+	end
+	local def = Items.byId[e.id]
+	if not def or def.w ~= 1 or def.h ~= 1 then
+		return false, "Only 1x1 items fit in a safe slot"
+	end
+	if hold.safe[slot] ~= false then
+		return false, if hold.safe[slot] == nil then "No such safe slot" else "Safe slot is full"
+	end
+	table.remove(data.backpack.items, index)
+	e.x, e.y, e.r = 0, 0, 0
+	hold.safe[slot] = e
+	return true, "Locked in your safe slot. It can't be stolen."
+end
+
+actions.fromSafe = function(player, data, slot)
+	local hold, rows, why = container(player, data, "ship")
+	if not hold then
+		return false, why :: string
+	end
+	if type(slot) ~= "number" then
+		return false, "Bad request"
+	end
+	local ok, err = CargoGrid.fromSafe(hold, rows, slot)
+	return ok, if ok then "Moved back to the hold." else err :: string
+end
+
+actions.drop = function(player, data, cname, index)
+	local hold, _, why = container(player, data, cname)
+	if not hold then
+		return false, why :: string
+	end
+	local e = type(index) == "number" and hold.items[index]
+	if not e then
+		return false, "Nothing there"
+	end
+	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not hrp then
+		return false, "No character"
+	end
+	table.remove(hold.items, index)
+	S.Loot.drop(hrp.Position + hrp.CFrame.LookVector * 6, { { id = e.id, n = e.n, data = e.data } })
+	return true, "Dropped. Anyone can grab it now!"
+end
+
+-- Sell one stack from any grid (at your station).
+actions.sellItem = function(player, data, cname, index)
+	if not atStation(player) then
+		return false, "Sell at your station's storage bay."
+	end
+	local hold, _, why = container(player, data, cname)
+	if not hold then
+		return false, why :: string
+	end
+	local e = type(index) == "number" and hold.items[index]
+	local def = e and Items.byId[e.id]
+	if not e or not def then
+		return false, "Nothing there"
+	end
+	if def.value <= 0 and def.crystals <= 0 then
+		return false, "This can't be sold (learn blueprint chips instead)."
+	end
+	table.remove(hold.items, index)
+	data.coins += def.value * e.n
+	data.crystals += def.crystals * e.n
+	S.Data.addXP(player, math.floor(def.value * e.n / 10))
+	return true, "Sold " .. e.n .. " " .. def.name .. " for " .. Util.formatNumber(def.value * e.n) .. " coins"
+end
+
+-- Sell everything in your bag and ship hold (safe slots and the vault are left alone).
+actions.sellAll = function(player, data)
+	if not atStation(player) then
+		return false, "Sell at your station's storage bay."
+	end
+	local c1, k1, n1 = sellEntries(data, data.backpack)
+	local c2, k2, n2 = sellEntries(data, data.cargo)
+	local coins, crystals, sold = c1 + c2, k1 + k2, n1 + n2
 	if sold == 0 then
 		return false, "Nothing to sell (blueprint chips must be learned)."
 	end
-	data.cargo.items = keep
 	data.coins += coins
 	data.crystals += crystals
 	S.Data.addXP(player, math.floor(coins / 10))
@@ -95,83 +232,54 @@ actions.sellAll = function(player, data)
 	return true, msg
 end
 
-actions.toVault = function(player, data)
-	if not atStation(player) then
-		return false, "Use the vault at your station's storage bay."
+-- Move every material and seed from your bag and ship into the vault.
+actions.stashAll = function(player, data)
+	local vault, vrows, why = container(player, data, "vault")
+	if not vault then
+		return false, why :: string
 	end
-	local cap = S.Data.vaultCapacity(data)
-	local moved = 0
-	local keep = {}
-	for _, e in data.cargo.items do
-		local def = Items.byId[e.id]
-		local stored = false
-		if def and def.vaultable and e.data == nil then
-			local before = data.vault[e.id] or 0
-			data.vault[e.id] = before + e.n
-			if S.Data.vaultUsed(data) <= cap then
-				stored = true
-				moved += e.n
-			else
-				data.vault[e.id] = if before > 0 then before else nil
+	local moved, stuck = 0, false
+	for _, hold in { data.backpack, data.cargo } do
+		local i = 1
+		while i <= #hold.items do
+			local e = hold.items[i]
+			local def = Items.byId[e.id]
+			if def and def.vaultable and e.data == nil then
+				local before = e.n
+				local added = CargoGrid.add(vault, vrows, e.id, e.n, nil)
+				moved += added
+				if added >= before then
+					table.remove(hold.items, i)
+					continue
+				end
+				e.n -= added
+				stuck = true
 			end
-		end
-		if not stored then
-			table.insert(keep, e)
+			i += 1
 		end
 	end
-	data.cargo.items = keep
 	if moved == 0 then
-		return false, "Nothing could go in the vault (it holds materials and seeds)."
+		return false, if stuck then "Your vault is full." else "Nothing to stash (the vault holds materials and seeds)."
 	end
-	return true, "Stored " .. moved .. " items in your vault. They're safe from raiders."
-end
-
-actions.fromVault = function(player, data, id, count)
-	if not atStation(player) then
-		return false, "Use the vault at your station."
-	end
-	if type(id) ~= "string" or not data.vault[id] then
-		return false, "Not in the vault"
-	end
-	local n = math.clamp(math.floor(tonumber(count) or data.vault[id]), 1, data.vault[id])
-	local added = CargoGrid.add(data.cargo, S.Data.cargoRows(data), id, n)
-	data.vault[id] -= added
-	if data.vault[id] <= 0 then
-		data.vault[id] = nil
-	end
-	if added == 0 then
-		return false, "No room in your hold"
-	end
-	return true, "Took " .. added .. " from the vault."
-end
-
-actions.sellVault = function(player, data, id)
-	if not atStation(player) then
-		return false, "Sell at your station."
-	end
-	if type(id) ~= "string" then
-		return false, "Bad request"
-	end
-	local def = Items.byId[id]
-	local n = data.vault[id]
-	if not def or not n then
-		return false, "Not in the vault"
-	end
-	data.vault[id] = nil
-	data.coins += def.value * n
-	return true, "Sold " .. n .. " " .. def.name .. " for " .. Util.formatNumber(def.value * n) .. " coins"
+	return true, "Stashed " .. moved .. " items in your vault. They're safe from raiders." .. (if stuck then " (Vault is full now.)" else "")
 end
 
 -- Learn a blueprint chip. If you already know it, scrap it for coins.
-actions.learn = function(player, data, index, fromSafe)
+-- cname is "bag", "ship", "vault" or "safe" (a ship safe slot).
+actions.learn = function(player, data, cname, index)
 	if not atStation(player) then
 		return false, "Bring blueprint chips home to your station to learn them."
 	end
+	local fromSafe = cname == "safe"
+	local hold, _, why = container(player, data, if fromSafe then "ship" else cname)
+	if not hold then
+		return false, why :: string
+	end
 	local e
 	if fromSafe then
-		e = type(index) == "number" and data.cargo.safe[index]
+		e = type(index) == "number" and hold.safe[index]
 	else
-		e = type(index) == "number" and data.cargo.items[index]
+		e = type(index) == "number" and hold.items[index]
 	end
 	if not e or e.id ~= "bp_chip" or type(e.data) ~= "string" then
 		return false, "That's not a blueprint chip"
@@ -181,9 +289,9 @@ actions.learn = function(player, data, index, fromSafe)
 		return false, "Unknown blueprint"
 	end
 	if fromSafe then
-		data.cargo.safe[index] = false
+		hold.safe[index] = false
 	else
-		table.remove(data.cargo.items, index)
+		table.remove(hold.items, index)
 	end
 	if data.unlocked[def.id] then
 		local coins = SCRAP_VALUE[def.tier] or 50
@@ -197,13 +305,13 @@ end
 
 function CargoService.init(services: any)
 	S = services
-	Remotes.func("CargoAction").OnServerInvoke = function(player: Player, action: any, a: any, b: any)
+	Remotes.func("CargoAction").OnServerInvoke = function(player: Player, action: any, a: any, b: any, c: any, d: any)
 		local data = S.Data.get(player)
 		if not data or type(action) ~= "string" or not actions[action] then
 			return false, "Bad request"
 		end
 		local fn = actions[action]
-		local ok, msg = fn(player, data, a, b)
+		local ok, msg = fn(player, data, a, b, c, d)
 		if ok then
 			S.Data.push(player)
 			S.Ship.updateStats(player)

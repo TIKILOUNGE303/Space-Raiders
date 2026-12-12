@@ -11,7 +11,6 @@ local Config = Shared:WaitForChild("Config")
 local Parts = require(Config:WaitForChild("Parts"))
 local Game = require(Config:WaitForChild("Game"))
 local StationConfig = require(Config:WaitForChild("Station"))
-local Items = require(Config:WaitForChild("Items"))
 local CargoGrid = require(Shared:WaitForChild("CargoGrid"))
 local ShipStats = require(Shared:WaitForChild("ShipStats"))
 local Util = require(Shared:WaitForChild("Util"))
@@ -58,8 +57,9 @@ function DataService.defaults(): any
 		designs = designs,
 		activeDesign = 1,
 		safeSlots = 1,
-		cargo = CargoGrid.new(1),
-		vault = {},
+		cargo = CargoGrid.new(1), -- ship hold (safe slots live here)
+		backpack = CargoGrid.new(0), -- on-person bag
+		vault = CargoGrid.new(0), -- station vault (grid)
 		station = StationConfig.defaultData(),
 	}
 end
@@ -69,7 +69,7 @@ local function reconcile(data: any, template: any)
 	for k, v in template do
 		if data[k] == nil then
 			data[k] = Util.deepCopy(v)
-		elseif type(v) == "table" and type(data[k]) == "table" and k ~= "designs" and k ~= "cargo" then
+		elseif type(v) == "table" and type(data[k]) == "table" and k ~= "designs" and k ~= "cargo" and k ~= "backpack" and k ~= "vault" then
 			reconcile(data[k], v)
 		end
 	end
@@ -107,6 +107,16 @@ function DataService.load(player: Player): any
 		data = template
 	else
 		reconcile(data, template)
+	end
+	-- older saves kept the vault as a list of counts: turn it into a grid
+	if type(data.vault) ~= "table" or data.vault.items == nil then
+		local old = if type(data.vault) == "table" then data.vault else {}
+		data.vault = CargoGrid.new(0)
+		for id, n in old do
+			if type(id) == "string" and type(n) == "number" then
+				CargoGrid.add(data.vault, DataService.vaultRows(data), id, n)
+			end
+		end
 	end
 	CargoGrid.setSafeSlots(data.cargo, data.safeSlots)
 	profiles[player] = { data = data, canSave = canSave, dirty = false }
@@ -150,16 +160,18 @@ function DataService.vaultCapacity(data: any): number
 	return Game.Progress.vaultBaseSlots + Game.Progress.vaultSlotsPer10Levels * math.floor(data.level / 10)
 end
 
--- Vault capacity is counted in stacks.
-function DataService.vaultUsed(data: any): number
-	local used = 0
-	for id, n in data.vault do
-		local def = Items.byId[id]
-		if def and n > 0 then
-			used += math.ceil(n / def.stack)
+function DataService.vaultRows(data: any): number
+	return math.ceil(DataService.vaultCapacity(data) / Game.Progress.cargoWidth)
+end
+
+function DataService.backpackRows(data: any): number
+	local rows = 4
+	for _, s in Game.Progress.backpackRowsByLevel do
+		if data.level >= s.level then
+			rows = s.rows
 		end
 	end
-	return used
+	return rows
 end
 
 function DataService.designSlots(data: any): number
@@ -198,8 +210,8 @@ function DataService.push(player: Player)
 	Remotes.event("Profile"):FireClient(player, {
 		data = data,
 		cargoRows = DataService.cargoRows(data),
-		vaultCapacity = DataService.vaultCapacity(data),
-		vaultUsed = DataService.vaultUsed(data),
+		backpackRows = DataService.backpackRows(data),
+		vaultRows = DataService.vaultRows(data),
 		designSlots = DataService.designSlots(data),
 		canSave = profiles[player] and profiles[player].canSave,
 	})
@@ -214,8 +226,8 @@ function DataService.init()
 		return {
 			data = data,
 			cargoRows = DataService.cargoRows(data),
-			vaultCapacity = DataService.vaultCapacity(data),
-			vaultUsed = DataService.vaultUsed(data),
+			backpackRows = DataService.backpackRows(data),
+			vaultRows = DataService.vaultRows(data),
 			designSlots = DataService.designSlots(data),
 		}
 	end

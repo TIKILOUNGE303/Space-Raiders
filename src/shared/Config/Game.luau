@@ -48,10 +48,12 @@ Game.Progress = {
 	startCoins = 250,
 	designSlotsByLevel = { { level = 1, slots = 4 }, { level = 15, slots = 6 }, { level = 30, slots = 8 }, { level = 50, slots = 10 } },
 	maxSafeSlots = 10,
-	vaultBaseSlots = 20, -- vault stacks at level 1
-	vaultSlotsPer10Levels = 10,
+	vaultBaseSlots = 20, -- vault grid cells at level 1 (5 wide)
+	vaultSlotsPer10Levels = 10, -- +2 rows every 10 levels
 	cargoWidth = 5,
-	cargoBaseRows = 4, -- 5 x 4 = 20 slots
+	cargoBaseRows = 4, -- ship hold without cargo pods: 5 x 4 = 20 (starter has a pod: 30)
+	-- on-person bag grows with level: 20 -> 25 -> 30 -> 35 slots
+	backpackRowsByLevel = { { level = 1, rows = 4 }, { level = 10, rows = 5 }, { level = 25, rows = 6 }, { level = 40, rows = 7 } },
 }
 
 return Game

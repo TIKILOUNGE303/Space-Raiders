@@ -177,7 +177,10 @@ function ShipService.launch(player: Player, slot: number): (boolean, string)
 	local rows = S.Data.cargoRows(data)
 	local overflow = CargoGrid.repack(data.cargo, rows)
 	for _, e in overflow do
-		data.vault[e.id] = (data.vault[e.id] or 0) + e.n
+		local left = e.n - CargoGrid.add(data.vault, S.Data.vaultRows(data), e.id, e.n, e.data)
+		if left > 0 then
+			CargoGrid.add(data.backpack, S.Data.backpackRows(data), e.id, left, e.data)
+		end
 	end
 	if #overflow > 0 then
 		notify(player, "Some cargo didn't fit this ship and went to your vault.", "info")

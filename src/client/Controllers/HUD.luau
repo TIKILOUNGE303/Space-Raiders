@@ -55,7 +55,7 @@ function HUD.init()
 		BackgroundTransparency = 1,
 		Parent = gui,
 	}, { Kit.list(Enum.FillDirection.Vertical, 8, Enum.HorizontalAlignment.Right) })
-	local cargoBtn = Kit.button("Cargo  [C]", { Size = UDim2.new(0, 170, 0, 44), LayoutOrder = 1, Parent = menu }, function()
+	local cargoBtn = Kit.button("Bag  [C]", { Size = UDim2.new(0, 170, 0, 44), LayoutOrder = 1, Parent = menu }, function()
 		if HUD.onCargo then
 			(HUD.onCargo :: () -> ())()
 		end
@@ -107,14 +107,15 @@ function HUD.init()
 		crystals.Text = "💎 Crystals  " .. Util.formatNumber(d.crystals)
 		level.Text = string.format("Level %d   (%d / %d xp)", d.level, d.xp, d.level * 100)
 		local used = 0
-		for _, e in d.cargo.items do
+		local bag = d.backpack or d.cargo
+		for _, e in bag.items do
 			local def = Items.byId[e.id]
 			if def then
 				used += def.w * def.h
 			end
 		end
-		local total = p.cargoRows * 5
-		cargoBtn.Text = string.format("Cargo %d/%d  [C]", used, total)
+		local total = (p.backpackRows or p.cargoRows or 4) * 5
+		cargoBtn.Text = string.format("Bag %d/%d  [C]", used, total)
 		cargoBtn.TextColor3 = if used >= total then T.bad elseif used >= total * 0.75 then T.warn else T.text
 		if p.canSave == false then
 			level.Text ..= "  (not saving)"

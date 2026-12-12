@@ -144,8 +144,26 @@ function CargoGrid.mass(hold: Hold): number
 	return m
 end
 
--- Drag-and-drop: move a hold item to a new spot/rotation. Dropping onto the same kind of
--- item merges stacks.
+-- Adds up to n units onto a matching stack that covers cell (x, y). Returns units added.
+local function mergeAt(hold: Hold, id: string, data: string?, n: number, x: number, y: number, ignore: number?): number
+	local def = Items.byId[id]
+	if not def or data ~= nil then
+		return 0
+	end
+	for i, other in hold.items do
+		if i ~= ignore and other.id == id and other.data == nil and other.n < def.stack then
+			local w, h = CargoGrid.size(def, other.r)
+			if x >= other.x and x < other.x + w and y >= other.y and y < other.y + h then
+				local add = math.min(def.stack - other.n, n)
+				other.n += add
+				return add
+			end
+		end
+	end
+	return 0
+end
+
+-- Drag-and-drop inside one grid: move an item to a new spot/rotation, or onto a matching stack.
 function CargoGrid.move(hold: Hold, rows: number, index: number, x: number, y: number, r: number): (boolean, string?)
 	local e = hold.items[index]
 	if not e then
@@ -154,29 +172,49 @@ function CargoGrid.move(hold: Hold, rows: number, index: number, x: number, y: n
 	if r ~= 0 and r ~= 1 then
 		return false, "Bad rotation"
 	end
-	local def = Items.byId[e.id]
-	if not def then
-		return false, "Unknown item"
-	end
-	-- merge into a matching stack under the drop point
-	for i, other in hold.items do
-		if i ~= index and other.id == e.id and other.data == nil and e.data == nil and other.n < def.stack then
-			local w, h = CargoGrid.size(def, other.r)
-			if x >= other.x and x < other.x + w and y >= other.y and y < other.y + h then
-				local add = math.min(def.stack - other.n, e.n)
-				other.n += add
-				e.n -= add
-				if e.n <= 0 then
-					table.remove(hold.items, index)
-				end
-				return true, nil
-			end
+	local merged = mergeAt(hold, e.id, e.data, e.n, x, y, index)
+	if merged > 0 then
+		e.n -= merged
+		if e.n <= 0 then
+			table.remove(hold.items, index)
 		end
+		return true, nil
 	end
 	if not CargoGrid.fits(hold, rows, e.id, x, y, r, index) then
 		return false, "Doesn't fit there"
 	end
 	e.x, e.y, e.r = x, y, r
+	return true, nil
+end
+
+-- Drag-and-drop between grids (bag -> ship, ship -> vault...). With a position it tries that
+-- exact spot (or a matching stack there); without one it finds room automatically.
+-- Moves as much as fits; anything left stays where it was.
+function CargoGrid.transfer(from: Hold, index: number, to: Hold, toRows: number, pos: { x: number, y: number, r: number }?): (boolean, string?)
+	local e = from.items[index]
+	if not e then
+		return false, "Nothing there"
+	end
+	local moved = 0
+	if pos then
+		moved = mergeAt(to, e.id, e.data, e.n, pos.x, pos.y, nil)
+		if moved == 0 then
+			if CargoGrid.fits(to, toRows, e.id, pos.x, pos.y, pos.r, nil) then
+				table.insert(to.items, { id = e.id, x = pos.x, y = pos.y, r = pos.r, n = e.n, data = e.data })
+				moved = e.n
+			end
+		end
+	end
+	if moved == 0 then
+		moved = CargoGrid.add(to, toRows, e.id, e.n, e.data)
+	end
+	if moved == 0 then
+		return false, "No room there"
+	end
+	e.n -= moved
+	if e.n <= 0 then
+		table.remove(from.items, index)
+	end
 	return true, nil
 end
 

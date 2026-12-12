@@ -9,7 +9,7 @@ The full design is in [docs/GDD.md](docs/GDD.md).
 - A **ship builder** on your hangar pad: snap parts onto a 3D grid, with live **Speed / Power / Toughness** bars and star ratings.
 - **Flight:** heavier ships are slower, and you need reactors to power your engines.
 - **Loot crates** on the asteroids: materials, seeds, crystals and rare blueprint chips.
-- A **cargo hold** with shapes (a 5-wide grid) plus a **safe slot** that can't be stolen.
+- Three drag-and-drop **grids**: your **bag** (20 slots on foot, grows at levels 10/25/40), your **ship hold** (30 slots with the starter cargo pod, plus a **safe slot** that can't be stolen) and your station **vault**.
 - At your **storage bay** you can sell, store things in the safe vault, and learn blueprints.
 - **Buy blueprints** with coins in the builder to unlock better parts.
 
@@ -59,8 +59,8 @@ Press **Play** (F5) in Studio.
 | **Getting back in** | Fly over with your booster pack and press **E** at the cockpit |
 | **Booster pack** | Jump, then **hold Space** to fly. Fuel refills when you land |
 | **Loot crates** | Fly or walk up to one and hold **E** |
-| **Cargo** | Press **C** |
-| **Storage Bay console** | Sell cargo, use the vault, learn blueprint chips |
+| **Inventory (bag, ship, vault)** | Press **C** or tap **Bag**. Drag items between grids. |
+| **Storage Bay console** | Sell, stash in the vault, learn blueprint chips |
 
 Building tips: parts must touch the cockpit chain, engine exhausts (the back) must stay clear, and you need a reactor to power your engines.
 
