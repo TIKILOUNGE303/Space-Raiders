@@ -391,6 +391,14 @@ do
 	assert(Guide.currentStep(d) == 0, "done players see no guide")
 	pcall(Guide.init)
 	print("guide steps ok")
+	local SpaceBackdrop = req(Controllers.SpaceBackdrop)
+	local okB, errB = pcall(SpaceBackdrop.init)
+	local h = SpaceBackdrop._holder()
+	local n = 0
+	for _, x in h:GetDescendants() do if x:IsA("BasePart") then n += 1 end end
+	print("space backdrop:", okB, errB, "parts", n)
+	-- (this test runner has no ColorSequence, so only the first parts get built here)
+	assert(h and n <= 40 and (okB or tostring(errB):find("index nil")), "backdrop builds with few parts")
 	d.station = req(Shared.Config.Station).starterData()
 	table.insert(d.station.modules, { id = "workshop", tier = 1, design = 1, snap = 3 })
 	d.research = { { part = "single_t2", start = 0, dur = 10 } }
