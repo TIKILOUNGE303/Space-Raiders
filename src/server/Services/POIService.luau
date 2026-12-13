@@ -1050,6 +1050,7 @@ local CITY_STYLES = {
 }
 local CITY_STORY = 12 -- taller rooms (Ryan, Dec 13: insides felt cramped)
 local CITY_SEG = 4
+local ART_WALL_H = 10 -- height of the imported city kit's wall and corner pieces
 
 -- One wall piece (4 wide, 10 tall, 1 thick) at `cf` (its -Z faces outside). kind = "wall",
 -- "window" or "door". Built-in parts stay as the solid wall; imported art covers them.
@@ -1067,7 +1068,12 @@ local function wallPiece(parent: Instance, cf: CFrame, kind: string, style: stri
 		block(0, CITY_STORY)
 	end
 	local names = { door = "WallDoor", window = "WallWindow", wall = "Wall" }
-	skin(parent, { "City_" .. style .. "_" .. names[kind] }, cf * CFrame.new(0, CITY_STORY / 2, 0), Vector3.new(CITY_SEG, CITY_STORY, 1), pieces, st.wall)
+	-- the kit's wall pieces are 10 tall and keep their shape, so they fill the bottom 10 of
+	-- the story and a plain band closes the rest (Ryan, Dec 13: gap between floors)
+	local art = skin(parent, { "City_" .. style .. "_" .. names[kind] }, cf * CFrame.new(0, ART_WALL_H / 2, 0), Vector3.new(CITY_SEG, ART_WALL_H, 1), pieces, st.wall)
+	if art and CITY_STORY > ART_WALL_H then
+		part(parent, { Name = "WallBand", Size = Vector3.new(CITY_SEG, CITY_STORY - ART_WALL_H, 1), CFrame = cf * CFrame.new(0, (CITY_STORY + ART_WALL_H) / 2, 0), Color = st.wall, Material = st.mat })
+	end
 end
 
 -- One building block: `w` x `d` studs (multiples of 4), `stories` tall (max 3), front door
@@ -1192,7 +1198,8 @@ local function cityBuilding(parent: Instance, bcf: CFrame, w: number, d: number,
 				for s = 0, if cornerArt then rows - 1 else 0 do
 					local h = if cornerArt then CITY_STORY else top
 					local post = part(m, { Name = "Corner", Size = Vector3.new(1.4, h, 1.4), CFrame = bcf * CFrame.new(sx * w / 2, s * CITY_STORY + h / 2, sz * d / 2), Color = st.trim, Material = Enum.Material.Metal })
-					skin(m, { "City_" .. style .. "_Corner" }, post.CFrame, post.Size, { post }, st.trim)
+					-- corner art is 10 tall: it covers the bottom of the post, the post shows above
+					skin(m, { "City_" .. style .. "_Corner" }, post.CFrame * CFrame.new(0, (ART_WALL_H - h) / 2, 0), Vector3.new(1.4, ART_WALL_H, 1.4), {}, st.trim)
 				end
 			end
 		end
