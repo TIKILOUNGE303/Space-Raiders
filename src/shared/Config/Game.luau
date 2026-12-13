@@ -147,11 +147,12 @@ end
 
 -- Loot areas: how long until an emptied crate refills, and crystal deposits regrow.
 Game.Areas = {
-	wreckRespawn = 75,
-	outpostRespawn = 90,
-	ruinsRespawn = 120,
-	cityRespawn = 100,
-	caveRespawn = 120,
+	-- 4x slower refills (Ryan, Dec 13: don't farm the same 2 chests; go explore)
+	wreckRespawn = 300,
+	outpostRespawn = 360,
+	ruinsRespawn = 480,
+	cityRespawn = 400,
+	caveRespawn = 480,
 	-- Crystal deposits are hard (Ryan, Dec 12: crystals are the rarest loot): you need a
 	-- Tier 2 blaster, it takes 3 long holds (5 s each) to crack one, you get 1 shard (25%
 	-- chance of 2), then it takes 6 minutes to grow back. Progress fades if you walk away.

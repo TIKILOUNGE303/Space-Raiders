@@ -462,18 +462,31 @@ LootService.roll = rollContents
 
 -- Loot areas (wrecks, outposts, ruins, caves): each spot keeps one crate from its own loot
 -- table and refills `respawn` seconds after it's emptied.
+-- A refilled crate turns up at a random free spot of its area, not where the last one was.
 function LootService.addArea(spots: { CFrame }, tableName: string, respawn: number, label: string?)
-	for _, cf in spots do
-		local function refill()
-			local model = LootService.spawnCrate(cf * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0), rollContents(tableName, cf.Position), nil, {
-				label = label,
-				onTaken = function()
-					task.delay(respawn, refill)
-				end,
-			})
-			model:SetAttribute("Area", tableName)
-		end
-		refill()
+	local taken: { [number]: boolean } = {}
+	local function spawnAt(i: number)
+		local cf = spots[i]
+		taken[i] = true
+		local model = LootService.spawnCrate(cf * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0), rollContents(tableName, cf.Position), nil, {
+			label = label,
+			onTaken = function()
+				taken[i] = nil
+				task.delay(respawn * rng:NextNumber(0.8, 1.2), function()
+					local free = {}
+					for k = 1, #spots do
+						if not taken[k] then
+							table.insert(free, k)
+						end
+					end
+					spawnAt(if #free > 0 then free[rng:NextInteger(1, #free)] else i)
+				end)
+			end,
+		})
+		model:SetAttribute("Area", tableName)
+	end
+	for i = 1, #spots do
+		spawnAt(i)
 	end
 end
 
