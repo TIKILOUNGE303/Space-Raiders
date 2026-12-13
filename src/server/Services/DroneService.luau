@@ -110,7 +110,27 @@ local function addSpikes(model: Model, root: BasePart, sc: number, glow: Color3,
 end
 
 -- Built-in look: round armored core, a spinning-looking ring, side thrusters, a glowing eye.
+-- A city defense cannon: round base, turning head and a long barrel (all built in).
+local function buildCannon(tier: number): (Model, BasePart)
+	local glow = TIER_COLOR[tier]
+	local m = Instance.new("Model")
+	local dark = Color3.fromRGB(52, 54, 62)
+	local plate = if tier == 3 then Color3.fromRGB(70, 60, 92) else Color3.fromRGB(96, 100, 110)
+	local core = piece(m, "Part", Vector3.new(5, 4, 5), CFrame.new(), plate, Enum.Material.Metal)
+	core.Name = "Core"
+	core.CanQuery = true
+	piece(m, "Part", Vector3.new(3, 8, 8), CFrame.new(0, -4, 0) * CFrame.Angles(0, 0, math.rad(90)), dark, Enum.Material.Metal, Enum.PartType.Cylinder)
+	piece(m, "Part", Vector3.new(1.4, 1.4, 7), CFrame.new(0, 0.6, -5.5), dark, Enum.Material.Metal).Name = "Barrel"
+	piece(m, "Part", Vector3.new(1.6, 1.6, 0.4), CFrame.new(0, 0.6, -9), glow, Enum.Material.Neon).Name = "Muzzle"
+	piece(m, "Part", Vector3.new(5.2, 0.5, 5.2), CFrame.new(0, 1.2, 0), glow, Enum.Material.Neon)
+	m.PrimaryPart = core
+	return m, core
+end
+
 local function buildModel(tier: number, kind: string?): (Model, BasePart)
+	if kind == "cannon" then
+		return buildCannon(tier)
+	end
 	local glow = TIER_COLOR[tier]
 	local sc0 = 1 + (tier - 1) * 0.2
 	local melee = kind == "melee"
@@ -239,7 +259,9 @@ local function solidHit(from: Vector3, to: Vector3, ignore: { Instance }?): Rayc
 			return nil
 		end
 		local part = hit.Instance
-		if part:IsA("BasePart") and (part.CanCollide == false or part.Transparency >= 0.95) then
+		-- invisible walls still count (imported wall art keeps the built-in wall as an
+		-- invisible solid one; Ryan, Dec 13: drones shot through walls)
+		if part:IsA("BasePart") and part.CanCollide == false then
 			origin = hit.Position + dir.Unit * 0.1 -- look past it
 		else
 			return hit
@@ -261,7 +283,7 @@ local function isClear(pos: Vector3): boolean
 		return true -- can't check here (tests): assume clear
 	end
 	for _, p in parts :: { BasePart } do
-		if p.CanCollide and p.Transparency < 0.95 then
+		if p.CanCollide then
 			return false
 		end
 	end
@@ -310,6 +332,26 @@ local function findTarget(d: Drone): (BasePart | Model)?
 		if hrp and hum and hum.Health > 0 and not hum.SeatPart and (hrp.CFrame.Position - d.home).Magnitude < 220 then
 			return hrp
 		end
+	end
+	if d.kind == "cannon" then
+		-- cannons only shoot piloted ships flying in
+		local best, bestDist = nil, D.cannonRange[d.tier]
+		for _, plr in players() do
+			local char = plr.Character
+			local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			if hrp and hum and hum.Health > 0 and hum.SeatPart then
+				local ship = hum.SeatPart:FindFirstAncestorOfClass("Model")
+				while ship and ship.Parent and ship.Parent.Name ~= "Ships" do
+					ship = ship.Parent:FindFirstAncestorOfClass("Model")
+				end
+				local dist = (hrp.CFrame.Position - d.pos).Magnitude
+				if ship and ship.Parent and dist < bestDist then
+					best, bestDist = ship, dist
+				end
+			end
+		end
+		return best
 	end
 	local shootsShips = d.kind == "gun" and d.tier >= (D.shipMinTier or 1)
 	local leash = if d.kind == "melee" then D.meleeLeash else D.leash
@@ -379,7 +421,8 @@ local function shoot(d: Drone, t: BasePart | Model, at: Vector3): boolean
 	else
 		local ship = t :: Model
 		local hp = (ship:GetAttribute("Health") :: number?) or 0
-		ship:SetAttribute("Health", math.max(0, hp - D.shipDamage[d.tier]))
+		local dmg = if d.kind == "cannon" then D.cannonDamage[d.tier] else D.shipDamage[d.tier]
+		ship:SetAttribute("Health", math.max(0, hp - dmg))
 	end
 	return true
 end
@@ -432,7 +475,14 @@ local function die(d: Drone)
 		table.remove(drones, i)
 	end
 	if S and S.Loot then
-		pcall(S.Loot.drop, pos - Vector3.new(0, 4, 0), S.Loot.roll(D.loot[d.tier]))
+		-- the loot box falls to the ground under the drone (Ryan, Dec 13: floating boxes were
+		-- hard to grab); out in open space it stays where the drone was
+		local at = pos - Vector3.new(0, 4, 0)
+		local ok, hit = pcall(solidHit, pos, pos - Vector3.new(0, 400, 0), { d.model :: Instance, workspace:FindFirstChild("Ships") :: Instance })
+		if ok and hit then
+			at = hit.Position + Vector3.new(0, 1.5, 0)
+		end
+		pcall(S.Loot.drop, at, S.Loot.roll(D.loot[d.tier]))
 	end
 	if typeof(killerId) == "number" then
 		pcall(function()
@@ -445,7 +495,7 @@ local function die(d: Drone)
 	end
 	if d.respawn then
 		local home, tier, kind = d.home, d.tier, d.kind
-		task.delay(D.respawn, function()
+		task.delay(if kind == "cannon" then D.cannonRespawn else D.respawn, function()
 			spawnDrone(home, tier, true, kind)
 		end)
 	end
@@ -453,13 +503,14 @@ end
 
 function spawnDrone(home: Vector3, tier: number, respawn: boolean, kind: string?): Drone
 	tier = math.clamp(tier, 1, 3)
-	local k = if kind == "melee" then "melee" else "gun"
+	local k = if kind == "melee" or kind == "cannon" then kind :: string else "gun"
 	local model, root = buildModel(tier, k)
-	local name = if k == "melee" then MELEE_NAMES[tier] else NAMES[tier]
+	local name = if k == "melee" then MELEE_NAMES[tier] elseif k == "cannon" then "Defense Cannon" else NAMES[tier]
 	model.Name = name
 	model:SetAttribute("DroneKind", k)
-	model:SetAttribute("Health", D.health[tier])
-	model:SetAttribute("MaxHealth", D.health[tier])
+	local maxHp = if k == "cannon" then D.cannonHealth[tier] else D.health[tier]
+	model:SetAttribute("Health", maxHp)
+	model:SetAttribute("MaxHealth", maxHp)
 	model:SetAttribute("DroneTier", tier)
 	for _, p in model:GetDescendants() do
 		if p:IsA("BasePart") then
@@ -516,7 +567,7 @@ function spawnDrone(home: Vector3, tier: number, respawn: boolean, kind: string?
 	gui.Parent = model
 	pcall(function()
 		model:GetAttributeChangedSignal("Health"):Connect(function()
-			fill.Size = UDim2.new(math.clamp(((model:GetAttribute("Health") :: number?) or 0) / D.health[tier], 0, 1), 0, 1, 0)
+			fill.Size = UDim2.new(math.clamp(((model:GetAttribute("Health") :: number?) or 0) / maxHp, 0, 1), 0, 1, 0)
 			if ((model:GetAttribute("Health") :: number?) or 0) <= 0 then
 				die(d)
 			end
@@ -526,11 +577,13 @@ function spawnDrone(home: Vector3, tier: number, respawn: boolean, kind: string?
 end
 
 -- Add guards around a place. `lifetime` (seconds) removes them later (crash sites).
-function DroneService.guard(center: Vector3, tier: number, count: number, lifetime: number?): { Model }
+-- `low`: stay close to the ground (city streets: about head height).
+function DroneService.guard(center: Vector3, tier: number, count: number, lifetime: number?, low: boolean?): { Model }
 	local out = {}
 	for i = 1, count do
 		local a = (i / count) * math.pi * 2
-		local home = clearSpot(center, center + Vector3.new(math.cos(a) * 14, 9 + (i % 2) * 3, math.sin(a) * 14))
+		local want = center + Vector3.new(math.cos(a) * 14, if low then 4 + (i % 2) else 9 + (i % 2) * 3, math.sin(a) * 14)
+		local home = if low and isClear(want) then want elseif low then clearSpot(center + Vector3.new(0, -6, 0), want) else clearSpot(center, want)
 		guardCount += 1
 		local every = D.meleeEvery or 0
 		local kind = if every > 0 and guardCount % every == 0 then "melee" else "gun"
@@ -596,6 +649,9 @@ function DroneService.step(dt: number)
 			want = d.home + Vector3.new(math.cos(d.phase * 0.4) * 8, math.sin(d.phase * 1.3) * 1.5, math.sin(d.phase * 0.4) * 8)
 		end
 		local nextPos = d.pos:Lerp(want, math.min(1, dt * speed))
+		if d.kind == "cannon" then
+			nextPos = d.home -- cannons stay put and only turn
+		end
 		-- don't fly into rocks or walls (look a little ahead of the move); the target itself
 		-- doesn't block, so melee drones can reach it
 		local step = nextPos - d.pos
@@ -608,6 +664,9 @@ function DroneService.step(dt: number)
 		end
 		d.pos = nextPos
 		local look = if tpos then tpos :: Vector3 else d.pos + Vector3.new(-math.sin(d.phase * 0.4), 0, math.cos(d.phase * 0.4))
+		if d.kind == "cannon" then
+			look = Vector3.new(look.X, d.pos.Y, look.Z) -- turn only, the base stays level
+		end
 		if (look - d.pos).Magnitude > 0.1 then
 			place(d, CFrame.lookAt(d.pos, look))
 		end
@@ -642,6 +701,12 @@ function DroneService.alert(pos: Vector3, player: any): number
 	return n
 end
 
+-- A defense cannon standing on the ground at `pos` (shoots incoming ships, respawns).
+function DroneService.cannon(pos: Vector3, tier: number): Model
+	local d = spawnDrone(pos + Vector3.new(0, 6, 0), tier, true, "cannon")
+	return d.model
+end
+
 function DroneService.count(): number
 	return #drones
 end
@@ -650,10 +715,13 @@ function DroneService.init(services: any)
 	S = services
 	-- guards for every loot place the places service listed
 	for _, g in (S.POI and S.POI.guards) or {} do
-		local ok, err = pcall(DroneService.guard, g.pos, g.tier, g.count)
+		local ok, err = pcall(DroneService.guard, g.pos, g.tier, g.count, nil, g.low)
 		if not ok then
 			warn("[Drones] guard failed: " .. tostring(err))
 		end
+	end
+	for _, c in (S.POI and S.POI.cannons) or {} do
+		pcall(DroneService.cannon, c.pos, c.tier)
 	end
 	pcall(function()
 		RunService.Heartbeat:Connect(function(dt: number)

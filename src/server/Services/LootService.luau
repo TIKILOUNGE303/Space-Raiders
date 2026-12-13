@@ -49,6 +49,8 @@ local function rollBlueprint(boost: number?, t6odds: number?): string
 		tier = 4 -- 2%
 	elseif roll < 0.2 * b then
 		tier = 3 -- 18%
+	elseif rng:NextNumber() < 0.35 / b then
+		tier = 1 -- T1 Blueprints (Ryan, Dec 13): 35% on Mars, rarer farther out
 	end
 	local pool = {}
 	for _, def in Parts.list do

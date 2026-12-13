@@ -88,17 +88,19 @@ Game.Events = {
 -- your ship away and its loot won't open.
 Game.Planets = {
 	{ key = "jovia", name = "Jovia", level = 25, heading = 0, dist = 4500, y = 450, size = 2048, color = "#D6AA78", t6 = 1000000, kind = "gas" },
-	{ key = "frostara", name = "Frostara", level = 10, heading = 75, dist = 3600, y = 350, size = 1350, color = "#BEE1F5", t6 = 3000000, kind = "ice" },
+	{ key = "frostara", name = "Frostara", level = 10, heading = 75, dist = 3600, y = 350, size = 2048, color = "#BEE1F5", t6 = 3000000, kind = "ice" },
 	{ key = "ember", name = "Ember", level = 5, heading = 180, dist = 3600, y = 150, size = 1500, color = "#AA4628", t6 = 4000000, kind = "lava" },
-	{ key = "verdan", name = "Verdan", level = 15, heading = 245, dist = 3800, y = 300, size = 1650, color = "#469650", t6 = 2000000, kind = "jungle" },
+	{ key = "verdan", name = "Verdan", level = 15, heading = 245, dist = 3800, y = 300, size = 2048, color = "#469650", t6 = 2000000, kind = "jungle" },
 	{ key = "crystalis", name = "Crystalis", level = 20, heading = 305, dist = 3900, y = 500, size = 1200, color = "#7850BE", t6 = 1500000, kind = "crystal" },
 }
--- Big cities (Ryan, Dec 13): huge floating city platforms (~100 buildings each) out in
--- space, locked by level like planets. size = platform width (x) and length (z).
+-- Big cities (Ryan, Dec 13): about 100 buildings each, sitting on a planet top (only on the
+-- main planets, never out in space). Level lock and loot odds come from the planet.
+-- The city covers the middle of the planet top; the planet's other places sit round it.
+-- size = width (x) and length (z); cannons = defense cannons that shoot incoming ships.
 Game.MegaCities = {
-	{ key = "neoharbor", name = "Neo Harbor", level = 1, heading = 135, dist = 2050, y = 380, size = { 470, 620 }, t6 = 4500000, style = "MARS" },
-	{ key = "ironbay", name = "Iron Bay", level = 8, heading = 285, dist = 2900, y = 420, size = { 470, 620 }, t6 = 3500000, style = "FROST" },
-	{ key = "titanmetro", name = "Titan Metro", level = 18, heading = 35, dist = 4800, y = 520, size = { 470, 620 }, t6 = 1500000, style = "SKY" },
+	{ key = "neoharbor", name = "Neo Harbor", planet = "mars", size = { 640, 800 }, style = "MARS", ground = "#8C5A41", guardTier = 1, cannons = { tier = 1, count = 0 } },
+	{ key = "ironbay", name = "Iron Bay", planet = "frostara", size = { 640, 800 }, style = "FROST", ground = "#B4C8D7", guardTier = 2, cannons = { tier = 2, count = 4 } },
+	{ key = "titanmetro", name = "Titan Metro", planet = "verdan", size = { 640, 800 }, style = "VERDAN", ground = "#4B7341", guardTier = 3, cannons = { tier = 3, count = 6 } },
 }
 Game.PLANET_LOCK_MARGIN = 260 -- studs above the surface where a locked planet pushes you back
 
@@ -112,11 +114,6 @@ function Game.lockedPlanetAt(pos: Vector3, level: number): any?
 	for _, p in Game.Planets do
 		if level < p.level and (pos - Game.planetPos(p)).Magnitude < p.size / 2 + Game.PLANET_LOCK_MARGIN then
 			return p
-		end
-	end
-	for _, c in Game.MegaCities do
-		if level < c.level and (pos - Game.planetPos(c)).Magnitude < c.size[2] / 2 + 150 then
-			return c
 		end
 	end
 	return nil
@@ -134,11 +131,6 @@ function Game.t6Odds(pos: Vector3?): number
 	for _, p in Game.Planets do
 		if (pos - Game.planetPos(p)).Magnitude < p.size / 2 + Game.PLANET_LOCK_MARGIN then
 			return p.t6
-		end
-	end
-	for _, c in Game.MegaCities do
-		if (pos - Game.planetPos(c)).Magnitude < c.size[2] / 2 + 150 then
-			return c.t6
 		end
 	end
 	local z = Game.lootZone(pos)
@@ -232,7 +224,13 @@ Game.Drones = {
 	interval = { 1.5, 1.2, 0.9 },
 	range = 60, -- shoots players on foot this close
 	shipRange = 90, -- shoots piloted ships this close
-	shipMinTier = 3, -- only drones this tier and up shoot ships (lower tiers: players on foot only)
+	shipMinTier = 3,
+	-- city defense cannons (Ryan, Dec 13): sit still and shoot piloted ships coming in
+	cannonHealth = { 200, 400, 650 },
+	cannonDamage = { 8, 14, 20 },
+	cannonRange = { 180, 220, 260 },
+	cannonInterval = 1.6,
+	cannonRespawn = 300, -- only drones this tier and up shoot ships (lower tiers: players on foot only)
 	-- melee drones: fly right at players on foot and bump them (fight back with the sword!)
 	meleeEvery = 3, -- every 3rd guard drone is a melee drone
 	meleeDamage = { 10, 15, 22 },

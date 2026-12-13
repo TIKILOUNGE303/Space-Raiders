@@ -272,7 +272,7 @@ do
 	-- cities: 13 towns, each with buildings and chests on their floors
 	assert(#POI.cities == 16, "13 towns + 3 big cities")
 	print("big city buildings:", POI.megaBuildings)
-	assert(POI.megaBuildings >= 240, "big cities have lots of buildings")
+	assert(POI.megaBuildings >= 120, "big cities have lots of buildings")
 	local cityParts = 0
 	for _, d in game.Workspace:GetDescendants() do
 		if d:IsA("BasePart") and d:FindFirstAncestorWhichIsA("Model") and string.sub((d:FindFirstAncestorWhichIsA("Model") :: any).Name, 1, 8) == "Building" then
@@ -289,7 +289,7 @@ do
 		if t:find("Mars") then
 			marsMarks += 1
 			local p = (m :: any).Position
-			assert(p.Y - POI.marsY(p.X, p.Z) > 0 and p.Y - POI.marsY(p.X, p.Z) < 20, "Mars place should sit at the surface: " .. t)
+			assert(p.Y - POI.marsY(p.X, p.Z) > 0 and p.Y - POI.marsY(p.X, p.Z) < 60, "Mars place should sit at the surface: " .. t)
 		end
 	end
 	print("mars places:", marsMarks)

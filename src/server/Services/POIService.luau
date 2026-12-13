@@ -64,9 +64,14 @@ POIService._skin = skin
 
 -- Guardian drone groups the drone service spawns: { pos, tier, count }.
 POIService.guards = {} :: { { pos: Vector3, tier: number, count: number } }
-local function guards(pos: Vector3, tier: number, count: number)
-	table.insert(POIService.guards, { pos = pos, tier = tier, count = count })
+-- `low`: patrol close to the ground (city streets) instead of hovering up high
+local function guards(pos: Vector3, tier: number, count: number, low: boolean?)
+	table.insert(POIService.guards, { pos = pos, tier = tier, count = count, low = low })
 end
+-- city defense cannons that shoot incoming ships (DroneService builds them)
+POIService.cannons = {} :: { { pos: Vector3, tier: number } }
+POIService.megaAngle = {} :: { [string]: number }
+POIService.marsRing = { 1, 2, 3, 4, 5, 6 } :: { number }
 
 -- Places (moons and planet) shared with WorldService: center, size, name.
 POIService.BODIES = ({
@@ -79,9 +84,28 @@ POIService.BODIES = ({
 for _, p in Game.Planets do
 	POIService.BODIES[p.key] = { pos = Game.planetPos(p), size = p.size, color = Color3.fromHex(p.color), name = p.name, planet = p }
 end
--- big floating cities: kept clear like bodies (moons and far-field asteroids stay away)
-for _, c in Game.MegaCities do
-	POIService.BODIES[c.key] = { pos = Game.planetPos(c), size = c.size[2] + 60, color = Color3.fromRGB(120, 120, 130), name = c.name, planet = c, mega = true }
+
+-- Planets with a big city: the city covers the middle of the top, and the planet's own places
+-- (landing pad, towns, Mars sites) sit at these spots round it (city's own x/z, studs).
+local RING_SPOTS = { Vector2.new(440, -220), Vector2.new(440, 220), Vector2.new(-440, -220), Vector2.new(-440, 220), Vector2.new(0, 515), Vector2.new(0, -515) }
+local function megaOn(planetKey: string): any?
+	for _, c in Game.MegaCities do
+		if c.planet == planetKey then
+			return c
+		end
+	end
+	return nil
+end
+-- World x, z of ring spot `i` on a planet with a big city (nil if it has none).
+function POIService.ringSpot(planetKey: string, i: number): (number?, number?)
+	local c = megaOn(planetKey)
+	if not c then
+		return nil, nil
+	end
+	local a = (POIService.megaAngle or {})[c.key] or 0
+	local center = if planetKey == "mars" then Vector3.zero else POIService.BODIES[planetKey].pos
+	local p = (CFrame.new(center.X, 0, center.Z) * CFrame.Angles(0, a, 0)) * Vector3.new(RING_SPOTS[i].X, 0, RING_SPOTS[i].Y)
+	return p.X, p.Z
 end
 
 -- Every server gets its own map (Ryan, Dec 12): moons sit at a random spot on their orbit,
@@ -96,9 +120,6 @@ function POIService.shuffleLayout(seed: number)
 	local placed: { any } = {}
 	for _, p in Game.Planets do
 		table.insert(placed, POIService.BODIES[p.key])
-	end
-	for _, c in Game.MegaCities do
-		table.insert(placed, POIService.BODIES[c.key])
 	end
 	local order = { "outpostMoon", "caveMoon", "ruinsMoon", "iceMoon" }
 	for _, key in order do
@@ -127,16 +148,24 @@ function POIService.shuffleLayout(seed: number)
 	-- Mars places: 3 plateaus spread around the planet top, each a random distance out
 	local W = Game.World :: any
 	W.marsSitesBase = W.marsSitesBase or table.clone(W.marsSites)
-	local start = r:NextNumber(0, math.pi * 2)
+	-- big cities cover the middle of their planet's top, turned a random way; on Mars the
+	-- three places and two towns sit round Neo Harbor
+	POIService.megaAngle = {}
+	for _, c in Game.MegaCities do
+		POIService.megaAngle[c.key] = r:NextNumber(0, math.pi * 2)
+	end
+	local order = { 1, 2, 3, 4, 5, 6 }
+	for i = #order, 2, -1 do
+		local j = r:NextInteger(1, i)
+		order[i], order[j] = order[j], order[i]
+	end
+	POIService.marsRing = order -- sites take ring spots 1-3 of this order, towns 4-5
 	local sites = {}
 	for i, s in W.marsSitesBase do
-		local a = start + (i - 1) * math.pi * 2 / 3 + r:NextNumber(-0.35, 0.35)
-		local d = r:NextNumber(170, 270)
-		sites[i] = { math.floor(math.cos(a) * d), math.floor(math.sin(a) * d), s[3] }
+		local x, z = POIService.ringSpot("mars", order[i])
+		sites[i] = { math.floor(x or 0), math.floor(z or 0), s[3] }
 	end
 	W.marsSites = sites
-	-- Mars cities sit between the places, farther out
-	POIService.marsCityAngles = { start + math.pi / 3 + r:NextNumber(-0.2, 0.2), start + math.pi + r:NextNumber(-0.2, 0.2) }
 	-- belt wrecks: two random angles at least ~90 degrees apart; each place turns a random way
 	local w1 = r:NextNumber(0, math.pi * 2)
 	POIService.beltAngles = { w1, w1 + r:NextNumber(1.6, math.pi * 2 - 1.6) }
@@ -208,7 +237,13 @@ local function groundSpot(pos: Vector3, within: Instance, from: number?): CFrame
 end
 
 -- Flat landing disc on top of a round body. Returns the top center (ground level).
+local plateauFn: (Instance, any, number, number, number, Color3, Color3?) -> Vector3
 local function pad(parent: Instance, body: any, diameter: number, color: Color3): Vector3
+	-- a planet with a big city: its landing pad sits beside the city on a level rock table
+	local rx, rz = if body.planet then POIService.ringSpot(body.planet.key, 1) else nil, nil
+	if rx and rz then
+		return plateauFn(parent, body, rx, rz, diameter + 10, color)
+	end
 	local top = body.pos + Vector3.new(0, body.size / 2, 0)
 	local disc = part(parent, {
 		Name = "Pad",
@@ -622,6 +657,7 @@ local function plateau(parent: Instance, body: any, x: number, z: number, diamet
 	end
 	return Vector3.new(x, topY, z)
 end
+plateauFn = plateau
 
 local MARS_BODY = { pos = Vector3.new(0, Game.World.planetCenterY, 0), size = Game.World.planetSize }
 local function mesa(parent: Instance, x: number, z: number, diameter: number, color: Color3): Vector3
@@ -1012,7 +1048,7 @@ local CITY_STYLES = {
 	CRYSTAL = { wall = Color3.fromRGB(90, 70, 140), trim = Color3.fromRGB(50, 40, 90), light = Color3.fromRGB(255, 120, 220), floor = Color3.fromRGB(80, 70, 110), mat = Enum.Material.Glass },
 	SKY = { wall = Color3.fromRGB(235, 232, 225), trim = Color3.fromRGB(190, 150, 80), light = Color3.fromRGB(255, 210, 110), floor = Color3.fromRGB(200, 195, 185), mat = Enum.Material.SmoothPlastic },
 }
-local CITY_STORY = 10
+local CITY_STORY = 12 -- taller rooms (Ryan, Dec 13: insides felt cramped)
 local CITY_SEG = 4
 
 -- One wall piece (4 wide, 10 tall, 1 thick) at `cf` (its -Z faces outside). kind = "wall",
@@ -1023,10 +1059,10 @@ local function wallPiece(parent: Instance, cf: CFrame, kind: string, style: stri
 		table.insert(pieces, part(parent, { Name = "Wall", Size = Vector3.new(CITY_SEG, y1 - y0, 1), CFrame = cf * CFrame.new(0, (y0 + y1) / 2, 0), Color = st.wall, Material = st.mat }))
 	end
 	if kind == "door" then
-		block(8, CITY_STORY)
+		block(9, CITY_STORY)
 	elseif kind == "window" then
-		block(0, 3)
-		block(7, CITY_STORY)
+		block(0, 3.5)
+		block(8.5, CITY_STORY)
 	else
 		block(0, CITY_STORY)
 	end
@@ -1099,7 +1135,7 @@ local function cityBuilding(parent: Instance, bcf: CFrame, w: number, d: number,
 	if warehouse then
 		-- shelves along the back, chests on the floor in front of them
 		for _, sx in { -1, 1 } do
-			part(m, { Name = "Shelf", Size = Vector3.new(math.min(10, w / 2 - 3), 6, 2.5), CFrame = bcf * CFrame.new(sx * w / 4, 3.2, d / 2 - 2.5), Color = st.trim, Material = Enum.Material.Metal })
+			part(m, { Name = "Shelf", Size = Vector3.new(math.min(16, w / 2 - 3), 6, 2.5), CFrame = bcf * CFrame.new(sx * w / 4, 3.2, d / 2 - 2.5), Color = st.trim, Material = Enum.Material.Metal })
 			table.insert(spots, (bcf * CFrame.new(sx * w / 4 + rng:NextNumber(-2, 2), 0.4, rng:NextNumber(-d / 4, d / 4))).Position)
 		end
 	else
@@ -1111,7 +1147,7 @@ local function cityBuilding(parent: Instance, bcf: CFrame, w: number, d: number,
 			-- floors above the ground have a hole over the ramp that comes up from below
 			if s > 0 then
 				local sg = rampSide(s - 1)
-				local hw, hz = 5.5, d / 2 - 15.5
+				local hw, hz = 7.5, d / 2 - 19.5
 				local mainW = w - hw
 				part(m, { Name = "Floor", Size = Vector3.new(mainW, 1, d), CFrame = bcf * CFrame.new(-sg * (w - mainW) / 2, y - 0.5, 0), Color = st.floor, Material = Enum.Material.Concrete })
 				part(m, { Name = "Floor", Size = Vector3.new(hw, 1, hz + d / 2), CFrame = bcf * CFrame.new(sg * (w / 2 - hw / 2), y - 0.5, (hz - d / 2) / 2), Color = st.floor, Material = Enum.Material.Concrete })
@@ -1120,29 +1156,29 @@ local function cityBuilding(parent: Instance, bcf: CFrame, w: number, d: number,
 			local toRoof = s == stories - 1 and o.roof == true
 			if s < stories - 1 or toRoof then
 				local sg = rampSide(s)
-				local rcf = bcf * CFrame.new(sg * (w / 2 - 3), y + CITY_STORY / 2, d / 2 - 8) * CFrame.Angles(0, math.pi, 0)
-				local ramp = part(m, { ClassName = "WedgePart", Name = "Ramp", Size = Vector3.new(4, CITY_STORY, 14), CFrame = rcf, Color = st.trim, Material = Enum.Material.DiamondPlate })
+				local rcf = bcf * CFrame.new(sg * (w / 2 - 4), y + CITY_STORY / 2, d / 2 - 10) * CFrame.Angles(0, math.pi, 0)
+				local ramp = part(m, { ClassName = "WedgePart", Name = "Ramp", Size = Vector3.new(6, CITY_STORY, 18), CFrame = rcf, Color = st.trim, Material = Enum.Material.DiamondPlate })
 				-- the kit's stairs climb toward their own back, the ramp toward its front: turn the art
-				skin(m, { "City_" .. style .. "_Stairs" }, rcf * CFrame.Angles(0, math.pi, 0), Vector3.new(4, CITY_STORY, 14), { ramp }, st.trim)
+				skin(m, { "City_" .. style .. "_Stairs" }, rcf * CFrame.Angles(0, math.pi, 0), Vector3.new(6, CITY_STORY, 18), { ramp }, st.trim)
 				if toRoof then
 					roofHole = sg
 				end
 			end
 			-- a chest spot in the middle of this floor (clear of both ramp sides)
-			local half = if stories == 1 and not o.roof then w / 2 - 2.5 else math.max(0.5, w / 2 - 6.5)
+			local half = if stories == 1 and not o.roof then w / 2 - 2.5 else math.max(0.5, w / 2 - 8.5)
 			table.insert(spots, (bcf * CFrame.new(rng:NextNumber(-half, half), y + 0.4, rng:NextNumber(-d / 2 + 3, d / 2 - 3))).Position)
 		end
 	end
 	-- roof (with a hole and a low wall round it when you can walk up there)
 	if roofHole ~= 0 then
-		local hw, hz = 5.5, d / 2 - 15.5
+		local hw, hz = 7.5, d / 2 - 19.5
 		local mainW = w - hw
 		part(m, { Name = "Roof", Size = Vector3.new(mainW + 0.5, 1, d + 1), CFrame = bcf * CFrame.new(-roofHole * (w - mainW) / 2 - roofHole * 0.25, top + 0.5, 0), Color = st.trim, Material = Enum.Material.Metal })
 		part(m, { Name = "Roof", Size = Vector3.new(hw + 0.5, 1, hz + d / 2 + 0.5), CFrame = bcf * CFrame.new(roofHole * (w / 2 - hw / 2 + 0.25), top + 0.5, (hz - d / 2) / 2 - 0.25), Color = st.trim, Material = Enum.Material.Metal })
 		for _, side in sides do
 			part(m, { Name = "Parapet", Size = Vector3.new(side.len + 1, 3, 0.8), CFrame = bcf * side.cf * CFrame.new(0, top + 2.5, 0), Color = st.wall, Material = st.mat })
 		end
-		local half = math.max(0.5, w / 2 - 6.5)
+		local half = math.max(0.5, w / 2 - 8.5)
 		table.insert(spots, (bcf * CFrame.new(rng:NextNumber(-half, half), top + 1.4, rng:NextNumber(-d / 2 + 3, -d / 2 + 8))).Position)
 	else
 		part(m, { Name = "Roof", Size = Vector3.new(w + 1, 1, d + 1), CFrame = bcf * CFrame.new(0, top + 0.5, 0), Color = st.trim, Material = Enum.Material.Metal })
@@ -1165,7 +1201,7 @@ local function cityBuilding(parent: Instance, bcf: CFrame, w: number, d: number,
 		local lamp = part(m, { Name = "Lamp", Size = Vector3.new(2, 0.3, 2), CFrame = bcf * CFrame.new(0, CITY_STORY - 1.2, -d / 4), Color = st.light, Material = Enum.Material.Neon, CanCollide = false })
 		local pl = Instance.new("PointLight")
 		pl.Color = st.light
-		pl.Range = 18
+		pl.Range = 30
 		pl.Brightness = 1.2
 		pl.Parent = lamp
 	end
@@ -1205,6 +1241,18 @@ local LAYOUTS: { Layout } = {
 	{ name = "Mini Mall", W = 36, D = 20, blocks = { { x = -12, z = 0, w = 12, d = 20, s = 1 }, { x = 0, z = 0, w = 12, d = 20, s = 1 }, { x = 12, z = 0, w = 12, d = 20, s = 1 } } },
 	{ name = "Warehouse Row", W = 56, D = 28, blocks = { { x = -14, z = 0, w = 28, d = 28, s = 1, wh = true }, { x = 14, z = 0, w = 28, d = 28, s = 1, wh = true } } },
 }
+-- Everything twice as wide and deep as first built: 4x the room inside (Ryan, Dec 13)
+local LAYOUT_SCALE = 2
+for _, L in LAYOUTS do
+	L.W *= LAYOUT_SCALE
+	L.D *= LAYOUT_SCALE
+	for _, b in L.blocks do
+		b.x *= LAYOUT_SCALE
+		b.z *= LAYOUT_SCALE
+		b.w *= LAYOUT_SCALE
+		b.d *= LAYOUT_SCALE
+	end
+end
 POIService.LAYOUTS = LAYOUTS
 
 -- Build one layout on a lot. `lcf` = lot centre (front faces -Z). Returns chest spots and how
@@ -1242,14 +1290,14 @@ local function city(parent: Instance, top: Vector3, name: string, style: string,
 	local st = CITY_STYLES[style]
 	local base = CFrame.new(top) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
 	-- plaza: glowing ring and a landing circle for ships
-	part(m, { Name = "Plaza", Size = Vector3.new(0.3, 46, 46), CFrame = base * CFrame.new(0, 0.1, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = st.floor, Material = Enum.Material.Concrete, Shape = Enum.PartType.Cylinder })
-	part(m, { Name = "PlazaRing", Size = Vector3.new(0.35, 47, 47), CFrame = base * CFrame.new(0, 0.05, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = st.light, Material = Enum.Material.Neon, Shape = Enum.PartType.Cylinder, CanCollide = false })
-	local n = rng:NextInteger(5, 7)
+	part(m, { Name = "Plaza", Size = Vector3.new(0.3, 70, 70), CFrame = base * CFrame.new(0, 0.1, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = st.floor, Material = Enum.Material.Concrete, Shape = Enum.PartType.Cylinder })
+	part(m, { Name = "PlazaRing", Size = Vector3.new(0.35, 71, 71), CFrame = base * CFrame.new(0, 0.05, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = st.light, Material = Enum.Material.Neon, Shape = Enum.PartType.Cylinder, CanCollide = false })
+	local n = rng:NextInteger(4, 6)
 	local allSpots: { Vector3 } = {}
 	for i = 1, n do
 		local a = (i - 1) / n * math.pi * 2 + rng:NextNumber(-0.12, 0.12)
-		local L = pickLayout(28, 28) :: Layout
-		local bcf = base * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, -(30 + L.D / 2)) * CFrame.Angles(0, math.pi, 0)
+		local L = pickLayout(48, 48) :: Layout
+		local bcf = base * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, -(50 + L.D / 2)) * CFrame.Angles(0, math.pi, 0)
 		local sp = layoutAt(m, bcf, L, style, false)
 		for _, p2 in sp do
 			table.insert(allSpots, p2)
@@ -1262,14 +1310,14 @@ local function city(parent: Instance, top: Vector3, name: string, style: string,
 	end
 	areaLoot(chosen, m, "city", Game.Areas.cityRespawn, name .. " Chest", 3)
 	marker(top + Vector3.new(0, 4, 0), name, st.light, "poi")
-	guards(top + Vector3.new(0, 10, 0), guardTier, 2)
+	guards(top, guardTier, 2, true)
 	table.insert(POIService.cities, { name = name, pos = top, body = body, planet = planetKey })
 end
 
-local CITY_DIAMETER = 128
+local CITY_DIAMETER = 200
 
 -- Cities on a round planet, spread around its top (clear of its landing pad).
-local function planetCities(key: string, names: { string }, style: string, padDiameter: number, guardTier: number, color: Color3)
+local function planetCities(key: string, names: { string }, style: string, padDiameter: number, guardTier: number, color: Color3, cannonTier: number?)
 	local b = POIService.BODIES[key]
 	local R = b.size / 2
 	local horiz = math.min(padDiameter / 2 + CITY_DIAMETER / 2 + 30, R * 0.55)
@@ -1277,23 +1325,31 @@ local function planetCities(key: string, names: { string }, style: string, padDi
 	for i, name in names do
 		local a = a0 + (i - 1) / #names * math.pi * 2
 		local x, z = b.pos.X + math.cos(a) * horiz, b.pos.Z + math.sin(a) * horiz
+		-- a planet with a big city: towns sit round the city (spot 1 is its landing pad)
+		local rx, rz = POIService.ringSpot(key, i + 2)
+		if rx and rz then
+			x, z = rx, rz
+		end
 		local top = plateau(folder, b, x, z, CITY_DIAMETER, color, color:Lerp(Color3.new(0, 0, 0), 0.25))
 		city(folder, top, name, style, key, b, guardTier)
+		if cannonTier then
+			table.insert(POIService.cannons, { pos = top + Vector3.new(CITY_DIAMETER / 2 - 10, 0, 0), tier = cannonTier })
+		end
 	end
 end
 
 local function buildCities()
 	-- Mars: two towns farther out than its other places
 	for i, name in { "Red Rock City", "Dusty Port" } do
-		local a = (POIService.marsCityAngles or { 1, 4 })[i]
-		local x, z = math.cos(a) * 520, math.sin(a) * 520
+		local rx, rz = POIService.ringSpot("mars", (POIService.marsRing or { 1, 2, 3, 4, 5 })[i + 3])
+		local x: number, z: number = rx or 520 * i, rz or 0
 		local top = mesa(folder, x, z, CITY_DIAMETER, Color3.fromRGB(176, 92, 56))
 		city(folder, top, name, "MARS", "mars", MARS_BODY, 1)
 	end
 	planetCities("ember", { "Cinder Town", "Lava Gate" }, "EMBER", 170, 2, Color3.fromRGB(110, 60, 40))
 	planetCities("frostara", { "Snowcap", "Icehold" }, "FROST", 150, 2, Color3.fromRGB(215, 235, 250))
 	planetCities("verdan", { "Vine Town", "Leafport", "Mossville" }, "VERDAN", 170, 3, Color3.fromRGB(70, 120, 60))
-	planetCities("crystalis", { "Prism City", "Shardhaven" }, "CRYSTAL", 140, 3, Color3.fromRGB(70, 50, 110))
+	planetCities("crystalis", { "Prism City", "Shardhaven" }, "CRYSTAL", 140, 3, Color3.fromRGB(70, 50, 110), 3)
 	-- Jovia: floating sky towns above the clouds
 	local b = POIService.BODIES.jovia
 	local R = b.size / 2
@@ -1307,6 +1363,7 @@ local function buildCities()
 		local under = part(folder, { Name = "SkyHull", Size = Vector3.new(30, CITY_DIAMETER * 0.75, CITY_DIAMETER * 0.75), CFrame = CFrame.new(center - Vector3.new(0, 20, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(160, 150, 140), Material = Enum.Material.Metal, Shape = Enum.PartType.Cylinder })
 		local _ = under
 		city(folder, center, name, "SKY", "jovia", nil, 3)
+		table.insert(POIService.cannons, { pos = center + Vector3.new(0, 0, CITY_DIAMETER / 2 - 10), tier = 3 })
 	end
 end
 
@@ -1314,28 +1371,84 @@ end
 -- Big city (Ryan, Dec 13): a huge floating platform with a main avenue down the middle, cross
 -- streets ending in cul-de-sacs, and ~100 buildings from the layout list (warehouses,
 -- apartments, L shapes, rooftops). Built with fewer parts per building for phones.
+-- Flat rock table for a big city on a round planet: a block under the whole city with a
+-- sloped skirt down to the ground on every side. Returns the city's ground CFrame (looking
+-- toward the planet's middle, so the main avenue leads to the planet's own places).
+local function cityTable(parent: Instance, body: any, center: Vector3, yaw: number, W: number, Lz: number, color: Color3): CFrame
+	local flat = CFrame.new(center.X, 0, center.Z) * CFrame.Angles(0, yaw, 0)
+	local high, low = -math.huge, math.huge
+	for ix = -2, 2 do
+		for iz = -2, 2 do
+			local p = flat * Vector3.new(ix * W / 4, 0, iz * Lz / 4)
+			local y = surfaceY(body, p.X, p.Z)
+			high, low = math.max(high, y), math.min(low, y)
+		end
+	end
+	local topY = high + 2
+	local base = flat + Vector3.new(0, topY, 0)
+	local h = math.min(topY - low + 12, 2040)
+	part(parent, { Name = "CityTable", Size = Vector3.new(W + 10, h, Lz + 10), CFrame = base * CFrame.new(0, -h / 2, 0), Color = color, Material = Enum.Material.Sandstone })
+	local skirt = color:Lerp(Color3.new(0, 0, 0), 0.25)
+	-- each side: outward direction (local), half length along it, half depth out to the edge
+	local sides: { { n: Vector3, len: number, depth: number } } = {
+		{ n = Vector3.new(1, 0, 0), len = Lz, depth = W },
+		{ n = Vector3.new(-1, 0, 0), len = Lz, depth = W },
+		{ n = Vector3.new(0, 0, 1), len = W, depth = Lz },
+		{ n = Vector3.new(0, 0, -1), len = W, depth = Lz },
+	}
+	for _, side in sides do
+		local n, len, depth = side.n, side.len, side.depth
+		local along = Vector3.new(math.abs(n.Z), 0, math.abs(n.X))
+		local seg = 50
+		local count = math.ceil((len + 10) / seg)
+		for k = 0, count - 1 do
+			local t = -(len + 10) / 2 + (k + 0.5) * (len + 10) / count
+			local innerL = n * (depth / 2 + 5) + along * t
+			local inner = flat * innerL
+			local drop = topY - surfaceY(body, inner.X, inner.Z)
+			if drop > 3 then
+				local run = math.max(10, drop * 1.2)
+				local outer = flat * (innerL + n * run)
+				local hgt = math.min(topY - surfaceY(body, outer.X, outer.Z) + 6, 2040)
+				local mid = flat * (innerL + n * (run / 2))
+				local dirW = (flat * (innerL + n) - inner)
+				part(parent, {
+					ClassName = "WedgePart",
+					Name = "CitySlope",
+					Size = Vector3.new((len + 10) / count + 2, hgt, run),
+					-- a wedge's front (look direction) is its low edge: point it outward
+					CFrame = CFrame.lookAt(Vector3.new(mid.X, topY - hgt / 2, mid.Z), Vector3.new(mid.X, topY - hgt / 2, mid.Z) + dirW),
+					Color = if k % 2 == 0 then skirt else skirt:Lerp(Color3.new(0, 0, 0), 0.08),
+					Material = Enum.Material.Rock,
+				})
+			end
+		end
+	end
+	return base
+end
+
 local function buildMegaCity(c: any)
 	local W, Lz = c.size[1], c.size[2]
-	local pos = Game.planetPos(c)
+	local body = if c.planet == "mars" then MARS_BODY else POIService.BODIES[c.planet]
+	local a = (POIService.megaAngle or {})[c.key] or 0
+	local cxz = body.pos
 	local st = CITY_STYLES[c.style]
 	local m = Instance.new("Model")
 	m.Name = "MegaCity_" .. c.key
 	m.Parent = folder
-	-- the avenue points toward Mars, so you fly straight down it on the way in
-	local base = CFrame.lookAt(pos, Vector3.new(0, pos.Y, 0))
+	local base = cityTable(m, body, Vector3.new(cxz.X, 0, cxz.Z), a, W, Lz, Color3.fromHex(c.ground))
+	local pos = base.Position
 	local ground = Color3.fromRGB(105, 108, 115)
-	part(m, { Name = "Platform", Size = Vector3.new(W, 6, Lz), CFrame = base * CFrame.new(0, -3, 0), Color = ground, Material = Enum.Material.Concrete })
-	part(m, { Name = "Hull", Size = Vector3.new(W * 0.8, 30, Lz * 0.8), CFrame = base * CFrame.new(0, -21, 0), Color = Color3.fromRGB(70, 72, 80), Material = Enum.Material.Metal })
-	part(m, { Name = "Keel", Size = Vector3.new(W * 0.4, 40, Lz * 0.5), CFrame = base * CFrame.new(0, -56, 0), Color = Color3.fromRGB(60, 62, 70), Material = Enum.Material.Metal })
+	part(m, { Name = "Platform", Size = Vector3.new(W, 2, Lz), CFrame = base * CFrame.new(0, -1, 0), Color = ground, Material = Enum.Material.Concrete })
 	for _, sx in { -1, 1 } do
-		part(m, { Name = "Rim", Size = Vector3.new(1, 1, Lz), CFrame = base * CFrame.new(sx * W / 2, -1, 0), Color = st.light, Material = Enum.Material.Neon, CanCollide = false })
-		part(m, { Name = "Rim", Size = Vector3.new(W, 1, 1), CFrame = base * CFrame.new(0, -1, sx * Lz / 2), Color = st.light, Material = Enum.Material.Neon, CanCollide = false })
+		part(m, { Name = "Rim", Size = Vector3.new(1, 1, Lz), CFrame = base * CFrame.new(sx * W / 2, 0, 0), Color = st.light, Material = Enum.Material.Neon, CanCollide = false })
+		part(m, { Name = "Rim", Size = Vector3.new(W, 1, 1), CFrame = base * CFrame.new(0, 0, sx * Lz / 2), Color = st.light, Material = Enum.Material.Neon, CanCollide = false })
 	end
 	local asphalt = Color3.fromRGB(45, 47, 52)
 	local function road(cx: number, cz: number, sx: number, sz: number)
 		part(m, { Name = "Road", Size = Vector3.new(sx, 0.2, sz), CFrame = base * CFrame.new(cx, 0.1, cz), Color = asphalt, Material = Enum.Material.Asphalt, CanCollide = false })
 	end
-	local AV = 14 -- half the avenue width
+	local AV = 18 -- half the avenue width
 	road(0, 0, AV * 2, Lz)
 	part(m, { Name = "Lane", Size = Vector3.new(0.6, 0.25, Lz - 10), CFrame = base * CFrame.new(0, 0.12, 0), Color = st.light, Material = Enum.Material.Neon, CanCollide = false })
 	-- street lamps along the avenue (glow only, no real lights: cheaper on phones)
@@ -1368,29 +1481,29 @@ local function buildMegaCity(c: any)
 	end
 	-- cross streets every 90 studs, each ending in a round cul-de-sac on both sides
 	local streets = {}
-	for z = -Lz / 2 + 80, Lz / 2 - 60, 90 do
+	for z = -Lz / 2 + 110, Lz / 2 - 80, 150 do
 		table.insert(streets, z)
 	end
-	local SW = 9 -- half a cross street's width
-	local culX = W / 2 - 60
+	local SW = 10 -- half a cross street's width
+	local culX = W / 2 - 70
 	for _, zs in streets do
 		for _, sx in { -1, 1 } do
 			road(sx * (AV + (culX - AV) / 2), zs, culX - AV, SW * 2)
-			part(m, { Name = "CulDeSac", Size = Vector3.new(0.2, 48, 48), CFrame = base * CFrame.new(sx * culX, 0.1, zs) * CFrame.Angles(0, 0, math.rad(90)), Color = asphalt, Material = Enum.Material.Asphalt, Shape = Enum.PartType.Cylinder, CanCollide = false })
+			part(m, { Name = "CulDeSac", Size = Vector3.new(0.2, 60, 60), CFrame = base * CFrame.new(sx * culX, 0.1, zs) * CFrame.Angles(0, 0, math.rad(90)), Color = asphalt, Material = Enum.Material.Asphalt, Shape = Enum.PartType.Cylinder, CanCollide = false })
 			-- lots along both sides of the cross street, doors facing it
 			for _, sz in { -1, 1 } do
-				frontage(AV + 43, culX - 30, 32, function(x: number, L: Layout)
+				frontage(AV + 76, culX - 36, 64, function(x: number, L: Layout)
 					local lz = zs + sz * (SW + 2 + L.D / 2)
 					put(base * CFrame.new(sx * x, 0, lz) * CFrame.Angles(0, if sz > 0 then 0 else math.pi, 0), L)
 				end)
 			end
 			-- 3 small houses round the cul-de-sac, facing its centre
 			for _, deg in { -55, 0, 55 } do
-				local L = pickLayout(16, 20)
+				local L = pickLayout(32, 40)
 				if L then
 					local a = math.rad(deg)
 					local dir = Vector3.new(sx * math.cos(a), 0, math.sin(a))
-					local r = 24 + 2 + L.D / 2
+					local r = 30 + 2 + L.D / 2
 					local p = Vector3.new(sx * culX, 0, zs) + dir * r
 					put(base * CFrame.lookAt(p, p - dir) * CFrame.Angles(0, 0, 0), L :: Layout)
 				end
@@ -1406,7 +1519,7 @@ local function buildMegaCity(c: any)
 	table.insert(cuts, Lz / 2 - 6)
 	for i = 1, #cuts - 1, 2 do
 		for _, sx in { -1, 1 } do
-			frontage(cuts[i], cuts[i + 1], 36, function(z: number, L: Layout)
+			frontage(cuts[i], cuts[i + 1], 72, function(z: number, L: Layout)
 				local x = sx * (AV + 3 + L.D / 2)
 				put(base * CFrame.new(x, 0, z) * CFrame.Angles(0, sx * math.pi / 2, 0), L)
 			end)
@@ -1418,13 +1531,29 @@ local function buildMegaCity(c: any)
 		table.insert(chosen, table.remove(spots, rng:NextInteger(1, #spots)) :: Vector3)
 	end
 	areaLoot(chosen, m, "city", Game.Areas.cityRespawn, c.name .. " Chest", 3)
-	local tier = if c.level >= 15 then 3 elseif c.level >= 5 then 2 else 1
+	-- guards walk the streets close to the ground: the avenue, then the cross streets
+	local tier = c.guardTier or 1
 	for k = 1, 4 do
-		local gp = (base * CFrame.new(0, 12, -Lz / 2 + k * Lz / 5)).Position
-		guards(gp, tier, 2)
+		guards((base * CFrame.new(0, 0, -Lz / 2 + k * Lz / 5)).Position, tier, 2, true)
 	end
-	marker(pos + Vector3.new(0, 6, 0), if c.level > 1 then c.name .. " (Level " .. c.level .. ")" else c.name, st.light, "poi")
-	table.insert(POIService.cities, { name = c.name, pos = pos, body = nil, planet = c.key, radius = Lz / 2 })
+	for i, zs in streets do
+		if i % 2 == 1 then
+			guards((base * CFrame.new((if i % 4 == 1 then 1 else -1) * (AV + (culX - AV) / 2), 0, zs)).Position, tier, 2, true)
+		end
+	end
+	-- defense cannons round the edges shoot ships flying in (higher-level cities only)
+	local cn = c.cannons
+	if cn then
+		for k = 1, cn.count do
+			local sx = if k % 2 == 0 then 1 else -1
+			local z = -Lz / 2 + (math.floor((k - 1) / 2) + 0.5) * Lz / math.ceil(cn.count / 2)
+			table.insert(POIService.cannons, { pos = (base * CFrame.new(sx * (W / 2 - 6), 0, z)).Position, tier = cn.tier })
+		end
+	end
+	local planetDef = if c.planet == "mars" then nil else POIService.BODIES[c.planet].planet
+	local label = if planetDef then c.name .. " (Level " .. planetDef.level .. ")" else c.name
+	marker(pos + Vector3.new(0, 6, 0), label, st.light, "poi")
+	table.insert(POIService.cities, { name = c.name, pos = pos, body = body, planet = c.planet, radius = Lz / 2 })
 	POIService.megaBuildings = (POIService.megaBuildings or 0) + buildings
 end
 
