@@ -41,7 +41,8 @@ function ShipStats.compute(design: any, cargoMass: number?): Stats
 	local health, shield, damage, extraCargo = 0, 0, 0, 0
 	local count = 0
 	local hasCockpit, hasEngine = false, false
-	local tierThrust = 0 -- sum of engine thrust x tier, for the speed cap
+	local tierThrust = 0 -- sum of engine thrust x tier
+	local tierThrust2 = 0 -- sum of engine thrust x tier x tier (better engines weigh more)
 
 	for _, p in design.parts do
 		local def = Parts.byId[p.id]
@@ -63,6 +64,7 @@ function ShipStats.compute(design: any, cargoMass: number?): Stats
 			elseif def.type == "engine" then
 				hasEngine = true
 				tierThrust += def.thrust * def.tier
+				tierThrust2 += def.thrust * def.tier * def.tier
 			end
 		end
 	end
@@ -83,8 +85,12 @@ function ShipStats.compute(design: any, cargoMass: number?): Stats
 		cargoHeavy = true
 	end
 
-	-- speed cap from engine tier (blends between tiers, e.g. half T1 + half T3 engines ~ T2)
-	local engineTier = if thrust > 0 then math.clamp(tierThrust / thrust, 1, 6) else 1
+	-- Top speed slides smoothly (Ryan, Dec 12): no hard jumps at tier lines.
+	--   engine level: a thrust-weighted mix of your engine tiers where better engines count
+	--   extra (tier x thrust), so one T2 engine among T1s already lifts the ceiling;
+	--   the ceiling blends between the tier caps (T1.5 sits between the T1 and T2 caps);
+	--   thrust vs weight then sets how close to that ceiling you get (45% at TWR 1, full at 3.2).
+	local engineTier = if tierThrust > 0 then math.clamp(tierThrust2 / tierThrust, 1, 6) else 1
 	local caps = F.speedCapByTier
 	local lo = math.floor(engineTier)
 	local hi = math.min(lo + 1, #caps)
@@ -92,7 +98,8 @@ function ShipStats.compute(design: any, cargoMass: number?): Stats
 
 	local maxSpeed = 0
 	if twr >= F.minTWR then
-		maxSpeed = math.min(F.maxSpeed, speedCap, F.baseSpeed + F.speedPerTWR * (twr - F.minTWR))
+		local share = math.clamp(F.speedAtMinTWR + F.speedSharePerTWR * (twr - F.minTWR), F.speedAtMinTWR, 1)
+		maxSpeed = math.min(F.maxSpeed, speedCap * share)
 	end
 
 	local speedLevel = "none"
@@ -131,8 +138,8 @@ function ShipStats.compute(design: any, cargoMass: number?): Stats
 	elseif speedLevel == "slow" then
 		table.insert(warnings, "Heavy ship: it will fly slowly.")
 	end
-	if hasEngine and twr >= F.minTWR and F.baseSpeed + F.speedPerTWR * (twr - F.minTWR) > speedCap + 1 then
-		table.insert(warnings, string.format("Top speed limited by T%d engines. Higher-tier engines fly faster.", math.floor(engineTier)))
+	if hasEngine and twr >= F.minTWR + (1 - F.speedAtMinTWR) / F.speedSharePerTWR and engineTier < 6 then
+		table.insert(warnings, "Top speed limited by your engines. Higher-tier engines fly faster.")
 	end
 	if draw > 0 and supply == 0 then
 		table.insert(warnings, "No power! Add a reactor.")

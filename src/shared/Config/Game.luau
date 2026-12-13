@@ -12,10 +12,12 @@ Game.Flight = {
 	minTWR = 1.0, -- below this the ship cannot lift off
 	slowTWR = 1.5, -- 1.0 - 1.5 = Slow (yellow)
 	fastTWR = 2.5, -- 1.5 - 2.5 = Balanced (green), above = Fast
-	baseSpeed = 20, -- studs/s at TWR 1
-	speedPerTWR = 18, -- extra studs/s per point of TWR above 1
-	-- Top speed is capped by engine tier (thrust-weighted average of your engines, blended
-	-- between tiers), so stacking cheap engines can't beat real upgrades.
+	baseSpeed = 20, -- (old straight-line speed model, kept for reference)
+	speedPerTWR = 18,
+	-- Top speed slides: ceiling from your engine mix (blended between the tier caps below,
+	-- better engines weigh more), times a share from thrust vs weight.
+	speedAtMinTWR = 0.45, -- share of the ceiling at TWR 1
+	speedSharePerTWR = 0.25, -- more share per point of TWR (full at TWR 3.2)
 	speedCapByTier = { 55, 75, 100, 130, 165, 210 },
 	maxSpeed = 210, -- hard ceiling
 	baseTurn = 1.6, -- radians/s
