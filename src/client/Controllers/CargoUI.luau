@@ -357,6 +357,11 @@ local function partPicture(p: Parts.PartDef, tile: GuiObject): boolean
 	return ok
 end
 
+-- Other windows (market) show the same part pictures.
+function CargoUI.partPicture(p: Parts.PartDef, tile: GuiObject): boolean
+	return partPicture(p, tile)
+end
+
 local function itemTile(parent: Instance, e: any, pos: UDim2, size: UDim2, isSelected: boolean, kind: string, index: number, onClick: () -> ())
 	local def = Items.byId[e.id]
 	if not def then

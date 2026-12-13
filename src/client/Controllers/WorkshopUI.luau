@@ -15,7 +15,6 @@ local State = require(script.Parent:WaitForChild("State"))
 local Toast = require(script.Parent:WaitForChild("Toast"))
 
 local WorkshopUI = {}
-WorkshopUI.onGear = nil :: (() -> ())?
 local T = Kit.Theme
 local win: Frame
 local craftList: ScrollingFrame
@@ -88,16 +87,6 @@ local function refresh()
 				act("craft", key, t)
 			end)
 		end
-	end
-	-- gear (weapons, gadgets, booster pack) lives in its own window
-	do
-		local row = Kit.new("Frame", { Size = UDim2.new(1, -8, 0, 50), BackgroundTransparency = 1, LayoutOrder = 100, Parent = craftList })
-		Kit.label("Weapons, gadgets and booster pack: buy and upgrade here.", { Size = UDim2.new(0.6, 0, 1, 0), TextSize = 13, TextWrapped = true, Parent = row })
-		Kit.button("Gear Locker", { Size = UDim2.new(0.39, -4, 0, 44), Position = UDim2.new(0.61, 0, 0, 3), BackgroundColor3 = Color3.fromRGB(80, 40, 120), Parent = row }, function()
-			if WorkshopUI.onGear then
-				(WorkshopUI.onGear :: () -> ())()
-			end
-		end)
 	end
 	-- research slots + found parts
 	clear(researchList)

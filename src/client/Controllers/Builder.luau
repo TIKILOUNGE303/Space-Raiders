@@ -1438,7 +1438,7 @@ local function buildUI()
 		end
 		return row
 	end
-	mainRow = paintRow("main", "Main", 44, { "#3B4654", "#2E3A48", "#1F2A44", "#5B3A2E", "#2F4A3A", "#E3E8EE" })
+	mainRow = paintRow("main", "Main", 44, StationConfig.PAINTS.main)
 	accentRow = paintRow("accent", "Accent", 80, StationConfig.PAINTS.accent)
 
 	-- action buttons

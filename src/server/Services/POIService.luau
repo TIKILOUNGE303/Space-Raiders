@@ -351,7 +351,8 @@ local function wreck(parent: Instance, cf: CFrame, scale: number, burning: boole
 			CanCollide = false,
 		})
 	end
-	skin(m, { art or "POI_Wreck_Fighter", "POI_Wreck_Fighter" }, cf * CFrame.new(1 * scale, 6 * scale, -1.5 * scale), Vector3.new(44, 12, 48) * scale, hullParts)
+	-- the imported wreck is the solid thing (Ryan walked through the freighter's body)
+	rockArt(m, { art or "POI_Wreck_Fighter", "POI_Wreck_Fighter" }, cf * CFrame.new(1 * scale, 6 * scale, -1.5 * scale), Vector3.new(44, 12, 48) * scale, hullParts)
 	if burning then
 		local hull = m:FindFirstChild("Hull") :: BasePart
 		local fire = Instance.new("Fire")
@@ -559,15 +560,31 @@ local function mesa(parent: Instance, x: number, z: number, diameter: number, co
 		Material = Enum.Material.Sandstone,
 	})
 	;(m :: Part).Shape = Enum.PartType.Cylinder
-	-- a rougher lip so it looks like rock, not a plate
-	local lip = part(parent, {
-		Name = "MesaLip",
-		Size = Vector3.new(h * 0.8, diameter + 10, diameter + 10),
-		CFrame = CFrame.new(x, topY - 4 - h * 0.4, z) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = Color3.fromRGB(150, 74, 44),
-		Material = Enum.Material.Rock,
-	})
-	;(lip :: Part).Shape = Enum.PartType.Cylinder
+	-- sloped rock skirt all the way round, down into the planet, so the plateau grows out of
+	-- the ground instead of sitting on it like a hat brim (Ryan, Dec 12)
+	local N = 20
+	local r0 = diameter / 2 - 1
+	local skirt = Color3.fromRGB(150, 74, 44):Lerp(color, 0.5)
+	for k = 0, N - 1 do
+		local a = (k + 0.5) / N * math.pi * 2
+		local dir = Vector3.new(math.cos(a), 0, math.sin(a))
+		local inner = Vector3.new(x, 0, z) + dir * r0
+		local drop = topY - marsY(inner.X, inner.Z)
+		local run = math.max(10, drop * 1.7)
+		local outer = inner + dir * run
+		local hgt = topY - marsY(outer.X, outer.Z) + 6
+		local mid = inner + dir * (run / 2)
+		local w = 2 * math.pi * (r0 + run * 0.5) / N * 1.15
+		part(parent, {
+			ClassName = "WedgePart",
+			Name = "MesaSlope",
+			Size = Vector3.new(w, hgt, run),
+			-- a wedge's front (look direction) is its low edge: point it outward
+			CFrame = CFrame.lookAt(Vector3.new(mid.X, topY - hgt / 2, mid.Z), Vector3.new(mid.X, topY - hgt / 2, mid.Z) + dir),
+			Color = if k % 2 == 0 then skirt else skirt:Lerp(Color3.new(0, 0, 0), 0.08),
+			Material = Enum.Material.Rock,
+		})
+	end
 	return Vector3.new(x, topY, z)
 end
 
@@ -879,7 +896,7 @@ function POIService.startCrash(at: Vector3?): Model?
 			crashActive = false
 		end)
 	end
-	legendary = S.Loot.spawnCrate(groundSpot(spots[4], site), S.Loot.roll("crash"), nil, {
+	legendary = S.Loot.spawnCrate(groundSpot(spots[4], site), S.Loot.roll("crash", top), nil, {
 		label = "Legendary Cache",
 		hold = Game.Events.cacheHold,
 		legendary = true,
@@ -887,8 +904,16 @@ function POIService.startCrash(at: Vector3?): Model?
 			finish(player)
 		end,
 	})
-	for i = 1, 3 do
-		local model = S.Loot.spawnCrate(groundSpot(spots[i], site), S.Loot.roll("wreck"), nil, { label = "Wreck Crate" })
+	-- the gold cache plus lots of common crates (Ryan: events keep the gold, more common chests)
+	local common = { spots[1], spots[2], spots[3] }
+	local extra = Game.Loot.crashCommonCrates - #common
+	local ring = rng:NextNumber(0, math.pi * 2)
+	for k = 1, extra do
+		local a = ring + k * math.pi * 2 / extra
+		table.insert(common, top + Vector3.new(math.cos(a) * 31, 0, math.sin(a) * 31))
+	end
+	for _, p in common do
+		local model = S.Loot.spawnCrate(groundSpot(p, site), S.Loot.roll("wreck", top), nil, { label = "Crash Crate" })
 		model.Parent = site
 	end
 	-- elite drones guard the wreck until it burns out

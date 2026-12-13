@@ -36,16 +36,18 @@ local S: any
 local TRIM = Color3.fromRGB(28, 29, 32)
 
 -- Picks the part for a Blueprint: mostly T2-T3, rarely higher. T6 is ~1 in a million.
-local function rollBlueprint(): string
+-- `boost` (1 = normal) multiplies the T3-T5 odds far from home; T6 stays 1 in a million.
+local function rollBlueprint(boost: number?): string
+	local b = boost or 1
 	local roll = rng:NextNumber()
 	local tier = 2
 	if roll < 0.000001 then
 		tier = 6 -- 1 in a million
-	elseif roll < 0.001 then
+	elseif roll < 0.001 * b then
 		tier = 5 -- 1 in 1,000
-	elseif roll < 0.02 then
+	elseif roll < 0.02 * b then
 		tier = 4 -- 2%
-	elseif roll < 0.2 then
+	elseif roll < 0.2 * b then
 		tier = 3 -- 18%
 	end
 	local pool = {}
@@ -69,7 +71,22 @@ local function rollPart(lo: number, hi: number): string
 	return pool[rng:NextInteger(1, #pool)]
 end
 
-local function rollContents(tableName: string?): { Content }
+-- Materials one tier better (metal_1 -> metal_2), if that item exists.
+local function betterMaterial(id: string): string
+	local base, t = string.match(id, "^(.-)_(%d)$")
+	if base and t and tonumber(t) < 3 then
+		local up = base .. "_" .. (tonumber(t) :: number + 1)
+		if Items.byId[up] then
+			return up
+		end
+	end
+	return id
+end
+
+-- What's in a new crate. `pos` = where it sits: farther from home = better loot.
+local function rollContents(tableName: string?, pos: Vector3?): { Content }
+	local zone = Game.lootZone(pos)
+	local L = Game.Loot
 	local lt = (Items.LOOT_TABLES :: any)[tableName or "belt"] or (Items.LOOT_TABLES :: any).belt
 	local list = lt.list
 	local total = 0
@@ -78,14 +95,16 @@ local function rollContents(tableName: string?): { Content }
 	end
 	local out: { Content } = {}
 	local gotBlueprint = false
-	for _ = 1, rng:NextInteger(lt.rolls[1], lt.rolls[2]) do
+	local rolls = rng:NextInteger(lt.rolls[1], lt.rolls[2]) + (if rng:NextNumber() < zone then 1 else 0)
+	for _ = 1, rolls do
 		local pick = rng:NextNumber() * total
 		for _, l in list do
 			pick -= l.weight
 			if pick <= 0 then
 				if l.id == "part" then
 					local tiers = l.tiers or { 1, 2 }
-					local pid = rollPart(tiers[1], tiers[2])
+					local up = if zone >= L.partUpZone then 1 else 0
+					local pid = rollPart(math.min(6, tiers[1] + up), math.min(6, tiers[2] + up))
 					local def = Parts.byId[pid]
 					table.insert(out, { id = Items.partItemId(if def then def.tier else 1), n = 1, data = pid })
 				elseif l.id == "blueprint" then
@@ -94,14 +113,18 @@ local function rollContents(tableName: string?): { Content }
 						table.insert(out, { id = "metal_1", n = rng:NextInteger(1, 3) })
 					else
 						gotBlueprint = true
-						table.insert(out, { id = "bp_copy", n = 1, data = rollBlueprint() })
+						table.insert(out, { id = "bp_copy", n = 1, data = rollBlueprint(1 + zone * L.blueprintBoost) })
 					end
 				elseif l.id == "paint_can" then
 					-- about 1 in 2 million cans holds a special paint (each of gradient, print, rainbow)
 					local color = Paints.roll(rng) or Items.RARE_PAINTS[rng:NextInteger(1, #Items.RARE_PAINTS)]
 					table.insert(out, { id = "paint_can", n = 1, data = color })
 				else
-					table.insert(out, { id = l.id, n = rng:NextInteger(l.min, l.max) })
+					local id = l.id
+					if zone > 0 and rng:NextNumber() < zone * L.materialUp then
+						id = betterMaterial(id)
+					end
+					table.insert(out, { id = id, n = rng:NextInteger(l.min, l.max) })
 				end
 				break
 			end
@@ -434,7 +457,7 @@ LootService.roll = rollContents
 function LootService.addArea(spots: { CFrame }, tableName: string, respawn: number, label: string?)
 	for _, cf in spots do
 		local function refill()
-			local model = LootService.spawnCrate(cf * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0), rollContents(tableName), nil, {
+			local model = LootService.spawnCrate(cf * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0), rollContents(tableName, cf.Position), nil, {
 				label = label,
 				onTaken = function()
 					task.delay(respawn, refill)
@@ -466,7 +489,7 @@ function LootService.init(services: any)
 				end
 				if #free > 0 then
 					local i = free[rng:NextInteger(1, #free)]
-					LootService.spawnCrate(spots[i] * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0), rollContents(), i)
+					LootService.spawnCrate(spots[i] * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0), rollContents(nil, spots[i].Position), i)
 				end
 				task.wait(if activeSpawned < 8 then 0.2 else Game.World.crateRespawn / 5)
 			else

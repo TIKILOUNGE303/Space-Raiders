@@ -27,6 +27,7 @@ type StationInfo = {
 	padSpots: { BasePart }, -- upgrade pads in front of each built module
 	cframe: CFrame,
 	workshopTerminal: BasePart?,
+	armoryTerminal: BasePart?,
 	farmPlots: { CFrame }, -- ground-level center of each farm plot
 	turrets: { BasePart }, -- turret heads (DefenseService aims and fires them)
 	coreTerminal: BasePart?,
@@ -392,6 +393,37 @@ local function buildWorkshop(model: Model, cf: CFrame, module: any, main: Color3
 	terminal:SetAttribute("WorkshopTerminal", true)
 	prompt(terminal, "OpenWorkshop", "Open Workshop", "Workshop", owner)
 	hologram(terminal, "WORKSHOP", Color3.fromRGB(255, 140, 60))
+	return terminal
+end
+
+-- Armory: a building with weapon racks and a booster pack stand. Gear is bought and
+-- upgraded at its terminal (the workshop keeps crafting and research).
+local function buildArmory(model: Model, cf: CFrame, module: any, main: Color3, accent: Color3, light: Color3, owner: Player): BasePart
+	local fs = StationConfig.sizeScale(module.tier or 1)
+	local rot, out = sideFrame(cf, module.snap, 20 * fs + 2)
+	part(model, out * CFrame.new(0, -1, 0), Vector3.new(20 * fs + 4, 2, 20 * fs + 4), main, Enum.Material.Metal)
+	part(model, out * CFrame.new(0, -0.05, 0), Vector3.new(18 * fs, 0.2, 18 * fs), TRIM, Enum.Material.DiamondPlate)
+	moduleShell(model, out, "armory", module, 18, 18, 12, 12, main, accent, light)
+	-- wall rack of blasters (one more per tier) on the back wall
+	part(model, out * CFrame.new(0, 4.5, -7.6), Vector3.new(12, 5, 0.4), Color3.fromRGB(50, 56, 66), Enum.Material.Metal)
+	local n = 2 + (module.tier or 1)
+	for i = 1, n do
+		local x = -5 + (i - 0.5) * 10 / n
+		local b = part(model, out * CFrame.new(x, 4.5, -7.2), Vector3.new(0.6, 2.6, 0.7), accent, Enum.Material.Metal, { CanCollide = false })
+		part(model, b.CFrame * CFrame.new(0, 1.5, 0), Vector3.new(0.3, 0.4, 0.3), light, Enum.Material.Neon, { CanCollide = false })
+	end
+	-- booster pack stand
+	cylinder(model, out * CFrame.new(5, 0.75, -3), 1.5, 3, TRIM, Enum.Material.Metal)
+	part(model, out * CFrame.new(5, 2.6, -3), Vector3.new(1.8, 2.2, 1), main:Lerp(accent, 0.5), Enum.Material.Metal, { CanCollide = false })
+	for _, sx in { -0.5, 0.5 } do
+		cylinder(model, out * CFrame.new(5 + sx, 1.3, -2.6), 0.8, 0.5, light, Enum.Material.Neon, { CanCollide = false })
+	end
+	-- terminal on the deck edge facing out to the module
+	local termCF = rot * CFrame.new(4.5, 0, -(PAD_DIST - 3)) * CFrame.Angles(0, math.pi, 0)
+	local terminal = console(model, termCF, accent, light)
+	terminal:SetAttribute("ArmoryTerminal", true)
+	prompt(terminal, "OpenArmory", "Open Armory", "Armory", owner)
+	hologram(terminal, "ARMORY", Color3.fromRGB(255, 80, 80))
 	return terminal
 end
 
@@ -762,6 +794,7 @@ local function build(player: Player, data: any, slot: number): StationInfo
 	-- side modules
 	local storageTerminal: BasePart? = nil
 	local workshopTerminal: BasePart? = nil
+	local armoryTerminal: BasePart? = nil
 	local farmPlots: { CFrame } = {}
 	local turrets: { BasePart } = {}
 	for _, m in st.modules do
@@ -770,6 +803,8 @@ local function build(player: Player, data: any, slot: number): StationInfo
 			storageTerminal = buildStorage(model, cf, m, mm, ma, ml, player)
 		elseif m.id == "workshop" then
 			workshopTerminal = buildWorkshop(model, cf, m, mm, ma, ml, player)
+		elseif m.id == "armory" then
+			armoryTerminal = buildArmory(model, cf, m, mm, ma, ml, player)
 		elseif m.id == "farm" then
 			farmPlots = buildFarm(model, cf, m, mm, ma, ml)
 		elseif m.id == "defense" then
@@ -913,6 +948,7 @@ local function build(player: Player, data: any, slot: number): StationInfo
 		padSpots = padSpots,
 		cframe = cf,
 		workshopTerminal = workshopTerminal,
+		armoryTerminal = armoryTerminal,
 		farmPlots = farmPlots,
 		turrets = turrets,
 		coreTerminal = coreTerminal,
@@ -1096,6 +1132,17 @@ function StationService.isAtWorkshop(player: Player, distance: number?): boolean
 	return (hrp.Position - (info.workshopTerminal :: BasePart).Position).Magnitude < (distance or 20)
 end
 
+-- Is the player standing at their armory terminal?
+function StationService.isAtArmory(player: Player, distance: number?): boolean
+	local info = stations[player]
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not info or not hrp or not info.armoryTerminal then
+		return false
+	end
+	return (hrp.Position - (info.armoryTerminal :: BasePart).Position).Magnitude < (distance or 20)
+end
+
 -- Build or upgrade a module, move it to another snap point, or change its look.
 local function stationAction(player: Player, action: any, id: any, extra: any): (boolean, string)
 	local data = S.Data.get(player)
@@ -1256,7 +1303,7 @@ function StationService.init(services: any)
 		if not data or type(slot) ~= "string" or not PAINT_SLOTS[slot] or type(hex) ~= "string" then
 			return false, "Bad paint"
 		end
-		if not table.find(StationConfig.PAINTS[slot], hex) and not table.find(data.paints or {}, hex) then
+		if not StationConfig.ownsPaint(data.paints, slot, hex) then
 			return false, "You don't own that paint yet"
 		end
 		local fx = Paints.byId[hex]
@@ -1302,6 +1349,8 @@ function StationService.init(services: any)
 			Remotes.event("OpenUI"):FireClient(player, "storage")
 		elseif action == "OpenWorkshop" then
 			Remotes.event("OpenUI"):FireClient(player, "workshop")
+		elseif action == "OpenArmory" then
+			Remotes.event("OpenUI"):FireClient(player, "armory")
 		elseif action == "OpenPaint" then
 			Remotes.event("OpenUI"):FireClient(player, "paint")
 		elseif action == "OpenMarket" then

@@ -76,6 +76,29 @@ Game.Events = {
 	crashMarsChance = 0.4, -- share of crash events that land on the home planet (Mars)
 }
 
+-- Farther = better loot (Ryan, Dec 12). Mars and the stations are the home area; loot gets
+-- better the farther out you fly (belt a little, moons more, Ice Moon and Ember most).
+-- zone 0 = home, 1 = the far edge. At zone z a crate gets: an extra item with chance z,
+-- materials one tier better with chance z * materialUp, found parts +1 tier from z >= 0.65,
+-- and Blueprint tier odds (T3-T5) times 1 + z * blueprintBoost.
+Game.Loot = {
+	homeRadius = 600, -- studs from the planet's axis: inside this is home (zone 0)
+	farRadius = 3600, -- zone 1 (Ember)
+	materialUp = 0.4,
+	partUpZone = 0.65,
+	blueprintBoost = 3,
+	crashCommonCrates = 7, -- crash sites: the gold cache plus this many common crates
+}
+
+function Game.lootZone(pos: Vector3?): number
+	if not pos then
+		return 0
+	end
+	local L = Game.Loot
+	local d = math.sqrt(pos.X * pos.X + pos.Z * pos.Z)
+	return math.clamp((d - L.homeRadius) / (L.farRadius - L.homeRadius), 0, 1)
+end
+
 -- Loot areas: how long until an emptied crate refills, and crystal deposits regrow.
 Game.Areas = {
 	wreckRespawn = 75,

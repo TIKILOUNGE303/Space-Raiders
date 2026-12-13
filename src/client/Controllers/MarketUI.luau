@@ -13,6 +13,14 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Kit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Kit"))
 local State = require(script.Parent:WaitForChild("State"))
 local Toast = require(script.Parent:WaitForChild("Toast"))
+local CargoUI = require(script.Parent:WaitForChild("CargoUI"))
+
+-- A small 3D picture of the part (same look as the builder and bag).
+local function picture(part: any, parent: Instance, pos: UDim2, px: number)
+	local box = Kit.new("Frame", { Position = pos, Size = UDim2.new(0, px, 0, px), BackgroundColor3 = Color3.fromRGB(20, 24, 32), BorderSizePixel = 0, Parent = parent })
+	Kit.corner(6).Parent = box
+	pcall(CargoUI.partPicture, part, box)
+end
 
 local MarketUI = {}
 local T = Kit.Theme
@@ -68,8 +76,9 @@ local function refresh()
 			local row = Kit.panel({ Size = UDim2.new(1, -8, 0, 84), LayoutOrder = i, BackgroundColor3 = T.panel2, Parent = offerList })
 			Kit.corner(8).Parent = row
 			Kit.new("Frame", { Size = UDim2.new(0, 6, 1, 0), BackgroundColor3 = TIER_COLOR[tier], BorderSizePixel = 0, Parent = row })
-			Kit.label(part.name, { Position = UDim2.new(0, 14, 0, 6), Size = UDim2.new(1, -170, 0, 26), Font = T.bold, TextSize = 16, TextWrapped = true, Parent = row })
-			Kit.label(string.format("T%d %s blueprint", tier, RARITY[tier]), { Position = UDim2.new(0, 14, 0, 34), Size = UDim2.new(1, -170, 0, 22), TextSize = 13, TextColor3 = TIER_COLOR[tier], Parent = row })
+			picture(part, row, UDim2.new(0, 12, 0, 6), 72)
+			Kit.label(part.name, { Position = UDim2.new(0, 92, 0, 6), Size = UDim2.new(1, -248, 0, 26), Font = T.bold, TextSize = 16, TextWrapped = true, Parent = row })
+			Kit.label(string.format("T%d %s blueprint", tier, RARITY[tier]), { Position = UDim2.new(0, 92, 0, 34), Size = UDim2.new(1, -248, 0, 22), TextSize = 13, TextColor3 = TIER_COLOR[tier], Parent = row })
 			local known = d.unlocked[id] == true
 			local got = table.find(bought, id) ~= nil
 			local price = Market.price(id)
@@ -107,7 +116,8 @@ local function refresh()
 				local each = if crystals > 0 then crystals .. " crystals" else coins .. " coins"
 				local new = if d.unlocked and d.unlocked[part.id] then "" else "  NEW: learn it first?"
 				local row = Kit.new("Frame", { Size = UDim2.new(1, -8, 0, 50), BackgroundTransparency = 1, LayoutOrder = order, Parent = tradeList })
-				Kit.label(string.format("%dx T%d %s  (%s each)%s", e.n, part.tier, part.name, each, new), { Size = UDim2.new(1, -120, 1, 0), TextSize = 14, TextWrapped = true, Parent = row })
+				picture(part, row, UDim2.new(0, 0, 0, 2), 46)
+				Kit.label(string.format("%dx T%d %s  (%s each)%s", e.n, part.tier, part.name, each, new), { Position = UDim2.new(0, 52, 0, 0), Size = UDim2.new(1, -172, 1, 0), TextSize = 14, TextWrapped = true, Parent = row })
 				Kit.button("Sell all", { Position = UDim2.new(1, -112, 0, 4), Size = UDim2.new(0, 108, 0, 42), BackgroundColor3 = Color3.fromRGB(20, 80, 50), Parent = row }, function()
 					act("sell", cname, index)
 				end)

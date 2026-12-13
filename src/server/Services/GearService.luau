@@ -1,9 +1,9 @@
 --!strict
 -- On-foot gear. Every player carries a loadout of 2 weapons + 1 gadget (tool bar: tap on
 -- phones, 1-3 on PC) and wears a booster pack. Gear is bought and upgraded (T1-T6) at the
--- workshop; the loadout can be changed anywhere from the Gear window.
+-- Armory module; the loadout can be changed anywhere from the Gear window.
 --   Weapons: Blaster (range), Scatter Blaster (close spread), Energy Sword (melee).
---   Gadgets: Dash Boots (burst forward, handled on the client), Shield Bubble (no damage for
+--   Gadgets: Shield Bubble (no damage for
 --   a few seconds), Scanner Pulse (client highlights loot/players/drones).
 -- Weapons hurt guardian drones and other players (not party partners or new players).
 local Players = game:GetService("Players")
@@ -15,6 +15,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Gear = require(Config:WaitForChild("Gear"))
 local Items = require(Config:WaitForChild("Items"))
+local StationConfig = require(Config:WaitForChild("Station"))
 local Util = require(Shared:WaitForChild("Util"))
 local ShipCost = require(Shared:WaitForChild("ShipCost"))
 local WorldArt = require(Shared:WaitForChild("WorldArt"))
@@ -55,7 +56,6 @@ local ART_SIZE = {
 	blaster = Vector3.new(1.05, 1.65, 4.4) * 0.6,
 	scatter = Vector3.new(1.35, 1.55, 3.05) * 0.75,
 	sword = Vector3.new(1.9, 0.5, 9.25) * 0.55,
-	dash = Vector3.new(1.2, 0.5, 1.7),
 	shield = Vector3.new(0.9, 0.55, 1.1),
 	scanner = Vector3.new(0.9, 1.0, 1.1),
 }
@@ -463,8 +463,8 @@ function GearService.use(player: Player, id: any, aim: any): (boolean, string?)
 		ff.Parent = char
 		Debris:AddItem(ff, st.seconds[tier])
 		return true, "shield"
-	elseif id == "dash" or id == "scanner" then
-		-- movement and highlights happen on your screen; the server only keeps the cooldown
+	elseif id == "scanner" then
+		-- highlights happen on your screen; the server only keeps the cooldown
 		local cd = st.cooldown[tier]
 		if not ready(player, id, cd - 0.3) then
 			return false, "cooldown"
@@ -479,8 +479,9 @@ end
 ----------------------------------------------------------------------------------------
 local actions: { [string]: (Player, any, any, any) -> (boolean, string) } = {}
 
-local function atWorkshop(player: Player): boolean
-	return S.Station.isAtWorkshop(player, 24)
+-- Gear is bought and upgraded at the Armory module (Ryan, Dec 12).
+local function atArmory(player: Player): boolean
+	return S.Station.isAtArmory(player, 24)
 end
 
 actions.buy = function(player, data, id)
@@ -493,8 +494,8 @@ actions.buy = function(player, data, id)
 	if Gear.tier(g, id) > 0 then
 		return false, "You already have it."
 	end
-	if not atWorkshop(player) then
-		return false, "Buy gear at your workshop terminal."
+	if not atArmory(player) then
+		return false, "Buy gear at your Armory. Build one on a free pad!"
 	end
 	if (data.coins or 0) < def.unlockCoins then
 		return false, "You need " .. def.unlockCoins .. " coins."
@@ -531,10 +532,14 @@ actions.upgrade = function(player, data, id)
 	if cur >= 6 then
 		return false, def.name .. " is already max tier."
 	end
-	if not atWorkshop(player) then
-		return false, "Upgrade gear at your workshop terminal."
+	if not atArmory(player) then
+		return false, "Upgrade gear at your Armory. Build one on a free pad!"
 	end
 	local nxt = cur + 1
+	local cap = Gear.maxTierFor(StationConfig.tier(data.station, "armory"))
+	if nxt > cap then
+		return false, "Upgrade your Armory to make T" .. nxt .. " gear."
+	end
 	local coins = Gear.UPGRADE_COINS[nxt]
 	if (data.coins or 0) < coins then
 		return false, "You need " .. coins .. " coins."

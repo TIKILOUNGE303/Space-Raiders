@@ -37,7 +37,7 @@ function Station.sizeScale(tier: number): (number, number)
 	return 1 + 0.12 * (t - 1), 1 + 0.18 * (t - 1)
 end
 
-Station.ORDER = { "command", "hangar", "storage", "workshop", "farm", "defense" }
+Station.ORDER = { "command", "hangar", "storage", "workshop", "armory", "farm", "defense" }
 
 Station.MODULES = {
 	command = {
@@ -71,6 +71,16 @@ Station.MODULES = {
 		cost = { 600, 2500, 10000, 35000, 110000 },
 		snap = true,
 		desc = { "Craft 5:1, 1 research slot", "Craft 5:1, research 25% faster", "Craft 4:1, 2 research slots", "Craft 4:1, research 75% faster", "Craft 3:1, 3 research slots" },
+	},
+	-- Armory (Ryan, Dec 12): buy and upgrade blasters, gadgets and booster packs here.
+	-- Each armory tier lets gear go one tier higher (T5 armory = T6 gear).
+	armory = {
+		name = "Armory",
+		designs = 5,
+		maxTier = 5,
+		cost = { 700, 2500, 10000, 35000, 110000 },
+		snap = true,
+		desc = { "Buy gear, upgrade to T2", "Gear up to T3", "Gear up to T4", "Gear up to T5", "Gear up to T6" },
 	},
 	farm = {
 		name = "Farm",
@@ -137,18 +147,25 @@ Station.SNAPS = Station.PADS -- older name
 -- Build order for the first modules.
 Station.FIRST_BUILDS = { "hangar", "storage" }
 
--- Paint presets. Basic colors are free; rarer paints come from loot (paint cans).
+-- Free paints: 5 per slot (Ryan, Dec 12). Ships use the main and accent lists too. Every
+-- other color comes from paint cans found in loot (Items.RARE_PAINTS), for ship and station.
 Station.PAINTS = {
-	main = { "#2E3A48", "#4A4F57", "#1F2A44", "#5B3A2E", "#2F4A3A", "#E3E8EE" },
-	accent = { "#E8EEF5", "#FF8A3D", "#FFC233", "#3DA8FF", "#FF4D6D", "#7CFF4F" },
-	light = { "#3DE0FF", "#FF3BD5", "#7CFF4F", "#FFC233", "#FF3B3B", "#F2F4F8" },
+	main = { "#3B4654", "#1F2A44", "#5B3A2E", "#2F4A3A", "#E3E8EE" },
+	accent = { "#E3E8EE", "#FF8A3D", "#FFC233", "#3DA8FF", "#FF4D6D" },
+	light = { "#3DE0FF", "#FF3BD5", "#7CFF4F", "#FFC233", "#F2F4F8" },
 }
+
+-- Can this player use color `hex` in paint slot `slot` (free, or found in a paint can)?
+function Station.ownsPaint(paints: { string }?, slot: string, hex: string): boolean
+	local free = Station.PAINTS[slot] or Station.PAINTS.main
+	return table.find(free, hex) ~= nil or table.find(paints or {}, hex) ~= nil
+end
 
 function Station.defaultData()
 	return {
 		theme = "SM",
-		main = "#2E3A48",
-		accent = "#E8EEF5",
+		main = "#3B4654",
+		accent = "#E3E8EE",
 		light = "#3DE0FF",
 		-- new players start with just the centre deck; they build the Hangar first
 		modules = {

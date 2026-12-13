@@ -56,7 +56,6 @@ WorkshopUI.init()
 MarketUI.init()
 pcall(GearClient.init)
 GearUI.init()
-WorkshopUI.onGear = GearUI.open
 PartyUI.init()
 pcall(PromptFilter.init)
 pcall(PaintFxClient.init)
@@ -135,6 +134,8 @@ Remotes.event("OpenUI").OnClientEvent:Connect(function(name: string, arg: any)
 		CargoUI.open(false)
 	elseif name == "workshop" then
 		WorkshopUI.open()
+	elseif name == "armory" then
+		GearUI.open()
 	elseif name == "paint" then
 		PaintUI.open()
 	elseif name == "buildpad" then

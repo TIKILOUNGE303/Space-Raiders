@@ -1,11 +1,12 @@
 --!strict
 -- Gear Locker: your loadout (2 weapons + 1 gadget) and every weapon, gadget and the booster
--- pack. Equip anywhere; buy and upgrade at your workshop terminal.
+-- pack. Equip anywhere; buy and upgrade at your Armory terminal.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Gear = require(Config:WaitForChild("Gear"))
+local StationConfig = require(Config:WaitForChild("Station"))
 local Items = require(Config:WaitForChild("Items"))
 local Util = require(Shared:WaitForChild("Util"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
@@ -43,8 +44,6 @@ local function statLine(id: string, tier: number): string
 		return st.pellets .. " x " .. st.damage[t] .. " damage, short range"
 	elseif id == "sword" then
 		return st.damage[t] .. " damage per swing"
-	elseif id == "dash" then
-		return "Dash, ready every " .. st.cooldown[t] .. " s"
 	elseif id == "shield" then
 		return st.seconds[t] .. " s of no damage, every " .. st.cooldown[t] .. " s"
 	elseif id == "scanner" then
@@ -73,6 +72,8 @@ local function refresh()
 		return
 	end
 	local g = Gear.migrate(d.gear, d.blasterTier)
+	local armoryTier = StationConfig.tier(d.station, "armory")
+	local cap = Gear.maxTierFor(armoryTier)
 	clear(slotsRow)
 	for i = 1, 3 do
 		local id = g.loadout[i]
@@ -113,7 +114,10 @@ local function refresh()
 				btn("Upgrade", Color3.fromRGB(80, 40, 120), function()
 					act("upgrade", def.id)
 				end)
-				Kit.label("Next: " .. costText(Gear.UPGRADE_COINS[tier + 1], Gear.UPGRADE_MATERIAL[tier + 1], Gear.UPGRADE_COUNT[tier + 1]), { Position = UDim2.new(1, -236, 0, 48), Size = UDim2.new(0, 230, 0, 36), TextSize = 12, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Right, Parent = row })
+				local nextText = if tier + 1 > cap
+					then (if armoryTier < 1 then "Build an Armory to upgrade" else "Needs Armory T" .. tier .. " for T" .. (tier + 1))
+					else "Next: " .. costText(Gear.UPGRADE_COINS[tier + 1], Gear.UPGRADE_MATERIAL[tier + 1], Gear.UPGRADE_COUNT[tier + 1])
+				Kit.label(nextText, { Position = UDim2.new(1, -236, 0, 48), Size = UDim2.new(0, 230, 0, 36), TextSize = 12, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Right, Parent = row })
 			end
 			if def.kind == "weapon" then
 				for i = 2, 1, -1 do
@@ -130,7 +134,7 @@ local function refresh()
 			end
 		end
 	end
-	Kit.label("Buy and upgrade at your workshop terminal. Equip anywhere. Your loadout is in the tool bar at the bottom.", { Size = UDim2.new(1, -8, 0, 40), TextSize = 12, TextWrapped = true, TextColor3 = T.dim, LayoutOrder = 99, Parent = list })
+	Kit.label("Buy and upgrade at your Armory (build it on a free pad). Equip anywhere. Your loadout is in the tool bar at the bottom.", { Size = UDim2.new(1, -8, 0, 40), TextSize = 12, TextWrapped = true, TextColor3 = T.dim, LayoutOrder = 99, Parent = list })
 end
 
 function GearUI.open()

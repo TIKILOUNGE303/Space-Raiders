@@ -335,6 +335,10 @@ Items.LOOT_TABLES = {
 }
 
 -- Rare paint colors that only come from loot (paint cans).
-Items.RARE_PAINTS = { "#00E5A8", "#B14DFF", "#FF2E88", "#FFD700", "#00B3FF", "#FF5E00", "#C0C8D0", "#101014", "#8CFF00", "#FF9EC7" }
+Items.RARE_PAINTS = {
+	"#00E5A8", "#B14DFF", "#FF2E88", "#FFD700", "#00B3FF", "#FF5E00", "#C0C8D0", "#101014", "#8CFF00", "#FF9EC7",
+	"#4A4F57", "#2E3A48", "#7CFF4F", "#FF3B3B", "#6A0DAD", "#0B6E4F", "#40E0D0", "#FF6F61", "#87CEEB", "#F4A460",
+	"#800020", "#2B2B6E", "#E6E6FA", "#B87333", "#36454F", "#FFF5CC", "#5D8AA8", "#D2691E", "#9ACD32", "#C71585",
+}
 
 return Items

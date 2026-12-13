@@ -5,17 +5,18 @@ A Roblox space game: build a ship from parts, fly out to loot the belt, moons an
 The full design is in [docs/GDD.md](docs/GDD.md).
 
 ## What's in the game
-- Your own **space station** in orbit, saved with your progress. Paint it at the UPGRADES console or workshop terminal ("Paint Station" prompt), and grow it with **station modules** (hangar, storage bay, workshop, farm, defense, command center), each with 5 tiers.
+- Your own **space station** in orbit, saved with your progress. Paint it at the UPGRADES console or workshop terminal ("Paint Station" prompt), and grow it with **station modules** (hangar, storage bay, workshop, armory, farm, defense, command center), each with 5 tiers.
 - A **ship builder** on your hangar pad: snap parts onto a 3D grid with live **Speed / Power / Toughness** bars. Building or rebuilding costs **materials** (the starter ship is free).
 - **Flight and ship weapons** (lasers, missile pods). Ships have health: a destroyed ship explodes, its cargo floats out in crates plus 1 random part of the ship, and you rebuild from your saved design.
 - **Places to loot** with refilling crates: derelict wrecks in the belt, an outpost on the Grey Moon, a **Crystal Cave** on the Red Moon, **Alien Ruins** on the Blue Moon, a mining camp and cave on the planet **Ember**, and a frozen wreck on the Ice Moon. Crystal deposits can be mined.
 - **Crash-site events:** every few minutes a ship crashes in the belt. Everyone is told, and the first to grab its **Legendary Cache** wins.
 - **Guardian drones** protect every place and crash site. Shoot them with ship weapons or your on-foot gear for loot.
-- **On-foot gear:** a loadout of **2 weapons + 1 gadget** in your tool bar. Weapons: Blaster, Scatter Blaster, Energy Sword. Gadgets: Dash Boots, Shield Bubble, Scanner Pulse. Your **booster pack** has tiers too (more fuel, climb and speed). Everything goes T1 to T6. Open **Gear** to equip; buy and upgrade at the workshop terminal.
+- **On-foot gear:** a loadout of **2 weapons + 1 gadget** in your tool bar. Weapons: Blaster, Scatter Blaster, Energy Sword. Gadgets: Shield Bubble, Scanner Pulse. Your **booster pack** has tiers too (more fuel, climb and speed). Everything goes T1 to T6. Open **Gear** to equip; buy and upgrade at the **Armory** module (each Armory tier allows gear one tier higher).
 - **Custom base:** every module can be styled in any of the 5 design lines (Star Patrol, Rocket Age, Neon Nova, Cosmic Critter, Space Shark) and gets bigger and fancier each tier. Move modules between spots and move storage crates around the deck.
 - **Workshop:** craft materials up a tier, **research** found parts into blueprints (timed, can be stolen while on the bench), scrap parts, and upgrade your blaster.
 - **Farm:** plant seeds, harvest grown plants to sell. Fully grown plants can be stolen.
 - **Raiding:** steal from other players' farms, workshop benches, parked ships and storage crates. The first theft starts a 90 second raid window, then the victim gets a 10 minute shield. **Turrets** shoot raiders. New players (under level 3) are protected.
+- **Farther = better loot:** Mars and the stations are the home area. Crates get better the farther out you fly (belt a little, moons more, Ice Moon and Ember most): extra items, better materials, higher-tier parts and Blueprints. Crash sites keep the gold cache plus 7 common crates.
 - **Storage crates** you place around your station (S/M/L), with locks and alarms.
 - **Interstellar Market:** 3 random blueprints for crystals, new ones every 2 hours. The **trader** buys Blueprints you already know.
 - **Parties** of up to 4: partners can't raid or shoot each other, ride in each other's ships, and show on the compass.
@@ -30,7 +31,7 @@ Tap **Test Kit (Studio)** on the left menu first: it gives 5000 coins, 300 cryst
 | First-time guide | A new player sees one step at a time under the compass (Hangar, Storage, launch, open a loot box, store the loot). **Help** on the menu shows it again. |
 | Station modules | Walk to the **UPGRADES** console in front of the command spire (or tap **Upgrade Base**). Upgrade modules, build Defense. |
 | Workshop | Walk to the **WORKSHOP** terminal. Craft materials, research the found part, open the **Gear Locker**. |
-| Gear | Tap **Gear** on the left menu to set your 2 weapons + 1 gadget. Buy/upgrade at the workshop terminal. Use them from the tool bar (1, 2, 3 on PC). Dash is a burst forward, Shield blocks damage, Scanner shows loot, players and drones. |
+| Gear | Tap **Gear** on the left menu to set your 2 weapons + 1 gadget. Buy/upgrade at the Armory terminal. Use them from the tool bar (1, 2, 3 on PC). Shield blocks damage, Scanner shows loot, players and drones. |
 | Base styles | In the Station window, tap **Style** on a module to switch its design line, **Move** to change its spot. Upgrades make it bigger. |
 | Paint | **Paint Station** prompt at the UPGRADES console or the workshop terminal. |
 | Farm | Walk to a farm plot and press **Plant** with seeds in your bag. Come back for **Harvest**. |

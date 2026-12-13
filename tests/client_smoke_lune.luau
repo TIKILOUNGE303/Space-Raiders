@@ -379,7 +379,7 @@ do
 		if f:IsA("TextButton") and f.Text == "Locked" then locked += 1 end
 	end
 	print("build pad: build", buildBtns, "locked", locked)
-	assert(buildBtns == 1 and locked == 3, "only the hangar can be built first")
+	assert(buildBtns == 1 and locked == 4, "only the hangar can be built first")
 	-- first-time guide: step 1 is the hangar; after hangar + storage it asks for a launch
 	local Guide = req(Controllers.Guide)
 	d.tut = {}
@@ -459,7 +459,7 @@ do
 		if f:IsA("TextButton") and f.Text == "Upgrade" then ups += 1 end
 	end
 	print("gear locker: buy", buys, "upgrade", ups)
-	assert(buys == 4 and ups == 3, "4 to buy (scatter, sword, shield, scanner), 3 owned (blaster, dash, booster)")
+	assert(buys == 4 and ups == 2, "4 to buy (scatter, sword, shield, scanner), 2 owned (blaster, booster)")
 end
 
 -- missing materials window: lists what to buy and offers Buy and Launch

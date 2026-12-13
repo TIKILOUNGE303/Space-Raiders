@@ -16,6 +16,7 @@ local CargoGrid = require(Shared:WaitForChild("CargoGrid"))
 local ShipCost = require(Shared:WaitForChild("ShipCost"))
 local Items = require(Config:WaitForChild("Items"))
 local Paints = require(Config:WaitForChild("Paints"))
+local StationConfig = require(Config:WaitForChild("Station"))
 local Util = require(Shared:WaitForChild("Util"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
@@ -561,9 +562,9 @@ function ShipService.init(services: any)
 		if not design then
 			return false, "Bad design"
 		end
-		-- special paints only if you found them
+		-- free colors, or ones you found in paint cans
 		for k, c in design.colors do
-			if Paints.byId[c] and not table.find(data.paints or {}, c) then
+			if not StationConfig.ownsPaint(data.paints, if k == "accent" then "accent" else "main", c) then
 				design.colors[k] = if k == "main" then "#3B4654" else "#E3E8EE"
 			end
 		end

@@ -1,6 +1,6 @@
 --!strict
 -- On-foot gear in your hand: tap (phone/tablet) or click (PC) to use it.
--- Weapons send the aim point to the server. Dash Boots push you forward right here on your
+-- Weapons send the aim point to the server. Gadgets run here on your
 -- screen (so it feels instant); Scanner Pulse highlights loot, players and drones nearby.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -33,18 +33,6 @@ local function cooldownLeft(id: string, tier: number): number
 	local st = (Gear.STATS :: any)[id]
 	local cd = if type(st.cooldown) == "table" then st.cooldown[tier] else st.cooldown
 	return math.max(0, (lastUse[id] or -1e9) + cd - os.clock())
-end
-
-local function dash(tier: number)
-	local char = player.Character
-	local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if not hrp or not hum then
-		return
-	end
-	local dir = if hum.MoveDirection.Magnitude > 0.1 then hum.MoveDirection else hrp.CFrame.LookVector
-	local v = Vector3.new(dir.X, 0, dir.Z).Unit * Gear.STATS.dash.speed[tier]
-	hrp.AssemblyLinearVelocity = Vector3.new(v.X, math.max(hrp.AssemblyLinearVelocity.Y, 12), v.Z)
 end
 
 local function scan(tier: number)
@@ -122,9 +110,7 @@ local function onUse(tool: Tool)
 			return
 		end
 		lastUse[id] = os.clock()
-		if id == "dash" then
-			dash(tier)
-		elseif id == "scanner" then
+		if id == "scanner" then
 			scan(tier)
 		end
 	end

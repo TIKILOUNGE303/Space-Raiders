@@ -316,16 +316,18 @@ do
 	local GearSvc = req(Services.GearService)
 	local GearCfg = req(Shared.Config.Gear)
 	local CGg = req(Shared.CargoGrid)
-	local gdata = { coins = 5000, gear = GearCfg.defaultData(), vault = CGg.new(0), backpack = CGg.new(0) }
+	local gdata = { coins = 5000, gear = GearCfg.defaultData(), vault = CGg.new(0), backpack = CGg.new(0), station = { modules = {} } }
 	CGg.add(gdata.vault, 8, "wires_1", 10)
 	CGg.add(gdata.vault, 8, "metal_1", 10)
-	pcall(GearSvc.init, { Data = { get = function() return gdata end, push = function() end }, Raid = { canFight = function() return false end }, Station = { isAtWorkshop = function() return true end } })
-	for _, id in { "blaster", "scatter", "sword", "dash", "shield", "scanner" } do
+	pcall(GearSvc.init, { Data = { get = function() return gdata end, push = function() end }, Raid = { canFight = function() return false end }, Station = { isAtArmory = function() return true end } })
+	for _, id in { "blaster", "scatter", "sword", "shield", "scanner" } do
 		assert(GearSvc.makeTool(id, 2), "tool for " .. id)
 	end
 	local okB, msgB = GearSvc._actions.buy({ UserId = 9 }, gdata, "sword")
 	print("gear buy:", okB, msgB, "loadout", table.concat(gdata.gear.loadout, ","))
 	assert(okB and gdata.gear.tiers.sword == 1 and gdata.gear.loadout[2] == "sword", "sword bought and equipped in slot 2")
+	assert(not GearSvc._actions.upgrade({ UserId = 9 }, gdata, "jetpack"), "no armory, no upgrades past T1")
+	gdata.station.modules = { { id = "armory", tier = 1, snap = 3 } }
 	local okU, msgU = GearSvc._actions.upgrade({ UserId = 9 }, gdata, "jetpack")
 	print("gear upgrade:", okU, msgU)
 	assert(okU and gdata.gear.tiers.jetpack == 2, "jetpack T2")
