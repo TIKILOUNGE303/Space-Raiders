@@ -1073,10 +1073,6 @@ function StationService.unloadShip(player: Player): (boolean, string)
 		end
 	end
 	if moved == 0 then
-		if left > 0 and notVault == left then
-			-- Ryan saw "full" with lots of empty vault: those items just can't go in the vault
-			return false, "The vault only takes materials and seeds. Learn found parts, or put them in a storage crate."
-		end
 		return false, if left > 0 then "Your vault and crates are full!" else "Your ship hold is empty."
 	end
 	S.Data.push(player)
@@ -1101,7 +1097,7 @@ function StationService.unloadShip(player: Player): (boolean, string)
 	end
 	local where = if toCrates > 0 then " (" .. toCrates .. " went into your storage crates)" else ""
 	if left > 0 then
-		local why = if notVault == left then " can't go in the vault (it takes materials and seeds)" elseif notVault > 0 then " had no room or can't go in the vault" else " had no room"
+		local why = " had no room"
 		return true, "Cargo Drone moved " .. moved .. " items" .. where .. ". " .. left .. why .. ", so they stayed in the ship."
 	end
 	return true, "Cargo Drone moved " .. moved .. " items to your vault" .. where .. "!"

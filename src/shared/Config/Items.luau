@@ -116,7 +116,7 @@ add({
 	crystals = 0,
 	weight = 0.3,
 	color = "#5CFFC8",
-	vaultable = false,
+	vaultable = true, -- Ryan, Dec 13: everything can go in the vault
 })
 add({
 	id = "plant_starbloom",
@@ -130,7 +130,7 @@ add({
 	crystals = 0,
 	weight = 0.3,
 	color = "#FF7AE6",
-	vaultable = false,
+	vaultable = true, -- Ryan, Dec 13: everything can go in the vault
 })
 add({
 	id = "plant_voidpepper",
@@ -144,7 +144,7 @@ add({
 	crystals = 1,
 	weight = 0.4,
 	color = "#7A5CFF",
-	vaultable = false,
+	vaultable = true, -- Ryan, Dec 13: everything can go in the vault
 })
 -- Legendary crash-site salvage: sells for crystals.
 add({
@@ -159,7 +159,7 @@ add({
 	crystals = 8,
 	weight = 1,
 	color = "#FFD34D",
-	vaultable = false,
+	vaultable = true, -- Ryan, Dec 13: everything can go in the vault
 })
 add({
 	id = "crystal_shard",
@@ -173,7 +173,7 @@ add({
 	crystals = 1,
 	weight = 0.1,
 	color = "#D46BFF",
-	vaultable = false,
+	vaultable = true, -- Ryan, Dec 13: everything can go in the vault
 })
 -- A Blueprint (entry.data = part id). New part? Learn it at your station.
 -- Already know it? Trade it or sell it at the MARKET (coins for low tiers, crystals for high).

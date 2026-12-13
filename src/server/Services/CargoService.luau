@@ -398,9 +398,9 @@ actions.stashAll = function(player, data)
 		while i <= #hold.items do
 			local e = hold.items[i]
 			local def = Items.byId[e.id]
-			if def and def.vaultable and e.data == nil then
+			if def and def.vaultable then
 				local before = e.n
-				local added = CargoGrid.add(vault, vrows, e.id, e.n, nil)
+				local added = CargoGrid.add(vault, vrows, e.id, e.n, e.data)
 				moved += added
 				if added >= before then
 					table.remove(hold.items, i)
@@ -413,7 +413,7 @@ actions.stashAll = function(player, data)
 		end
 	end
 	if moved == 0 then
-		return false, if stuck then "Your vault is full." else "Nothing to stash (the vault holds materials and seeds)."
+		return false, if stuck then "Your vault is full." else "Nothing to stash."
 	end
 	return true, "Stashed " .. moved .. " items in your vault. They're safe from raiders." .. (if stuck then " (Vault is full now.)" else "")
 end
