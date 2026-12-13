@@ -378,12 +378,16 @@ local function deposit(parent: Instance, cf: CFrame)
 		hits = 0
 		setText()
 		local n = T.shards + (if rng:NextNumber() < T.bonus then 1 else 0)
+		local jackpot = rng:NextNumber() < Game.DepositJackpot.chance
+		if jackpot then
+			n = T.shards * Game.DepositJackpot.mult
+		end
 		local added = CargoGrid.add(data.backpack, S.Data.backpackRows(data), "crystal_shard", n)
 		if added == 0 then
 			Remotes.event("Notify"):FireClient(player, "Your bag is full!", "bad")
 			return
 		end
-		Remotes.event("Notify"):FireClient(player, "+" .. added .. " Crystal Shard", "good")
+		Remotes.event("Notify"):FireClient(player, (if jackpot then "JACKPOT! The deposit burst open: +" else "+") .. added .. " Crystal Shard" .. (if added == 1 then "" else "s"), "good")
 		S.Data.addXP(player, 15 * (tier - 1))
 		S.Data.push(player)
 		pp.Enabled = false

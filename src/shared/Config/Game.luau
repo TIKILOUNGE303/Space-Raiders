@@ -117,6 +117,8 @@ Game.Deposits = {
 	[3] = { hits = 4, shards = 2, bonus = 0.25, respawn = 480, colors = { "#4C7DFF", "#9AF0FF" } },
 	[4] = { hits = 5, shards = 3, bonus = 0.25, respawn = 600, colors = { "#FFC94A", "#FF7A3C" } },
 }
+-- Jackpot (Ryan, Dec 13): a small chance that a deposit bursts and gives 5x the shards.
+Game.DepositJackpot = { chance = 0.03, mult = 5 }
 -- Which deposit tier spawns at a spot: Mars and moons mostly T2, planets level 10+ mostly T3,
 -- level 20+ mostly T4; each has a small chance of one tier up.
 function Game.depositTier(pos: Vector3, roll: number): number
