@@ -465,9 +465,33 @@ LootService.roll = rollContents
 -- Loot areas (wrecks, outposts, ruins, caves): each spot keeps one crate from its own loot
 -- table and refills `respawn` seconds after it's emptied.
 -- A refilled crate turns up at a random free spot of its area, not where the last one was.
-function LootService.addArea(spots: { CFrame }, tableName: string, respawn: number, label: string?)
+-- `count` { min, max } (cities): only that many spots hold a crate, and every refill rolls a
+-- fresh number (Ryan, Dec 13), topping up to it at random free spots.
+function LootService.addArea(spots: { CFrame }, tableName: string, respawn: number, label: string?, count: { number }?)
 	local taken: { [number]: boolean } = {}
-	local function spawnAt(i: number)
+	local spawnAt: (number) -> ()
+	local function freeSpots(): { number }
+		local free = {}
+		for k = 1, #spots do
+			if not taken[k] then
+				table.insert(free, k)
+			end
+		end
+		return free
+	end
+	local function topUp()
+		local cnt = count :: { number }
+		local want = math.min(rng:NextInteger(cnt[1], cnt[2]), #spots)
+		local active = #spots - #freeSpots()
+		for _ = active + 1, want do
+			local free = freeSpots()
+			if #free == 0 then
+				break
+			end
+			spawnAt(free[rng:NextInteger(1, #free)])
+		end
+	end
+	function spawnAt(i: number)
 		local cf = spots[i]
 		taken[i] = true
 		local model = LootService.spawnCrate(cf * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0), rollContents(tableName, cf.Position), nil, {
@@ -475,6 +499,10 @@ function LootService.addArea(spots: { CFrame }, tableName: string, respawn: numb
 			onTaken = function()
 				taken[i] = nil
 				task.delay(respawn * rng:NextNumber(1, 1.15), function()
+					if count then
+						topUp()
+						return
+					end
 					local free = {}
 					for k = 1, #spots do
 						if not taken[k] then
@@ -486,6 +514,10 @@ function LootService.addArea(spots: { CFrame }, tableName: string, respawn: numb
 			end,
 		})
 		model:SetAttribute("Area", tableName)
+	end
+	if count then
+		topUp()
+		return
 	end
 	for i = 1, #spots do
 		spawnAt(i)

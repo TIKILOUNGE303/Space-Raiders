@@ -667,12 +667,12 @@ end
 ----------------------------------------------------------------------------------------
 -- The places
 ----------------------------------------------------------------------------------------
-local function areaLoot(spots: { Vector3 }, within: Instance, tableName: string, respawn: number, label: string, from: number?)
+local function areaLoot(spots: { Vector3 }, within: Instance, tableName: string, respawn: number, label: string, from: number?, count: { number }?)
 	local cfs = {}
 	for _, p in spots do
 		table.insert(cfs, groundSpot(p, within, from))
 	end
-	S.Loot.addArea(cfs, tableName, respawn, label)
+	S.Loot.addArea(cfs, tableName, respawn, label, count)
 end
 
 local function buildBeltWrecks()
@@ -1318,12 +1318,8 @@ local function city(parent: Instance, top: Vector3, name: string, style: string,
 			table.insert(allSpots, p2)
 		end
 	end
-	-- 7-9 chests in random buildings and floors
-	local chosen = {}
-	for _ = 1, math.min(#allSpots, rng:NextInteger(7, 9)) do
-		table.insert(chosen, table.remove(allSpots, rng:NextInteger(1, #allSpots)) :: Vector3)
-	end
-	areaLoot(chosen, m, "city", Game.Areas.cityRespawn, name .. " Chest", 3)
+	-- 5-10 chests in random buildings and floors (a fresh number every refill, Ryan)
+	areaLoot(allSpots, m, "city", Game.Areas.cityRespawn, name .. " Chest", 3, { 5, 10 })
 	marker(top + Vector3.new(0, 4, 0), name, st.light, "poi")
 	guards(top, guardTier, 2, true)
 	table.insert(POIService.cities, { name = name, pos = top, body = body, planet = planetKey })
@@ -1572,12 +1568,8 @@ local function buildMegaCity(c: any)
 			end)
 		end
 	end
-	-- chests in 20-45 random spots (Ryan, Dec 13), guards round the city
-	local chosen = {}
-	for _ = 1, math.min(rng:NextInteger(20, 45), #spots) do
-		table.insert(chosen, table.remove(spots, rng:NextInteger(1, #spots)) :: Vector3)
-	end
-	areaLoot(chosen, m, "city", Game.Areas.cityRespawn, c.name .. " Chest", 3)
+	-- 20-45 chests in random spots, a fresh number every refill (Ryan, Dec 13)
+	areaLoot(spots, m, "city", Game.Areas.cityRespawn, c.name .. " Chest", 3, { 20, 45 })
 	-- guards walk the streets close to the ground: the avenue, then the cross streets
 	local tier = c.guardTier or 1
 	for k = 1, 4 do
