@@ -261,7 +261,7 @@ Game.Drones = {
 	cannonDamage = { 8, 14, 20 },
 	cannonRange = { 300, 400, 500 },
 	cannonInterval = 1.6,
-	cannonRespawn = 480, -- only drones this tier and up shoot ships (lower tiers: players on foot only)
+	cannonRespawn = 900, -- 15-20 min (Ryan) -- only drones this tier and up shoot ships (lower tiers: players on foot only)
 	-- melee drones: fly right at players on foot and bump them (fight back with the sword!)
 	meleeEvery = 3, -- every 3rd guard drone is a melee drone
 	meleeDamage = { 10, 15, 22 },
