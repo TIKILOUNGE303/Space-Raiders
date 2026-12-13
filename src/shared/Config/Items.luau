@@ -319,6 +319,31 @@ Items.LOOT_TABLES = {
 		{ id = "seed_voidpepper", weight = 3, min = 1, max = 1 },
 		{ id = "blueprint", weight = 1, min = 1, max = 1 },
 	} :: { LootEntry }) },
+	-- Verdan's jungle: seeds and plant-y things
+	jungle = { rolls = { 2, 4 }, list = ({
+		{ id = "seed_starbloom", weight = 12, min = 1, max = 3 },
+		{ id = "seed_voidpepper", weight = 8, min = 1, max = 2 },
+		{ id = "seed_glowmoss", weight = 8, min = 2, max = 4 },
+		{ id = "rubber_2", weight = 8, min = 1, max = 3 },
+		{ id = "hoses_2", weight = 6, min = 1, max = 2 },
+		{ id = "glass_2", weight = 5, min = 1, max = 2 },
+		{ id = "part", weight = 3, min = 1, max = 1, tiers = { 2, 4 } },
+		{ id = "blueprint", weight = 2, min = 1, max = 1 },
+		{ id = "paint_can", weight = 3, min = 1, max = 1 },
+	} :: { LootEntry }) },
+	-- Jovia's sky rigs: the best regular loot in the game
+	skyrig = { rolls = { 3, 4 }, list = ({
+		{ id = "fuel_2", weight = 10, min = 1, max = 3 },
+		{ id = "fuel_3", weight = 4, min = 1, max = 2 },
+		{ id = "metal_3", weight = 4, min = 1, max = 2 },
+		{ id = "wires_3", weight = 4, min = 1, max = 2 },
+		{ id = "cogs_3", weight = 4, min = 1, max = 2 },
+		{ id = "part", weight = 5, min = 1, max = 1, tiers = { 3, 4 } },
+		{ id = "crystal_shard", weight = 3, min = 1, max = 1 },
+		{ id = "blueprint", weight = 3, min = 1, max = 1 },
+		{ id = "bp_chip", weight = 2, min = 1, max = 1 },
+		{ id = "paint_can", weight = 3, min = 1, max = 1 },
+	} :: { LootEntry }) },
 	-- the legendary crash-site cache everybody races for
 	crash = { rolls = { 4, 5 }, list = ({
 		{ id = "part", weight = 10, min = 1, max = 1, tiers = { 3, 5 } },

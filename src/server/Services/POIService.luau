@@ -6,7 +6,9 @@
 --   * Rundown outpost on the grey moon
 --   * Crystal cave on the red moon (on foot only: ships don't fit)
 --   * Alien ruins on the blue moon
---   * Ember, a second planet, with a mining camp and its own cave
+--   * Five outer planets around Mars, each locked until a player level (Game.Planets):
+--     Ember (lava camp + cave), Frostara (ice caves), Verdan (jungle ruins), Crystalis
+--     (crystal fields) and the gas giant Jovia (floating sky rigs)
 --   * A frozen wreck on the ice moon
 -- Crystal deposits in caves and ruins can be mined (hold "Mine") and regrow.
 --
@@ -67,13 +69,16 @@ local function guards(pos: Vector3, tier: number, count: number)
 end
 
 -- Places (moons and planet) shared with WorldService: center, size, name.
-POIService.BODIES = {
+POIService.BODIES = ({
 	outpostMoon = { pos = Vector3.new(1900, 700, -400), size = 300, color = Color3.fromRGB(170, 170, 185), name = "Grey Moon" },
 	caveMoon = { pos = Vector3.new(-1700, 520, 1300), size = 220, color = Color3.fromRGB(190, 120, 90), name = "Red Moon" },
 	ruinsMoon = { pos = Vector3.new(-500, 950, -2000), size = 260, color = Color3.fromRGB(120, 140, 200), name = "Blue Moon" },
 	iceMoon = { pos = Vector3.new(2300, 1150, 1500), size = 200, color = Color3.fromRGB(200, 230, 245), name = "Ice Moon" },
-	ember = { pos = Vector3.new(3000, 150, 2400), size = 1000, color = Color3.fromRGB(170, 70, 40), name = "Ember" },
-}
+} :: any) :: { [string]: any }
+-- the five outer planets sit at fixed spots around Mars (Game.Planets)
+for _, p in Game.Planets do
+	POIService.BODIES[p.key] = { pos = Game.planetPos(p), size = p.size, color = Color3.fromHex(p.color), name = p.name, planet = p }
+end
 
 -- Every server gets its own map (Ryan, Dec 12): moons sit at a random spot on their orbit,
 -- Mars places land on random plateaus, belt wrecks drift to random angles, and each place is
@@ -82,9 +87,13 @@ POIService.BODIES = {
 POIService.layoutSeed = rng:NextInteger(1, 2 ^ 30)
 function POIService.shuffleLayout(seed: number)
 	local r = Random.new(seed)
-	-- moons and Ember: same distance and height, random angle, never too close to each other
+	-- moons: same distance and height, random angle, never too close to each other or to
+	-- the planets (which stay put)
 	local placed: { any } = {}
-	local order = { "outpostMoon", "caveMoon", "ruinsMoon", "iceMoon", "ember" }
+	for _, p in Game.Planets do
+		table.insert(placed, POIService.BODIES[p.key])
+	end
+	local order = { "outpostMoon", "caveMoon", "ruinsMoon", "iceMoon" }
 	for _, key in order do
 		local b = POIService.BODIES[key]
 		local base = b.basePos or b.pos
@@ -267,6 +276,11 @@ local function deposit(parent: Instance, cf: CFrame)
 	pp.Triggered:Connect(function(player: Player)
 		local data = S.Data.get(player)
 		if not data or not pp.Enabled then
+			return
+		end
+		local locked = Game.lockedPlanetAt(base.CFrame.Position, data.level or 1)
+		if locked then
+			Remotes.event("Notify"):FireClient(player, "Reach level " .. locked.level .. " to mine on " .. locked.name .. "!", "bad")
 			return
 		end
 		if Gear.tier(data.gear, "blaster") < A.depositMinBlaster then
@@ -719,6 +733,13 @@ local function buildRuins()
 	guards(top, 3, 2)
 end
 
+-- Planet label on the compass: "Name (Level X)" so kids know when they can go.
+local function planetMarker(pos: Vector3, key: string, color: Color3)
+	local b = POIService.BODIES[key]
+	local lv = b and b.planet and b.planet.level or 1
+	marker(pos, b.name .. " (Level " .. lv .. ")", color, "poi")
+end
+
 local function buildEmber()
 	local b = POIService.BODIES.ember
 	local m = Instance.new("Model")
@@ -741,8 +762,147 @@ local function buildEmber()
 		deposit(m, cf)
 	end
 	areaLoot(crates, m, "cave", Game.Areas.caveRespawn, "Cave Cache")
-	marker(top, "Ember", Color3.fromRGB(255, 120, 60), "poi")
+	planetMarker(top, "ember", Color3.fromRGB(255, 120, 60))
 	guards(top, 2, 3)
+end
+
+
+-- Frostara: an ice planet with an ice cave full of crystals.
+local function buildFrostara()
+	local b = POIService.BODIES.frostara
+	local m = Instance.new("Model")
+	m.Name = "Frostara"
+	m.Parent = folder
+	body(m, b)
+	local top = pad(m, b, 150, Color3.fromRGB(215, 235, 250))
+	local base = CFrame.new(top) * CFrame.Angles(0, rng:NextNumber(0, 6), 0)
+	for k = 1, 14 do
+		local ih = rng:NextNumber(8, 22)
+		local ice = part(m, { ClassName = "WedgePart", Name = "Ice", Size = Vector3.new(4, ih, 5), CFrame = CFrame.new(top + Vector3.new(rng:NextNumber(-65, 65), ih / 2 - 1, rng:NextNumber(-65, 65))) * CFrame.Angles(0, rng:NextNumber(0, 6), 0), Color = Color3.fromRGB(170, 230, 255), Material = Enum.Material.Ice, Transparency = 0.15 })
+		rockArt(m, { "Rock_IceShard_" .. ((k - 1) % 2 + 1) }, ice.CFrame, ice.Size, { ice })
+	end
+	local crates, deposits = cave(m, base * CFrame.new(0, 0, -45))
+	for _, cf in deposits do
+		deposit(m, cf)
+	end
+	areaLoot(crates, m, "cave", Game.Areas.caveRespawn, "Ice Cave Cache")
+	areaLoot({ (base * CFrame.new(-40, 0, 30)).Position, (base * CFrame.new(42, 0, 25)).Position }, m, "wreck", Game.Areas.wreckRespawn, "Frozen Crate")
+	planetMarker(top, "frostara", Color3.fromRGB(170, 230, 255))
+	guards(top, 2, 3)
+end
+
+-- Verdan: a jungle planet with giant alien plants around old ruins (lots of seeds).
+local function buildVerdan()
+	local b = POIService.BODIES.verdan
+	local m = Instance.new("Model")
+	m.Name = "Verdan"
+	m.Parent = folder
+	body(m, b)
+	local top = pad(m, b, 170, Color3.fromRGB(60, 110, 60))
+	local base = CFrame.new(top) * CFrame.Angles(0, rng:NextNumber(0, 6), 0)
+	local leafColors = { Color3.fromRGB(80, 200, 90), Color3.fromRGB(40, 160, 120), Color3.fromRGB(150, 220, 60) }
+	for k = 1, 12 do
+		local a = k / 12 * math.pi * 2 + rng:NextNumber(-0.2, 0.2)
+		local r = rng:NextNumber(45, 75)
+		local h = rng:NextNumber(18, 40)
+		local cf = base * CFrame.new(math.cos(a) * r, 0, math.sin(a) * r)
+		part(m, { Name = "Stalk", Size = Vector3.new(2.5, h, 2.5), CFrame = cf * CFrame.new(0, h / 2, 0) * CFrame.Angles(rng:NextNumber(-0.15, 0.15), 0, rng:NextNumber(-0.15, 0.15)), Color = Color3.fromRGB(60, 120, 50), Material = Enum.Material.Grass })
+		local cap = part(m, { Name = "Leaf", Size = Vector3.new(3, rng:NextNumber(12, 20), rng:NextNumber(12, 20)), CFrame = cf * CFrame.new(0, h, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = leafColors[(k - 1) % 3 + 1], Material = Enum.Material.Grass })
+		;(cap :: Part).Shape = Enum.PartType.Cylinder
+		part(m, { Name = "Glow", Shape = Enum.PartType.Ball, Size = Vector3.one * 2.5, CFrame = cf * CFrame.new(0, h - 2.5, 0), Color = Color3.fromRGB(230, 255, 120), Material = Enum.Material.Neon, CanCollide = false })
+	end
+	local stone = Color3.fromRGB(120, 140, 120)
+	local glyph = Color3.fromRGB(140, 255, 120)
+	for i = 1, 6 do
+		local a = i / 6 * math.pi * 2
+		local cf = base * CFrame.new(math.cos(a) * 24, 0, math.sin(a) * 24)
+		local h = if i % 2 == 0 then 7 else 14
+		local pcf = cf * CFrame.new(0, h / 2, 0) * CFrame.Angles(0, a, 0)
+		local pieces = { part(m, { Name = "Pillar", Size = Vector3.new(4, h, 4), CFrame = pcf, Color = stone, Material = Enum.Material.Marble }) }
+		if h > 10 then
+			table.insert(pieces, part(m, { Name = "Glyph", Size = Vector3.new(4.2, 1.2, 4.2), CFrame = cf * CFrame.new(0, h - 3, 0) * CFrame.Angles(0, a, 0), Color = glyph, Material = Enum.Material.Neon, CanCollide = false }))
+		end
+		skin(m, { if h > 10 then "POI_Ruins_Pillar" else "POI_Ruins_PillarBroken" }, pcf, Vector3.new(4.2, h, 4.2), pieces)
+	end
+	areaLoot({ (base * CFrame.new(0, 0, 0)).Position, (base * CFrame.new(-30, 0, 30)).Position, (base * CFrame.new(32, 0, -28)).Position, (base * CFrame.new(10, 0, 40)).Position }, m, "jungle", Game.Areas.ruinsRespawn, "Jungle Cache")
+	planetMarker(top, "verdan", glyph)
+	guards(top, 3, 3)
+end
+
+-- Crystalis: a purple crystal planet. Giant crystals and lots of deposits to mine.
+local function buildCrystalis()
+	local b = POIService.BODIES.crystalis
+	local m = Instance.new("Model")
+	m.Name = "Crystalis"
+	m.Parent = folder
+	body(m, b)
+	local top = pad(m, b, 140, Color3.fromRGB(70, 50, 110))
+	local base = CFrame.new(top) * CFrame.Angles(0, rng:NextNumber(0, 6), 0)
+	local cc = { Color3.fromRGB(212, 107, 255), Color3.fromRGB(80, 230, 255), Color3.fromRGB(255, 120, 200) }
+	for k = 1, 16 do
+		local a = rng:NextNumber(0, math.pi * 2)
+		local r = rng:NextNumber(30, 66)
+		local h = rng:NextNumber(10, 34)
+		part(m, { ClassName = "WedgePart", Name = "BigCrystal", Size = Vector3.new(4, h, 5), CFrame = base * CFrame.new(math.cos(a) * r, h / 2 - 1, math.sin(a) * r) * CFrame.Angles(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0, 6), rng:NextNumber(-0.3, 0.3)), Color = cc[(k - 1) % 3 + 1], Material = Enum.Material.Neon })
+	end
+	-- surface crystals glow from far away; more deposits here than anywhere else
+	for i = 1, 4 do
+		local a = i / 4 * math.pi * 2 + 0.4
+		deposit(m, base * CFrame.new(math.cos(a) * 22, 0.6, math.sin(a) * 22))
+	end
+	local crates, deposits = cave(m, base * CFrame.new(0, 0, -40))
+	for _, cf in deposits do
+		deposit(m, cf)
+	end
+	areaLoot(crates, m, "cave", Game.Areas.caveRespawn, "Crystal Cache")
+	planetMarker(top, "crystalis", cc[1])
+	guards(top, 3, 3)
+end
+
+-- Jovia: a giant striped gas planet with rings. You can't land in the gas, so loot is on
+-- floating sky rigs above its clouds.
+local function buildJovia()
+	local b = POIService.BODIES.jovia
+	local m = Instance.new("Model")
+	m.Name = "Jovia"
+	m.Parent = folder
+	body(m, b)
+	local R = b.size / 2
+	local bands = { Color3.fromRGB(190, 140, 95), Color3.fromRGB(235, 215, 180), Color3.fromRGB(170, 110, 75), Color3.fromRGB(225, 195, 150) }
+	for i = -5, 5 do
+		local y = i * R * 0.16
+		local d = 2 * math.sqrt(math.max(0, R * R - y * y)) + 3
+		local band = part(m, { Name = "Band", Size = Vector3.new(R * 0.09, d, d), CFrame = CFrame.new(b.pos + Vector3.new(0, y, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = bands[(i + 5) % #bands + 1], Material = Enum.Material.SmoothPlastic, CanCollide = false })
+		;(band :: Part).Shape = Enum.PartType.Cylinder
+	end
+	-- the big storm
+	local sdir = Vector3.new(0.5, -0.25, 0.83).Unit
+	local storm = part(m, { Name = "Storm", Size = Vector3.new(6, 220, 220), CFrame = CFrame.lookAt(b.pos + sdir * (R + 1), b.pos + sdir * (R + 10)) * CFrame.Angles(0, math.rad(90), 0), Color = Color3.fromRGB(200, 80, 60), Material = Enum.Material.SmoothPlastic, CanCollide = false })
+	;(storm :: Part).Shape = Enum.PartType.Cylinder
+	-- tilted rings (made of flat pieces; ships fly through them)
+	local tilt = CFrame.new(b.pos) * CFrame.Angles(math.rad(14), 0, math.rad(8))
+	local N, rr = 40, R + 380
+	for i = 1, N do
+		local a = i / N * math.pi * 2
+		part(m, { Name = "Ring", Size = Vector3.new(2 * math.pi * rr / N * 1.06, 2, 300), CFrame = tilt * CFrame.Angles(0, -a, 0) * CFrame.new(0, 0, -rr), Color = if i % 2 == 0 then Color3.fromRGB(220, 200, 170) else Color3.fromRGB(200, 175, 140), Material = Enum.Material.SmoothPlastic, Transparency = 0.35, CanCollide = false, CanQuery = false })
+	end
+	-- three sky rigs floating above the clouds
+	local first: Vector3? = nil
+	for k = 1, 3 do
+		local a = k / 3 * math.pi * 2 + rng:NextNumber(-0.3, 0.3)
+		local dir = Vector3.new(math.cos(a) * 0.55, 0.83, math.sin(a) * 0.55).Unit
+		local top = slab(m, b.pos + dir * (R + 70), 64)
+		first = first or top
+		local base = CFrame.new(top) * CFrame.Angles(0, rng:NextNumber(0, 6), 0)
+		hut(m, base * CFrame.new(-14, 0, 6), 14, 12, Color3.fromRGB(150, 150, 160))
+		local tank = part(m, { Name = "GasTank", Shape = Enum.PartType.Ball, Size = Vector3.one * 9, CFrame = base * CFrame.new(14, 4.5, 8), Color = Color3.fromRGB(235, 160, 70), Material = Enum.Material.Metal })
+		part(m, { Name = "TankGlow", Size = Vector3.new(9.4, 0.6, 9.4), CFrame = tank.CFrame, Color = Color3.fromRGB(255, 200, 90), Material = Enum.Material.Neon, CanCollide = false })
+		areaLoot({ (base * CFrame.new(-14, 0, 8)).Position, (base * CFrame.new(6, 0, -14)).Position, (base * CFrame.new(18, 0, -4)).Position }, m, "skyrig", Game.Areas.outpostRespawn, "Sky Rig Crate")
+		guards(top, 3, 2)
+	end
+	if first then
+		planetMarker(first :: Vector3, "jovia", Color3.fromRGB(235, 200, 150))
+	end
 end
 
 local function buildIceMoon()
@@ -946,6 +1106,10 @@ function POIService.init(services: any)
 	try("cave", buildCaveMoon)
 	try("ruins", buildRuins)
 	try("ember", buildEmber)
+	try("frostara", buildFrostara)
+	try("verdan", buildVerdan)
+	try("crystalis", buildCrystalis)
+	try("jovia", buildJovia)
 	try("ice moon", buildIceMoon)
 	try("mars", buildMars)
 

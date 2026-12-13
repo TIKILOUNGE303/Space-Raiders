@@ -81,6 +81,34 @@ Game.Events = {
 	crashMarsChance = 0.4, -- share of crash events that land on the home planet (Mars)
 }
 
+-- Six planets (Ryan, Dec 13): Mars in the centre (home), five more around it, each locked
+-- until you reach its level. heading = compass degrees (0 = north = world -Z, 90 = east =
+-- +X); dist = studs from Mars's axis; y = height of the centre. A locked planet pushes
+-- your ship away and its loot won't open.
+Game.Planets = {
+	{ key = "jovia", name = "Jovia", level = 25, heading = 0, dist = 4300, y = 450, size = 1600, color = "#D6AA78", kind = "gas" },
+	{ key = "frostara", name = "Frostara", level = 10, heading = 75, dist = 3500, y = 350, size = 900, color = "#BEE1F5", kind = "ice" },
+	{ key = "ember", name = "Ember", level = 5, heading = 180, dist = 3500, y = 150, size = 1000, color = "#AA4628", kind = "lava" },
+	{ key = "verdan", name = "Verdan", level = 15, heading = 245, dist = 3600, y = 300, size = 1100, color = "#469650", kind = "jungle" },
+	{ key = "crystalis", name = "Crystalis", level = 20, heading = 305, dist = 3800, y = 500, size = 800, color = "#7850BE", kind = "crystal" },
+}
+Game.PLANET_LOCK_MARGIN = 260 -- studs above the surface where a locked planet pushes you back
+
+function Game.planetPos(p: any): Vector3
+	local a = math.rad(p.heading)
+	return Vector3.new(math.sin(a) * p.dist, p.y, -math.cos(a) * p.dist)
+end
+
+-- The locked planet `pos` is near for a player of `level`, or nil.
+function Game.lockedPlanetAt(pos: Vector3, level: number): any?
+	for _, p in Game.Planets do
+		if level < p.level and (pos - Game.planetPos(p)).Magnitude < p.size / 2 + Game.PLANET_LOCK_MARGIN then
+			return p
+		end
+	end
+	return nil
+end
+
 -- Farther = better loot (Ryan, Dec 12). Mars and the stations are the home area; loot gets
 -- better the farther out you fly (belt a little, moons more, Ice Moon and Ember most).
 -- zone 0 = home, 1 = the far edge. At zone z a crate gets: an extra item with chance z,
@@ -88,7 +116,7 @@ Game.Events = {
 -- and Blueprint tier odds (T3-T5) times 1 + z * blueprintBoost.
 Game.Loot = {
 	homeRadius = 600, -- studs from the planet's axis: inside this is home (zone 0)
-	farRadius = 3600, -- zone 1 (Ember)
+	farRadius = 4000, -- zone 1 (the outer planets)
 	materialUp = 0.4,
 	partUpZone = 0.65,
 	blueprintBoost = 3,

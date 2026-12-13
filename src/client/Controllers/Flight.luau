@@ -14,6 +14,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
 local Kit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Kit"))
 local HUD = require(script.Parent:WaitForChild("HUD"))
+local Game = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Game"))
+local State = require(script.Parent:WaitForChild("State"))
+local Toast = require(script.Parent:WaitForChild("Toast"))
+local lastLockToast = 0
 
 local Flight = {}
 local player = Players.LocalPlayer
@@ -136,6 +140,21 @@ local function step(dt: number)
 		delta = delta.Unit * maxStep
 	end
 	velocity += delta
+	-- level-locked planets push you back (Ryan, Dec 13)
+	local d = State.data()
+	local locked = Game.lockedPlanetAt(r.Position, (d and d.level) or 1)
+	if locked then
+		local out = (r.Position - Game.planetPos(locked)).Unit
+		local inward = velocity:Dot(out)
+		if inward < 0 then
+			velocity -= out * inward
+		end
+		velocity += out * 30 * dt * 4
+		if os.clock() - lastLockToast > 4 then
+			lastLockToast = os.clock()
+			Toast.show("Reach level " .. locked.level .. " to visit " .. locked.name .. "!", "bad")
+		end
+	end
 	lv.VectorVelocity = velocity
 
 	local speedFrac = if maxSpeed > 0 then math.clamp(velocity.Magnitude / maxSpeed, 0, 1) else 0

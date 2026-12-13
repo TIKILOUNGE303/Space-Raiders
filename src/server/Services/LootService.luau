@@ -295,6 +295,14 @@ local function onGrab(crate: Crate, player: Player)
 		Remotes.event("Notify"):FireClient(player, "Get out of your ship to open loot.", "bad")
 		return
 	end
+	-- planets locked by level (Ryan, Dec 13)
+	local box = crate.model.PrimaryPart
+	local data = S.Data.get(player)
+	local locked = box and Game.lockedPlanetAt(box.CFrame.Position, (data and data.level) or 1)
+	if locked then
+		Remotes.event("Notify"):FireClient(player, "Reach level " .. locked.level .. " to open loot on " .. locked.name .. "!", "bad")
+		return
+	end
 	-- opening loot at a guarded place wakes up the guards
 	if S.Drones and S.Drones.alert then
 		local box = crate.model.PrimaryPart
