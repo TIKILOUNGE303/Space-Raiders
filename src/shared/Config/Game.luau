@@ -152,7 +152,7 @@ Game.Areas = {
 	outpostRespawn = 720,
 	ruinsRespawn = 900,
 	cityRespawn = 780,
-	caveRespawn = 900,
+	caveRespawn = 1200, -- caves: 20 minutes (Ryan)
 	-- Crystal deposits are hard (Ryan, Dec 12: crystals are the rarest loot): you need a
 	-- Tier 2 blaster, it takes 3 long holds (5 s each) to crack one, you get 1 shard (25%
 	-- chance of 2), then it takes 6 minutes to grow back. Progress fades if you walk away.
