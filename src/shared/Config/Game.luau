@@ -205,6 +205,9 @@ Game.Farm = {
 		seed_voidpepper = { plant = "plant_voidpepper", minutes = 180 },
 	},
 	speedByTier = { 1, 1.25, 1.6, 2.1, 3 },
+	-- wild garden plots in cities: regrow time (minutes) and chance of a bonus seed per pick
+	wildMinutes = { 8, 14 },
+	wildSeedChance = 0.4,
 }
 
 -- Raiding other players' stations. Your station can only be raided while you're online.

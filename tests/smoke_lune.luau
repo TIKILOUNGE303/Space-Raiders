@@ -223,7 +223,7 @@ end
 do
 	local Loot = req(Services.LootService)
 	local POI = req(Services.POIService)
-	POI.init({ Loot = Loot, Data = { get = function() return nil end } })
+	POI.init({ Loot = Loot, Farm = req(Services.FarmService), Data = { get = function() return nil end } })
 	local markersF = game.Workspace:FindFirstChild("Markers")
 	local names = {}
 	for _, m in markersF:GetChildren() do table.insert(names, m.Name) end
@@ -280,6 +280,14 @@ do
 		end
 	end
 	print("cities:", #POI.cities, "building parts:", cityParts)
+	local gardens = 0
+	for _, d in game.Workspace:GetDescendants() do
+		if d.Name == "WildGarden" then
+			gardens += 1
+		end
+	end
+	print("wild gardens:", gardens)
+	assert(gardens >= 13, "every town and big city has wild gardens")
 	for _, c in POI.cities do
 		if c.radius then
 			for _, mdl in game.Workspace:GetDescendants() do

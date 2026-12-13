@@ -297,6 +297,117 @@ local function onPlot(owner: Player, i: number, who: Player)
 	FarmService.refresh(owner)
 end
 
+-- Wild gardens in cities (Ryan, Dec 13): small 2x2 plots where alien plants grow on their own.
+-- Anyone on foot can pick a ripe plant (into the bag, sometimes with a seed); a new sprout
+-- starts right away. Plants regrow in Game.Farm.wildMinutes.
+type WildCell = { seed: string, planted: number, secs: number, holder: Model, plant: Model?, stage: number, prompt: ProximityPrompt, cf: CFrame }
+local wildCells: { WildCell } = {}
+local WILD_SEEDS = { "seed_glowmoss", "seed_glowmoss", "seed_glowmoss", "seed_starbloom", "seed_starbloom", "seed_voidpepper" }
+local wildRng = Random.new()
+
+local function wildSecs(): number
+	local m = Game.Farm.wildMinutes or { 8, 14 }
+	return wildRng:NextNumber(m[1], m[2]) * 60
+end
+
+local function wildGrowth(c: WildCell): number
+	return math.clamp((os.time() - c.planted) / c.secs, 0, 1)
+end
+
+local function wildRefresh(c: WildCell)
+	local g = wildGrowth(c)
+	local stage = if g >= 1 then 4 elseif g >= 0.5 then 3 elseif g >= 0.15 then 2 else 1
+	if stage ~= c.stage then
+		c.stage = stage
+		if c.plant then
+			c.plant:Destroy()
+		end
+		local ok, m = pcall(plantModel, c.seed, c.cf, g)
+		if ok and m then
+			m.Parent = c.holder
+			c.plant = m
+		end
+	end
+	local def = Items.byId[((Game.Farm.seeds :: any)[c.seed] or {}).plant or ""]
+	if g >= 1 then
+		c.prompt.ActionText = "Pick"
+		c.prompt.ObjectText = "Wild " .. (if def then def.name else "plant")
+		c.prompt.Enabled = true
+	else
+		c.prompt.Enabled = false
+	end
+end
+
+local function wildPick(c: WildCell, who: Player)
+	if wildGrowth(c) < 1 or not S then
+		return
+	end
+	local data = S.Data.get(who)
+	local seed = (Game.Farm.seeds :: any)[c.seed]
+	if not data or not seed then
+		return
+	end
+	if CargoGrid.add(data.backpack, S.Data.backpackRows(data), seed.plant, 1) == 0 then
+		notify(who, "Your bag is full!", "bad")
+		return
+	end
+	local def = Items.byId[seed.plant] :: Items.ItemDef
+	local extra = ""
+	if wildRng:NextNumber() < (Game.Farm.wildSeedChance or 0.4) and CargoGrid.add(data.backpack, S.Data.backpackRows(data), c.seed, 1) > 0 then
+		extra = " and a seed"
+	end
+	notify(who, "Picked a " .. def.name .. extra .. "!", "good")
+	S.Data.push(who)
+	c.seed = WILD_SEEDS[wildRng:NextInteger(1, #WILD_SEEDS)]
+	c.planted = os.time()
+	c.secs = wildSecs()
+	c.stage = -1
+	wildRefresh(c)
+end
+
+-- A 2x2 garden plot at `cf` (ground level, centre), about 10 x 10 studs. Some plants start ripe.
+function FarmService.wildPlot(parent: Instance, cf: CFrame)
+	local m = Instance.new("Model")
+	m.Name = "WildGarden"
+	m.Parent = parent
+	piece(m, "Part", Vector3.new(10.4, 0.8, 10.4), cf * CFrame.new(0, 0.2, 0), Color3.fromRGB(70, 56, 44), Enum.Material.Wood)
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			local ccf = cf * CFrame.new(sx * 2.5, 0.65, sz * 2.5)
+			local soil = piece(m, "Part", Vector3.new(4.4, 0.3, 4.4), ccf, Color3.fromRGB(58, 40, 30), Enum.Material.Ground)
+			local att = Instance.new("Attachment")
+			att.Position = Vector3.new(0, 1.5, 0)
+			att.Parent = soil
+			local pp = Instance.new("ProximityPrompt")
+			pp.RequiresLineOfSight = false
+			pp.MaxActivationDistance = 8
+			pp.HoldDuration = 0.5
+			pp:SetAttribute("OnFoot", true)
+			pp.Parent = att
+			local holder = Instance.new("Model")
+			holder.Name = "Cell"
+			holder.Parent = m
+			local secs = wildSecs()
+			local c: WildCell = {
+				seed = WILD_SEEDS[wildRng:NextInteger(1, #WILD_SEEDS)],
+				planted = os.time() - math.floor(secs * wildRng:NextNumber(0, 1.3)),
+				secs = secs,
+				holder = holder,
+				plant = nil,
+				stage = -1,
+				prompt = pp,
+				cf = ccf * CFrame.new(0, 0.15, 0),
+			}
+			pp.Triggered:Connect(function(who: Player)
+				pcall(wildPick, c, who)
+			end)
+			table.insert(wildCells, c)
+			wildRefresh(c)
+		end
+	end
+	return m
+end
+
 -- (Re)builds the plot prompts for a player's station (after spawn or rebuild).
 function FarmService.setup(owner: Player)
 	local info = S.Station.get(owner)
@@ -362,6 +473,14 @@ function FarmService.grownCount(owner: Player): number
 end
 
 function FarmService.init(services: any)
+	task.spawn(function()
+		while true do
+			task.wait(5)
+			for _, c in wildCells do
+				pcall(wildRefresh, c)
+			end
+		end
+	end)
 	S = services
 	Players.PlayerRemoving:Connect(function(p)
 		views[p] = nil
