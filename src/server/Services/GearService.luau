@@ -427,7 +427,7 @@ function GearService.use(player: Player, id: any, aim: any): (boolean, string?)
 	-- shots start at the muzzle: the imported guns sit lower and shorter than the built-in
 	-- one (Ryan, Dec 13: the shot came out too high)
 	local imported = (tool :: Tool):GetAttribute("Imported") == true
-	local muzzle = if imported then CFrame.new(0, 0.4, -2.15) else CFrame.new(0, 0.8, -2.4)
+	local muzzle = if imported then CFrame.new(0, 0.4, if id == "scatter" then -1.85 else -2.15) else CFrame.new(0, 0.8, -2.4)
 	local from = if h then (h.CFrame * muzzle).Position else head.CFrame.Position
 
 	if id == "blaster" or id == "scatter" then
