@@ -1318,9 +1318,9 @@ local function city(parent: Instance, top: Vector3, name: string, style: string,
 			table.insert(allSpots, p2)
 		end
 	end
-	-- 4-5 chests in random buildings and floors
+	-- 7-9 chests in random buildings and floors
 	local chosen = {}
-	for _ = 1, math.min(#allSpots, rng:NextInteger(4, 5)) do
+	for _ = 1, math.min(#allSpots, rng:NextInteger(7, 9)) do
 		table.insert(chosen, table.remove(allSpots, rng:NextInteger(1, #allSpots)) :: Vector3)
 	end
 	areaLoot(chosen, m, "city", Game.Areas.cityRespawn, name .. " Chest", 3)
@@ -1572,9 +1572,9 @@ local function buildMegaCity(c: any)
 			end)
 		end
 	end
-	-- chests in 16 random spots, guards round the city
+	-- chests in 45 random spots (Ryan, Dec 13: 16 was too few), guards round the city
 	local chosen = {}
-	for _ = 1, math.min(16, #spots) do
+	for _ = 1, math.min(45, #spots) do
 		table.insert(chosen, table.remove(spots, rng:NextInteger(1, #spots)) :: Vector3)
 	end
 	areaLoot(chosen, m, "city", Game.Areas.cityRespawn, c.name .. " Chest", 3)
