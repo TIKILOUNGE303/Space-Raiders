@@ -151,6 +151,10 @@ Game.Loot = {
 	crashCommonCrates = 7, -- crash sites: the gold cache plus this many common crates
 }
 
+-- Coins in loot boxes (Ryan, Dec 13): a stack of 50-250 coins in some boxes, paid straight
+-- into your coins when you open the box.
+Game.LootCoins = { chance = 0.35, min = 50, max = 250 }
+
 -- Blueprint T3-T5 boost (Ryan, Dec 13: same ladder as T6, but gentler).
 -- Follows the place's T6 odds: Mars x1, Ember x1.17, Frostara x1.43,
 -- Verdan x1.9, Crystalis x2.3, Jovia x3.1.
