@@ -472,7 +472,7 @@ function LootService.addArea(spots: { CFrame }, tableName: string, respawn: numb
 			label = label,
 			onTaken = function()
 				taken[i] = nil
-				task.delay(respawn * rng:NextNumber(0.8, 1.2), function()
+				task.delay(respawn * rng:NextNumber(1, 1.15), function()
 					local free = {}
 					for k = 1, #spots do
 						if not taken[k] then
