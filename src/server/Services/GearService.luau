@@ -478,19 +478,35 @@ function GearService.use(player: Player, id: any, aim: any): (boolean, string?)
 				end
 			end)
 		end)
-		local arc = Instance.new("Part")
-		arc.Name = "SwordArc"
-		arc.Anchored = true
-		arc.CanCollide = false
-		arc.CanQuery = false
-		arc.CanTouch = false
-		arc.Material = Enum.Material.Neon
-		arc.Color = glow
-		arc.Transparency = 0.4
-		arc.Size = Vector3.new(st.reach * 1.2, 0.15, st.reach * 0.6)
-		arc.CFrame = CFrame.lookAt(here, here + look) * CFrame.new(0, 0.5, -st.reach * 0.45)
-		arc.Parent = workspace
-		Debris:AddItem(arc, 0.12)
+		-- a curved slash trail (Ryan, Dec 13: the old flat block looked like a square): thin
+		-- glowing slivers along an arc, swept right to left, each fading out
+		local radius = st.reach * 0.75
+		local center = CFrame.lookAt(here, here + look) * CFrame.new(0, 0.6, 0) * CFrame.Angles(0, 0, math.rad(-20))
+		local SEGS = 9
+		local span = math.rad(130)
+		local chord = 2 * radius * math.sin(span / SEGS / 2) + 0.15
+		for k = 0, SEGS - 1 do
+			local a = -span / 2 + (k + 0.5) / SEGS * span
+			local sliver = Instance.new("Part")
+			sliver.Name = "SwordArc"
+			sliver.Anchored = true
+			sliver.CanCollide = false
+			sliver.CanQuery = false
+			sliver.CanTouch = false
+			sliver.CastShadow = false
+			sliver.Material = Enum.Material.Neon
+			sliver.Color = glow
+			sliver.Transparency = 0.25 + 0.4 * math.abs(a) / (span / 2)
+			sliver.Size = Vector3.new(chord, 0.12, 0.35 + 0.35 * (1 - math.abs(a) / (span / 2)))
+			sliver.CFrame = center * CFrame.Angles(0, -a, 0) * CFrame.new(0, 0, -radius)
+			task.delay(k * 0.012, function()
+				sliver.Parent = workspace
+				pcall(function()
+					game:GetService("TweenService"):Create(sliver, TweenInfo.new(0.16), { Transparency = 1 }):Play()
+				end)
+				Debris:AddItem(sliver, 0.2)
+			end)
+		end
 		local result = "miss"
 		for _, f in foes(player) do
 			local to = f.pos - here
