@@ -512,7 +512,7 @@ local function die(d: Drone)
 	end
 	if d.respawn then
 		local home, tier, kind = d.home, d.tier, d.kind
-		task.delay(if kind == "cannon" then D.cannonRespawn else D.respawn, function()
+		task.delay((if kind == "cannon" then D.cannonRespawn else D.respawn) * (1 + math.random() * 0.2), function()
 			spawnDrone(home, tier, true, kind)
 		end)
 	end

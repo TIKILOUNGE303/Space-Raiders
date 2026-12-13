@@ -261,7 +261,7 @@ Game.Drones = {
 	cannonDamage = { 8, 14, 20 },
 	cannonRange = { 300, 400, 500 },
 	cannonInterval = 1.6,
-	cannonRespawn = 300, -- only drones this tier and up shoot ships (lower tiers: players on foot only)
+	cannonRespawn = 480, -- only drones this tier and up shoot ships (lower tiers: players on foot only)
 	-- melee drones: fly right at players on foot and bump them (fight back with the sword!)
 	meleeEvery = 3, -- every 3rd guard drone is a melee drone
 	meleeDamage = { 10, 15, 22 },
@@ -270,7 +270,7 @@ Game.Drones = {
 	meleeLeash = 60, -- chases a bit further from home than shooters
 	meleeSpeed = { 3.0, 3.6, 4.2 }, -- how fast they close in (shooters use 1.5)
 	leash = 45, -- never chases further than this from home
-	respawn = 120,
+	respawn = 300, -- guards come back after 5-6 min (Ryan, Dec 13: was 2 min, too fast)
 	xp = { 20, 45, 90 },
 	loot = { "outpost", "cave", "ruins" },
 }
