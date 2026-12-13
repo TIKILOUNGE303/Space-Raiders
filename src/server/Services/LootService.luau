@@ -37,12 +37,12 @@ local TRIM = Color3.fromRGB(28, 29, 32)
 
 -- Picks the part for a Blueprint: mostly T2-T3, rarely higher. T6 is ~1 in a million.
 -- `boost` (1 = normal) multiplies the T3-T5 odds far from home; T6 stays 1 in a million.
-local function rollBlueprint(boost: number?): string
+local function rollBlueprint(boost: number?, t6odds: number?): string
 	local b = boost or 1
 	local roll = rng:NextNumber()
 	local tier = 2
-	if roll < 0.000001 then
-		tier = 6 -- 1 in a million
+	if roll < 1 / (t6odds or Game.T6_HOME) then
+		tier = 6 -- 1 in 5 million at home, better farther out (Game.t6Odds)
 	elseif roll < 0.001 * b then
 		tier = 5 -- 1 in 1,000
 	elseif roll < 0.02 * b then
@@ -113,7 +113,7 @@ local function rollContents(tableName: string?, pos: Vector3?): { Content }
 						table.insert(out, { id = "metal_1", n = rng:NextInteger(1, 3) })
 					else
 						gotBlueprint = true
-						table.insert(out, { id = "bp_copy", n = 1, data = rollBlueprint(1 + zone * L.blueprintBoost) })
+						table.insert(out, { id = "bp_copy", n = 1, data = rollBlueprint(1 + zone * L.blueprintBoost, Game.t6Odds(pos)) })
 					end
 				elseif l.id == "paint_can" then
 					-- about 1 in 2 million cans holds a special paint (each of gradient, print, rainbow)
