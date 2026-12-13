@@ -123,6 +123,19 @@ function GearService.makeTool(id: string, tier: number): Tool?
 			art:PivotTo(handle.CFrame * CFrame.new(0, 0.4, -sz.Z * 0.3))
 		else
 			art:PivotTo(handle.CFrame * CFrame.new(0, 0.35, -sz.Z * 0.3))
+			-- guns: the glowing muzzle/cells sit toward the front; if the model came in the
+			-- other way round, turn it (Ryan's Dec 13 blasters were backwards)
+			local sum, n = Vector3.zero, 0
+			for _, p in art:GetDescendants() do
+				if p:IsA("BasePart") and string.find(string.lower(p.Name), "light") then
+					sum += p.CFrame.Position
+					n += 1
+				end
+			end
+			local pivot = art:GetPivot()
+			if n > 0 and pivot:PointToObjectSpace(sum / n).Z > 0 then
+				art:PivotTo(pivot * CFrame.Angles(0, math.pi, 0))
+			end
 		end
 		tool:SetAttribute("Imported", true)
 		weld(handle, art.PrimaryPart)
@@ -222,7 +235,8 @@ function GearService.attachPack(player: Player, character: Model)
 			table.insert(hide, p)
 		end
 	end
-	pcall(WorldArt.skin, pack, "Jetpack_T" .. tier, back * CFrame.new(0, 0, 0.15), Vector3.new(3.2, 2.9, 1.55) * 0.6, hide, glow, torso)
+	-- the imported packs come in facing the other way (flat backplate must touch the back)
+	pcall(WorldArt.skin, pack, "Jetpack_T" .. tier, back * CFrame.new(0, 0, 0.15) * CFrame.Angles(0, math.pi, 0), Vector3.new(3.2, 2.9, 1.55) * 0.6, hide, glow, torso)
 	pack.Parent = character
 end
 
