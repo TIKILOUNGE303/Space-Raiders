@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Items = require(Shared:WaitForChild("Config"):WaitForChild("Items"))
 local Util = require(Shared:WaitForChild("Util"))
+local ItemIcons = require(Shared:WaitForChild("ItemIcons"))
 local Kit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Kit"))
 local State = require(script.Parent:WaitForChild("State"))
 
@@ -50,7 +51,17 @@ function HUD.init()
 	Kit.padding(10).Parent = wallet
 	Kit.list(Enum.FillDirection.Vertical, 4).Parent = wallet
 	local coins = Kit.label("Coins 0", { Font = T.bold, TextSize = 20, TextColor3 = T.gold, LayoutOrder = 1, Parent = wallet })
-	local crystals = Kit.label("Crystals 0", { Font = T.bold, TextSize = 18, TextColor3 = T.crystal, LayoutOrder = 2, Parent = wallet })
+	-- crystals row with the purple gem icon (Ryan, Dec 13)
+	local crystalRow = Kit.new("Frame", { Size = UDim2.new(1, 0, 0, 24), BackgroundTransparency = 1, LayoutOrder = 2, Parent = wallet })
+	local gem = Kit.new("ImageLabel", { Size = UDim2.fromOffset(24, 24), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit, Parent = crystalRow })
+	local crystals = Kit.label("Crystals 0", { Font = T.bold, TextSize = 18, TextColor3 = T.crystal, Position = UDim2.fromOffset(30, 0), Size = UDim2.new(1, -30, 1, 0), Parent = crystalRow })
+	local function gemIcon()
+		local img = ItemIcons.get("crystal_shard")
+		gem.Image = img or ""
+		gem.Visible = img ~= nil
+		crystals.Position = if img then UDim2.fromOffset(30, 0) else UDim2.fromOffset(0, 0)
+	end
+	gemIcon()
 	local level = Kit.label("Loading your save...", { TextSize = 14, TextColor3 = T.dim, LayoutOrder = 3, Parent = wallet })
 
 	-- menu buttons (right side)
@@ -140,6 +151,9 @@ function HUD.init()
 		local d = p.data
 		coins.Text = "Coins  " .. Util.formatNumber(d.coins)
 		crystals.Text = "Crystals  " .. Util.formatNumber(d.crystals)
+		if gem.Image == "" then
+			gemIcon()
+		end
 		level.Text = string.format("Level %d   (%d / %d xp)", d.level, d.xp, d.level * 100)
 		local used = 0
 		local bag = d.backpack or d.cargo

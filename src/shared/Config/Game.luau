@@ -153,7 +153,7 @@ Game.Loot = {
 
 -- Coins in loot boxes (Ryan, Dec 13): a stack of 50-250 coins in some boxes, paid straight
 -- into your coins when you open the box.
-Game.LootCoins = { chance = 0.35, min = 50, max = 250 }
+Game.LootCoins = { chance = 0.05, min = 50, max = 250 } -- about 1 in 20 boxes (Ryan)
 
 -- Blueprint T3-T5 boost (Ryan, Dec 13: same ladder as T6, but gentler).
 -- Follows the place's T6 odds: Mars x1, Ember x1.17, Frostara x1.43,
