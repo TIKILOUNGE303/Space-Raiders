@@ -626,16 +626,17 @@ local function surfaceY(body: any, x: number, z: number): number
 	if not body.flatTop then
 		return base
 	end
+	local F = body.flat or FLAT
 	local r = Vector2.new(x - body.pos.X, z - body.pos.Z).Magnitude
-	if r >= FLAT.r1 then
+	if r >= F.r1 then
 		return base
 	end
 	local top = body.pos.Y + body.size / 2
-	local dome = top - (FLAT.dome - math.sqrt(FLAT.dome * FLAT.dome - r * r))
-	if r <= FLAT.r0 then
+	local dome = top - (F.dome - math.sqrt(F.dome * F.dome - r * r))
+	if r <= F.r0 then
 		return math.max(base, dome)
 	end
-	local t = (r - FLAT.r0) / (FLAT.r1 - FLAT.r0)
+	local t = (r - F.r0) / (F.r1 - F.r0)
 	t = t * t * (3 - 2 * t)
 	return math.max(base, dome * (1 - t) + base * t)
 end
@@ -644,6 +645,16 @@ local MARS_BODY = { pos = Vector3.new(0, Game.World.planetCenterY, 0), size = Ga
 for _, c in Game.MegaCities do
 	if c.planet ~= "mars" and POIService.BODIES[c.planet] then
 		POIService.BODIES[c.planet].flatTop = true
+	end
+end
+-- The smaller rocky planets get the same gentle top, sized to the planet (Ryan, Dec 13: they
+-- had too much up-and-down). The gas giant Jovia stays round (its rigs float).
+for _, key in { "ember", "crystalis" } do
+	local b = POIService.BODIES[key]
+	if b then
+		local R = b.size / 2
+		b.flatTop = true
+		b.flat = { r0 = math.min(FLAT.r0, R * 0.62), r1 = math.min(FLAT.r1, R * 0.95), dome = FLAT.dome }
 	end
 end
 
@@ -658,6 +669,8 @@ local TERRAIN_LOOK = {
 	mars = { mat = Enum.Material.Ground, color = Color3.fromRGB(176, 92, 56) },
 	frostara = { mat = Enum.Material.Snow, color = Color3.fromRGB(225, 238, 248) },
 	verdan = { mat = Enum.Material.Grass, color = Color3.fromRGB(80, 140, 64) },
+	ember = { mat = Enum.Material.Basalt, color = Color3.fromRGB(96, 52, 38) },
+	crystalis = { mat = Enum.Material.Glacier, color = Color3.fromRGB(120, 90, 190) },
 } :: { [string]: { mat: Enum.Material, color: Color3 } }
 local function flattenTop(key: string, body: any)
 	local look = TERRAIN_LOOK[key] or TERRAIN_LOOK.mars
@@ -666,9 +679,10 @@ local function flattenTop(key: string, body: any)
 		terrain:SetMaterialColor(look.mat, look.color)
 	end)
 	local step = 16
-	for x = -FLAT.r1, FLAT.r1, step do
-		for z = -FLAT.r1, FLAT.r1, step do
-			if x * x + z * z < FLAT.r1 * FLAT.r1 then
+	local r1 = (body.flat or FLAT).r1
+	for x = -r1, r1, step do
+		for z = -r1, r1, step do
+			if x * x + z * z < r1 * r1 then
 				local wx, wz = body.pos.X + x, body.pos.Z + z
 				local lo = sphereY(body, wx, wz) - 8
 				local hi = surfaceY(body, wx, wz)
@@ -686,6 +700,11 @@ local function buildFlatTops()
 	for _, c in Game.MegaCities do
 		if c.planet ~= "mars" then
 			flattenTop(c.planet, POIService.BODIES[c.planet])
+		end
+	end
+	for _, key in { "ember", "crystalis" } do
+		if POIService.BODIES[key] then
+			flattenTop(key, POIService.BODIES[key])
 		end
 	end
 end
@@ -891,6 +910,7 @@ local function buildEmber()
 	for _ = 1, 8 do
 		local dir = Vector3.new(rng:NextNumber(-0.5, 0.5), 1, rng:NextNumber(-0.5, 0.5)).Unit
 		local pos = b.pos + dir * (b.size / 2 - 1)
+		pos = Vector3.new(pos.X, math.max(pos.Y, surfaceY(b, pos.X, pos.Z) + 0.5), pos.Z)
 		part(m, { Name = "Lava", Size = Vector3.new(2, rng:NextNumber(30, 70), 6), CFrame = CFrame.lookAt(pos, pos + dir) * CFrame.Angles(math.rad(90), 0, rng:NextNumber(0, 6)), Color = Color3.fromRGB(255, 110, 30), Material = Enum.Material.Neon, CanCollide = false })
 	end
 	local top = pad(m, b, 170, Color3.fromRGB(110, 60, 40))
