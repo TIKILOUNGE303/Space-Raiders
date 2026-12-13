@@ -1024,7 +1024,7 @@ local function wallPiece(parent: Instance, cf: CFrame, kind: string, style: stri
 		block(0, CITY_STORY)
 	end
 	local names = { door = "WallDoor", window = "WallWindow", wall = "Wall" }
-	skin(parent, { "City_" .. style .. "_" .. names[kind] }, cf * CFrame.new(0, CITY_STORY / 2, 0), Vector3.new(CITY_SEG, CITY_STORY, 1), pieces)
+	skin(parent, { "City_" .. style .. "_" .. names[kind] }, cf * CFrame.new(0, CITY_STORY / 2, 0), Vector3.new(CITY_SEG, CITY_STORY, 1), pieces, st.wall)
 end
 
 -- A building: `w` x `d` studs (multiples of 4), `stories` tall, front door facing -Z.
@@ -1081,7 +1081,8 @@ local function cityBuilding(parent: Instance, bcf: CFrame, w: number, d: number,
 		if s < stories - 1 then
 			local rcf = bcf * CFrame.new(w / 2 - 3, y + CITY_STORY / 2, d / 2 - 8) * CFrame.Angles(0, math.pi, 0)
 			local ramp = part(m, { ClassName = "WedgePart", Name = "Ramp", Size = Vector3.new(4, CITY_STORY, 14), CFrame = rcf, Color = st.trim, Material = Enum.Material.DiamondPlate })
-			skin(m, { "City_" .. style .. "_Stairs" }, rcf, Vector3.new(4, CITY_STORY, 14), { ramp })
+			-- the kit's stairs climb toward their own back, the ramp toward its front: turn the art
+			skin(m, { "City_" .. style .. "_Stairs" }, rcf * CFrame.Angles(0, math.pi, 0), Vector3.new(4, CITY_STORY, 14), { ramp }, st.trim)
 		end
 		-- a chest spot on this floor (left half, clear of the ramp)
 		local cx = rng:NextNumber(-w / 2 + 2.5, w / 2 - 9)
@@ -1099,7 +1100,7 @@ local function cityBuilding(parent: Instance, bcf: CFrame, w: number, d: number,
 			for s = 0, if cornerArt then stories - 1 else 0 do
 				local h = if cornerArt then CITY_STORY else top
 				local post = part(m, { Name = "Corner", Size = Vector3.new(1.4, h, 1.4), CFrame = bcf * CFrame.new(sx * w / 2, s * CITY_STORY + h / 2, sz * d / 2), Color = st.trim, Material = Enum.Material.Metal })
-				skin(m, { "City_" .. style .. "_Corner" }, post.CFrame, post.Size, { post })
+				skin(m, { "City_" .. style .. "_Corner" }, post.CFrame, post.Size, { post }, st.trim)
 			end
 		end
 	end

@@ -13,6 +13,9 @@ local YAW_BY_NAME: { [string]: number } = {}
 
 local function slotOf(name: string): string?
 	local n = string.lower(name):gsub("%.%d+$", "")
+	if n == "bounds" then
+		return "bounds" -- some kits name it just "Bounds"
+	end
 	for _, slot in { "main", "accent", "trim", "light", "glass", "bounds" } do
 		if n:sub(-#slot - 1) == "_" .. slot then
 			return slot
