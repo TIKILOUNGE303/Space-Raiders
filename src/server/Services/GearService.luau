@@ -61,6 +61,15 @@ local ART_SIZE = {
 	scanner = Vector3.new(0.9, 1.0, 1.1),
 }
 
+-- Colors for imported gear art (it comes in plain gray): a bright shell, the tier colour on
+-- the accents, dark trim. T5-T6 get a dark shell so their gold/red really shows.
+function GearService.colors(tier: number): { main: Color3, accent: Color3, trim: Color3 }
+	local glow = Color3.fromHex(Gear.TIER_GLOW[tier] or "#FFFFFF")
+	local shell = if tier >= 5 then Color3.fromRGB(52, 54, 64) elseif tier >= 3 then Color3.fromRGB(205, 212, 226) else Color3.fromRGB(232, 234, 240)
+	local accent = if tier == 1 then Color3.fromRGB(230, 130, 50) else glow:Lerp(Color3.new(0, 0, 0), 0.25)
+	return { main = shell, accent = accent, trim = Color3.fromRGB(38, 42, 50) }
+end
+
 function GearService.makeTool(id: string, tier: number): Tool?
 	local def = Gear.byId[id]
 	if not def or def.kind == "pack" then
@@ -137,6 +146,7 @@ function GearService.makeTool(id: string, tier: number): Tool?
 				art:PivotTo(pivot * CFrame.Angles(0, math.pi, 0))
 			end
 		end
+		WorldArt.paint(art, GearService.colors(tier))
 		tool:SetAttribute("Imported", true)
 		weld(handle, art.PrimaryPart)
 		art.Name = "Model"
@@ -236,7 +246,10 @@ function GearService.attachPack(player: Player, character: Model)
 		end
 	end
 	-- the imported packs come in facing the other way (flat backplate must touch the back)
-	pcall(WorldArt.skin, pack, "Jetpack_T" .. tier, back * CFrame.new(0, 0, 0.15) * CFrame.Angles(0, math.pi, 0), Vector3.new(3.2, 2.9, 1.55) * 0.6, hide, glow, torso)
+	local ok, art = pcall(WorldArt.skin, pack, "Jetpack_T" .. tier, back * CFrame.new(0, 0, 0.15) * CFrame.Angles(0, math.pi, 0), Vector3.new(3.2, 2.9, 1.55) * 0.6, hide, glow, torso)
+	if ok and art then
+		WorldArt.paint(art, GearService.colors(tier))
+	end
 	pack.Parent = character
 end
 

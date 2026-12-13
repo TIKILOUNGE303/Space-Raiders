@@ -199,6 +199,20 @@ end
 -- Places the art at `cf` (box centre), hides the `hide` parts (they keep collisions and
 -- prompts), and welds the art to `weldTo` when that part moves (turret heads, characters).
 -- Returns the art, or nil when there's no imported model (built-in look stays).
+-- Recolor an art copy's slots: { main, accent, trim } (any can be left out). For gear art,
+-- which comes in plain gray (Ryan, Dec 13).
+function WorldArt.paint(art: Instance, colors: { main: Color3?, accent: Color3?, trim: Color3? })
+	for _, d in art:GetDescendants() do
+		if d:IsA("BasePart") then
+			local slot = slotOf(d.Name)
+			local c = if slot == "main" then colors.main elseif slot == "accent" then colors.accent elseif slot == "trim" then colors.trim else nil
+			if c then
+				d.Color = c
+			end
+		end
+	end
+end
+
 function WorldArt.skin(parent: Instance, name: string, cf: CFrame, size: Vector3?, hide: { BasePart }, light: Color3?, weldTo: BasePart?, main: Color3?): Model?
 	local art = WorldArt.clone(name, { size = size, light = light, anchored = weldTo == nil, main = main })
 	if not art then
