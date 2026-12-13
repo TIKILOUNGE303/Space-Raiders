@@ -482,7 +482,7 @@ local function drawGrid(col: Column, hold: any, rows: number): number
 	end
 	if col.name == "loot" then
 		local l = State.profile and State.profile.loot
-		col.title.Text = (if l and l.label then string.upper(l.label) else "LOOT BOX") .. "  (tap to take)"
+		col.title.Text = (if l and l.label then string.upper(l.label) else "LOOT BOX") .. "  (tap to take, drag in to swap)"
 	else
 		col.title.Text = string.format("%s  %d/%d", TITLES[col.name], used(hold), rows * cols)
 	end
@@ -580,11 +580,12 @@ local function drawInfo(d: any, visible: { [string]: boolean })
 				act("lock", s.kind, s.index, owner, slot)
 			end, Color3.fromRGB(60, 50, 14))
 		end
-		local targets: { string } = { "bag", "ship", "vault", "crate" }
+		local targets: { string } = { "bag", "ship", "vault", "crate", "loot" }
 		for i, target in targets do
-			local allowed = s.kind ~= "loot" or table.find({ "bag", "ship" }, target) ~= nil
+			local allowed = (s.kind ~= "loot" or table.find({ "bag", "ship" }, target) ~= nil)
+				and (target ~= "loot" or s.kind == "bag" or s.kind == "ship")
 			if allowed and target ~= s.kind and visible[target] and (target ~= "vault" or def.vaultable) then
-				btn("To " .. (if target == "bag" then "Bag" elseif target == "ship" then "Ship" elseif target == "crate" then "Crate" else "Vault"), 10 + i, function()
+				btn("To " .. (if target == "bag" then "Bag" elseif target == "ship" then "Ship" elseif target == "crate" then "Crate" elseif target == "loot" then "Loot Box" else "Vault"), 10 + i, function()
 					act("transfer", s.kind, s.index, target)
 				end, Color3.fromRGB(20, 50, 80))
 			end

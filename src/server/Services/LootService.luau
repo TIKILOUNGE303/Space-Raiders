@@ -272,6 +272,8 @@ local function crateHold(crate: Crate): (any, number)
 			end
 		end
 		if ok or rows == 10 then
+			-- one spare row so you can drop something in to swap (Ryan, Dec 13)
+			rows = math.min(rows + 1, 10)
 			crate.hold, crate.rows = hold, rows
 			return hold, rows
 		end

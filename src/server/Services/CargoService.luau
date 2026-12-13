@@ -130,8 +130,10 @@ actions.transfer = function(player, data, fromName, index, toName, pos)
 	if not e then
 		return false, "Nothing there"
 	end
-	if toName == "loot" then
-		return false, "Loot boxes are take-only."
+	-- you can put things back in an open loot box to swap for other loot (Ryan, Dec 13),
+	-- from your bag or ship hold
+	if toName == "loot" and fromName ~= "bag" and fromName ~= "ship" then
+		return false, "Put things in the loot box from your bag or ship."
 	end
 	if toName == "vault" then
 		local def = Items.byId[e.id]
@@ -511,7 +513,7 @@ function CargoService.init(services: any)
 			end
 			S.Data.push(player)
 			S.Ship.updateStats(player)
-			if S.Loot and (a == "loot" or action == "takeAll") then
+			if S.Loot and (a == "loot" or c == "loot" or action == "takeAll") then
 				pcall(S.Loot.afterChange, player)
 			end
 		end
