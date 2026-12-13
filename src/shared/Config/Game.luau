@@ -149,15 +149,22 @@ end
 -- better the farther out you fly (belt a little, moons more, Ice Moon and Ember most).
 -- zone 0 = home, 1 = the far edge. At zone z a crate gets: an extra item with chance z,
 -- materials one tier better with chance z * materialUp, found parts +1 tier from z >= 0.65,
--- and Blueprint tier odds (T3-T5) times 1 + z * blueprintBoost.
+-- (Blueprint T3-T5 odds now follow Game.tierBoost, the per-place ladder.)
 Game.Loot = {
 	homeRadius = 600, -- studs from the planet's axis: inside this is home (zone 0)
 	farRadius = 4000, -- zone 1 (the outer planets)
 	materialUp = 0.4,
 	partUpZone = 0.65,
-	blueprintBoost = 3,
+	blueprintBoost = 3, -- unused since Dec 13 (see Game.tierBoost)
 	crashCommonCrates = 7, -- crash sites: the gold cache plus this many common crates
 }
+
+-- Blueprint T3-T5 boost (Ryan, Dec 13: same ladder as T6, but gentler).
+-- Follows the place's T6 odds: Mars x1, Ember x1.17, Frostara x1.43,
+-- Verdan x1.9, Crystalis x2.3, Jovia x3.1.
+function Game.tierBoost(pos: Vector3?): number
+	return (Game.T6_HOME / Game.t6Odds(pos)) ^ 0.7
+end
 
 function Game.lootZone(pos: Vector3?): number
 	if not pos then

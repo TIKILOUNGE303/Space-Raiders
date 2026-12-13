@@ -113,7 +113,7 @@ local function rollContents(tableName: string?, pos: Vector3?): { Content }
 						table.insert(out, { id = "metal_1", n = rng:NextInteger(1, 3) })
 					else
 						gotBlueprint = true
-						table.insert(out, { id = "bp_copy", n = 1, data = rollBlueprint(1 + zone * L.blueprintBoost, Game.t6Odds(pos)) })
+						table.insert(out, { id = "bp_copy", n = 1, data = rollBlueprint(Game.tierBoost(pos), Game.t6Odds(pos)) })
 					end
 				elseif l.id == "paint_can" then
 					-- about 1 in 2 million cans holds a special paint (each of gradient, print, rainbow)
