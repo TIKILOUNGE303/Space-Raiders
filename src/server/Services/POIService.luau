@@ -294,7 +294,10 @@ end
 local function deposit(parent: Instance, cf: CFrame)
 	local m = Instance.new("Model")
 	m.Name = "CrystalDeposit"
-	local colors = { Color3.fromRGB(212, 107, 255), Color3.fromRGB(80, 230, 255) }
+	local tier = Game.depositTier(cf.Position, rng:NextNumber())
+	local T = Game.Deposits[tier]
+	m:SetAttribute("Tier", tier)
+	local colors = { Color3.fromHex(T.colors[1]), Color3.fromHex(T.colors[2]) }
 	local crystals: { BasePart } = {}
 	local base = part(m, { Name = "Base", Size = Vector3.new(4, 1.2, 4), CFrame = cf, Color = DARK, Material = Enum.Material.Basalt })
 	local artGlow: { BasePart } = {}
@@ -314,6 +317,14 @@ local function deposit(parent: Instance, cf: CFrame)
 	table.insert(hideAll, base)
 	local art = skin(m, { "POI_CrystalCluster" }, cf * CFrame.new(0, 1.9, 0), Vector3.new(4, 5, 4), hideAll)
 	if art then
+		-- imported art: tint its glowing bits to the tier colour
+		for _, d in art:GetDescendants() do
+			if d:IsA("BasePart") and d.Name:lower():find("_light") then
+				d.Color = colors[1]
+			end
+		end
+	end
+	if art then
 		crystals = {}
 		for _, d in art:GetDescendants() do
 			if d:IsA("BasePart") and d.Name:lower():find("_light") then
@@ -328,7 +339,8 @@ local function deposit(parent: Instance, cf: CFrame)
 	light.Parent = base
 	local pp = Instance.new("ProximityPrompt")
 	pp.ActionText = "Mine"
-	pp.ObjectText = "Crystal Deposit"
+	local title = "Tier " .. tier .. " Crystal Deposit"
+	pp.ObjectText = title
 	local A = Game.Areas
 	pp.HoldDuration = A.depositHold
 	pp.MaxActivationDistance = 12
@@ -336,7 +348,7 @@ local function deposit(parent: Instance, cf: CFrame)
 	pp.Parent = base
 	local hits, lastHit = 0, 0
 	local function setText()
-		pp.ObjectText = if hits > 0 then "Crystal Deposit (" .. (A.depositHits - hits) .. " more)" else "Crystal Deposit"
+		pp.ObjectText = if hits > 0 then title .. " (" .. (T.hits - hits) .. " more)" else title
 	end
 	pp.Triggered:Connect(function(player: Player)
 		local data = S.Data.get(player)
@@ -348,8 +360,9 @@ local function deposit(parent: Instance, cf: CFrame)
 			Remotes.event("Notify"):FireClient(player, "Reach level " .. locked.level .. " to mine on " .. locked.name .. "!", "bad")
 			return
 		end
-		if Gear.tier(data.gear, "blaster") < A.depositMinBlaster then
-			Remotes.event("Notify"):FireClient(player, "Too hard! You need a Tier " .. A.depositMinBlaster .. " Blaster. Upgrade it at your Workshop.", "bad")
+		local best = math.max(Gear.tier(data.gear, "blaster"), Gear.tier(data.gear, "scatter"), Gear.tier(data.gear, "sword"))
+		if best < tier then
+			Remotes.event("Notify"):FireClient(player, "Too hard! You need a Tier " .. tier .. " weapon (Blaster, Scatter or Sword). Upgrade one at your Armory.", "bad")
 			return
 		end
 		if os.clock() - lastHit > A.depositForget then
@@ -357,21 +370,21 @@ local function deposit(parent: Instance, cf: CFrame)
 		end
 		hits += 1
 		lastHit = os.clock()
-		if hits < A.depositHits then
+		if hits < T.hits then
 			setText()
-			Remotes.event("Notify"):FireClient(player, "Crack! Mine it " .. (A.depositHits - hits) .. " more time" .. (if A.depositHits - hits == 1 then "" else "s") .. ".", "info")
+			Remotes.event("Notify"):FireClient(player, "Crack! Mine it " .. (T.hits - hits) .. " more time" .. (if T.hits - hits == 1 then "" else "s") .. ".", "info")
 			return
 		end
 		hits = 0
 		setText()
-		local n = if rng:NextNumber() < A.depositBonusChance then 2 else 1
+		local n = T.shards + (if rng:NextNumber() < T.bonus then 1 else 0)
 		local added = CargoGrid.add(data.backpack, S.Data.backpackRows(data), "crystal_shard", n)
 		if added == 0 then
 			Remotes.event("Notify"):FireClient(player, "Your bag is full!", "bad")
 			return
 		end
 		Remotes.event("Notify"):FireClient(player, "+" .. added .. " Crystal Shard", "good")
-		S.Data.addXP(player, 15)
+		S.Data.addXP(player, 15 * (tier - 1))
 		S.Data.push(player)
 		pp.Enabled = false
 		light.Enabled = false
@@ -381,7 +394,7 @@ local function deposit(parent: Instance, cf: CFrame)
 		for _, c in artGlow do
 			c.Transparency = 1
 		end
-		task.delay(A.depositRespawn, function()
+		task.delay(T.respawn, function()
 			pp.Enabled = true
 			light.Enabled = true
 			for _, c in crystals do

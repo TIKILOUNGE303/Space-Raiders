@@ -110,6 +110,28 @@ function Game.planetPos(p: any): Vector3
 end
 
 -- The locked planet `pos` is near for a player of `level`, or nil.
+-- Crystal deposits come in tiers (Ryan, Dec 13). Mining one needs ANY weapon (blaster, scatter
+-- or sword) of that tier or higher. Higher tiers take more hits but give a few more shards.
+Game.Deposits = {
+	[2] = { hits = 3, shards = 1, bonus = 0.25, respawn = 360, colors = { "#D46BFF", "#50E6FF" } },
+	[3] = { hits = 4, shards = 2, bonus = 0.25, respawn = 480, colors = { "#4C7DFF", "#9AF0FF" } },
+	[4] = { hits = 5, shards = 3, bonus = 0.25, respawn = 600, colors = { "#FFC94A", "#FF7A3C" } },
+}
+-- Which deposit tier spawns at a spot: Mars and moons mostly T2, planets level 10+ mostly T3,
+-- level 20+ mostly T4; each has a small chance of one tier up.
+function Game.depositTier(pos: Vector3, roll: number): number
+	local base = 2
+	for _, p in Game.Planets do
+		if (pos - Game.planetPos(p)).Magnitude < p.size / 2 + 200 then
+			base = if p.level >= 20 then 4 elseif p.level >= 10 then 3 else 2
+		end
+	end
+	if base < 4 and roll < 0.2 then
+		base += 1
+	end
+	return base
+end
+
 function Game.lockedPlanetAt(pos: Vector3, level: number): any?
 	for _, p in Game.Planets do
 		if level < p.level and (pos - Game.planetPos(p)).Magnitude < p.size / 2 + Game.PLANET_LOCK_MARGIN then
@@ -185,7 +207,7 @@ Game.Areas = {
 	depositRespawn = 360,
 	depositHits = 3,
 	depositHold = 5,
-	depositMinBlaster = 2,
+	depositMinBlaster = 2, -- (old; deposits now have their own tier, see Game.Deposits)
 	depositBonusChance = 0.25,
 	depositForget = 45, -- seconds before a half-mined deposit heals
 }
