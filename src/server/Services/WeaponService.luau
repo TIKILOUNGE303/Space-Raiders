@@ -197,10 +197,17 @@ function WeaponService.fire(player: Player, aim: any)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { model, player.Character :: Model }
-	-- PC: aim where the mouse points, as long as it's roughly ahead
+	-- PC: the client sends the world spot under the mouse; every gun shoots at that spot
+	-- (as long as it's roughly ahead). Phones get aim assist instead.
+	local aimPoint: Vector3? = nil
 	local wanted = forward
-	if typeof(aim) == "Vector3" and aim.Magnitude > 0.5 and (aim :: Vector3).Unit:Dot(forward) > math.cos(math.rad(W.freeAimAngle)) then
-		wanted = (aim :: Vector3).Unit
+	if typeof(aim) == "Vector3" then
+		local p = aim :: Vector3
+		local fromShip = p - info.root.Position
+		if fromShip.Magnitude > 5 and fromShip.Unit:Dot(forward) > math.cos(math.rad(W.freeAimAngle)) then
+			aimPoint = p
+			wanted = fromShip.Unit
+		end
 	end
 	local fired = 0
 	for _, partModel in model:GetChildren() do
@@ -210,8 +217,8 @@ function WeaponService.fire(player: Player, aim: any)
 			local pr = partModel.PrimaryPart :: BasePart
 			local muzzle = (pr.CFrame * CFrame.new(0, 0, -pr.Size.Z / 2 - 0.5)).Position
 			local range = def.range or W.range -- higher tier weapons reach further
-			local target = assistTarget(model, muzzle, wanted, range)
-			local dir = if target then ((target.PrimaryPart :: BasePart).Position - muzzle).Unit else wanted
+			local target = if aimPoint then nil else assistTarget(model, muzzle, wanted, range)
+			local dir = if target then ((target.PrimaryPart :: BasePart).Position - muzzle).Unit elseif aimPoint then ((aimPoint :: Vector3) - muzzle).Unit else wanted
 			fired += 1
 			if def.kind == "missile" then
 				-- a quick burst of rockets instead of a beam (damage split between them)

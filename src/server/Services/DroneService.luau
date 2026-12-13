@@ -720,7 +720,7 @@ end
 
 -- A defense cannon standing on the ground at `pos` (shoots incoming ships, respawns).
 function DroneService.cannon(pos: Vector3, tier: number): Model
-	local d = spawnDrone(pos + Vector3.new(0, 6, 0), tier, true, "cannon")
+	local d = spawnDrone(pos + Vector3.new(0, 4.5, 0), tier, true, "cannon")
 	return d.model
 end
 

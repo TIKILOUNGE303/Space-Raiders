@@ -107,6 +107,20 @@ function POIService.ringSpot(planetKey: string, i: number): (number?, number?)
 	local p = (CFrame.new(center.X, 0, center.Z) * CFrame.Angles(0, a, 0)) * Vector3.new(RING_SPOTS[i].X, 0, RING_SPOTS[i].Y)
 	return p.X, p.Z
 end
+-- A place beside a big city faces away from it, so its cave or hill never pokes into the
+-- streets (Ryan, Dec 13). Elsewhere it keeps its random turn.
+local function awayFromCity(planetKey: string, top: Vector3, yaw: number): CFrame
+	local c = megaOn(planetKey)
+	if not c then
+		return CFrame.new(top) * CFrame.Angles(0, yaw, 0)
+	end
+	local center = if planetKey == "mars" then Vector3.zero else POIService.BODIES[planetKey].pos
+	local out = Vector3.new(top.X - center.X, 0, top.Z - center.Z)
+	if out.Magnitude < 1 then
+		return CFrame.new(top) * CFrame.Angles(0, yaw, 0)
+	end
+	return CFrame.lookAt(top, top + out.Unit)
+end
 
 -- Every server gets its own map (Ryan, Dec 12): moons sit at a random spot on their orbit,
 -- Mars places land on random plateaus, belt wrecks drift to random angles, and each place is
@@ -220,7 +234,9 @@ end
 local function groundSpot(pos: Vector3, within: Instance, from: number?): CFrame
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { within }
+	-- the place itself, plus terrain (the flattened planet tops are terrain: Ryan, Dec 13,
+	-- found chests under the ground)
+	params.FilterDescendantsInstances = { within, workspace.Terrain }
 	local start = pos + Vector3.new(0, from or 3, 0)
 	for _ = 1, 8 do
 		local hit = workspace:Raycast(start, Vector3.new(0, -60, 0), params)
@@ -900,7 +916,7 @@ local function buildFrostara()
 	m.Parent = folder
 	body(m, b)
 	local top = pad(m, b, 150, Color3.fromRGB(215, 235, 250))
-	local base = CFrame.new(top) * CFrame.Angles(0, rng:NextNumber(0, 6), 0)
+	local base = awayFromCity("frostara", top, rng:NextNumber(0, 6))
 	for k = 1, 14 do
 		local ih = rng:NextNumber(8, 22)
 		local ice = part(m, { ClassName = "WedgePart", Name = "Ice", Size = Vector3.new(4, ih, 5), CFrame = CFrame.new(top + Vector3.new(rng:NextNumber(-65, 65), ih / 2 - 1, rng:NextNumber(-65, 65))) * CFrame.Angles(0, rng:NextNumber(0, 6), 0), Color = Color3.fromRGB(170, 230, 255), Material = Enum.Material.Ice, Transparency = 0.15 })
@@ -1088,7 +1104,7 @@ local function buildMars()
 
 	-- Canyon cave
 	local ctop = mesa(m, sites[3][1], sites[3][2], sites[3][3], Color3.fromRGB(160, 80, 50))
-	local crates, deposits = cave(m, CFrame.new(ctop) * CFrame.Angles(0, POIService.yaw.marsCave, 0) * CFrame.new(0, 0, -40), true)
+	local crates, deposits = cave(m, awayFromCity("mars", ctop, POIService.yaw.marsCave) * CFrame.new(0, 0, -40), true)
 	for _, cf in deposits do
 		deposit(m, cf)
 	end
@@ -1382,7 +1398,7 @@ local function city(parent: Instance, top: Vector3, name: string, style: string,
 		end
 	end
 	-- 5-10 chests in random buildings and floors (a fresh number every refill, Ryan)
-	areaLoot(allSpots, m, "city", Game.Areas.cityRespawn, name .. " Chest", 3, { 5, 10 })
+	areaLoot(allSpots, m, "city", Game.Areas.cityRespawn, name .. " Chest", 6, { 5, 10 })
 	marker(top + Vector3.new(0, 4, 0), name, st.light, "poi")
 	guards(top, guardTier, 2, true)
 	table.insert(POIService.cities, { name = name, pos = top, body = body, planet = planetKey })
@@ -1524,6 +1540,7 @@ local function buildMegaCity(c: any)
 		end
 	end
 	local spots: { Vector3 } = {}
+	local roofTops: { Vector3 } = {} -- plain roofs of tall buildings (cannon spots)
 	local buildings = 0
 	-- a layout on a lot (`lc` in the city's own x/z): level, on a foundation that fills the
 	-- slope underneath
@@ -1553,6 +1570,9 @@ local function buildMegaCity(c: any)
 		local sp, n = layoutAt(m, lcf, L, c.style, true)
 		buildings += n
 		for _, b in L.blocks do
+			if b.s >= 2 and not b.roof and not b.wh then
+				table.insert(roofTops, (lcf * CFrame.new(b.x, b.s * CITY_STORY + 1, b.z)).Position)
+			end
 			-- tall buildings with a plain roof sometimes get a mast, dish or tanks up top
 			if b.s >= 2 and not b.roof and not b.wh and rng:NextNumber() < 0.35 then
 				roofProp(lcf * CFrame.new(b.x + rng:NextNumber(-b.w / 4, b.w / 4), b.s * CITY_STORY + 1, b.z + rng:NextNumber(-b.d / 4, b.d / 4)) * CFrame.Angles(0, rng:NextNumber(0, 6), 0))
@@ -1635,7 +1655,7 @@ local function buildMegaCity(c: any)
 		end
 	end
 	-- 20-45 chests in random spots, a fresh number every refill (Ryan, Dec 13)
-	areaLoot(spots, m, "city", Game.Areas.cityRespawn, c.name .. " Chest", 3, { 20, 45 })
+	areaLoot(spots, m, "city", Game.Areas.cityRespawn, c.name .. " Chest", 6, { 20, 45 })
 	-- guards walk the streets close to the ground: the avenue, then the cross streets
 	local tier = c.guardTier or 1
 	for k = 1, 4 do
@@ -1649,10 +1669,12 @@ local function buildMegaCity(c: any)
 	-- defense cannons round the edges shoot ships flying in (higher-level cities only)
 	local cn = c.cannons
 	if cn then
-		for k = 1, cn.count do
-			local sx = if k % 2 == 0 then 1 else -1
-			local z = -Lz / 2 + (math.floor((k - 1) / 2) + 0.5) * Lz / math.ceil(cn.count / 2)
-			table.insert(POIService.cannons, { pos = ground(sx * (W / 2 - 6), z), tier = cn.tier })
+		-- up on rooftops so they can see ships coming (Ryan, Dec 13: they never fired)
+		for _ = 1, cn.count do
+			if #roofTops == 0 then
+				break
+			end
+			table.insert(POIService.cannons, { pos = table.remove(roofTops, rng:NextInteger(1, #roofTops)) :: Vector3, tier = cn.tier })
 		end
 	end
 	local planetDef = if c.planet == "mars" then nil else POIService.BODIES[c.planet].planet

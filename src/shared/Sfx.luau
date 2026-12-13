@@ -26,7 +26,7 @@ Sfx.DEFS = {
 	Hit = { volume = 0.5, range = 120 },
 	Engine_Loop = { volume = 0.45, range = 250 },
 	Flight_Wind = { volume = 0.3 },
-	Jetpack_Loop = { volume = 0.5, range = 120 },
+	Jetpack_Loop = { volume = 0.35, range = 120 }, -- 30% quieter (Ryan, Dec 13)
 } :: { [string]: { volume: number, range: number? } }
 
 -- The Sound to copy for `name`, or nil if Ryan hasn't added it yet.

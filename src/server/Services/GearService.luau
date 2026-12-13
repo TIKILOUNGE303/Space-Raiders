@@ -602,6 +602,9 @@ actions.upgrade = function(player, data, id)
 	ShipCost.pay(cost, holds)
 	data.coins -= coins
 	g.tiers[id] = nxt
+	if id == "jetpack" and S and S.Data and S.Data.syncBagSafe then
+		S.Data.syncBagSafe(data) -- a better pack = a bigger bag and more safe slots
+	end
 	return true, def.name .. " upgraded to T" .. nxt .. "!"
 end
 

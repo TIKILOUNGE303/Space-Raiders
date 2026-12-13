@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
+local Items = require(Config:WaitForChild("Items"))
 local Parts = require(Config:WaitForChild("Parts"))
 local Game = require(Config:WaitForChild("Game"))
 local StationConfig = require(Config:WaitForChild("Station"))
@@ -178,6 +179,7 @@ function DataService.load(player: Player): any
 		data.backpack.safe = {}
 	end
 	CargoGrid.setSafeSlots(data.backpack, data.bagSafeSlots)
+	DataService.syncBagSafe(data)
 	profiles[player] = { data = data, canSave = canSave, dirty = false }
 	return data
 end
@@ -224,14 +226,26 @@ function DataService.vaultRows(data: any): number
 	return math.ceil(DataService.vaultCapacity(data) / Game.Progress.vaultWidth) + bonus
 end
 
+-- Bag size comes from the jetpack tier (Ryan, Dec 13). Never smaller than what's already in
+-- it, so nothing gets lost when the rule changed.
 function DataService.backpackRows(data: any): number
-	local rows = 4
-	for _, s in Game.Progress.backpackRowsByLevel do
-		if data.level >= s.level then
-			rows = s.rows
+	local tier = math.clamp(Gear.tier(data.gear, "jetpack"), 1, 6)
+	local rows = Game.Progress.bagRowsByJetpack[tier] or 3
+	for _, e in (data.backpack and data.backpack.items) or {} do
+		local def = Items.byId[e.id]
+		if def then
+			local _, h = CargoGrid.size(def, e.r)
+			rows = math.max(rows, e.y + h)
 		end
 	end
 	return rows
+end
+
+-- Bag safe slots from the jetpack tier (never fewer than the player already has).
+function DataService.syncBagSafe(data: any)
+	local tier = math.clamp(Gear.tier(data.gear, "jetpack"), 1, 6)
+	data.bagSafeSlots = math.max(data.bagSafeSlots or 1, Game.Progress.bagSafeByJetpack[tier] or 1)
+	CargoGrid.setSafeSlots(data.backpack, data.bagSafeSlots)
 end
 
 function DataService.designSlots(data: any): number

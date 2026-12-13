@@ -71,11 +71,11 @@ local function cylinder(parent: Instance, cf: CFrame, height: number, diameter: 
 	return p
 end
 
-local function prompt(parent: BasePart, action: string, actionText: string, objectText: string, owner: Player, key: Enum.KeyCode?)
+local function prompt(parent: BasePart, action: string, actionText: string, objectText: string, owner: Player, key: Enum.KeyCode?, dist: number?)
 	local pp = Instance.new("ProximityPrompt")
 	pp.ActionText = actionText
 	pp.ObjectText = objectText
-	pp.MaxActivationDistance = 12
+	pp.MaxActivationDistance = dist or 12
 	pp.RequiresLineOfSight = false
 	pp.KeyboardKeyCode = key or Enum.KeyCode.E
 	-- only the closest station prompt shows, so nearby consoles and pads don't pile up
@@ -347,8 +347,8 @@ local function buildStorage(model: Model, cf: CFrame, module: any, main: Color3,
 			part(model, out * CFrame.new(x, 4.5, -sh.d / 2 + 2.5), Vector3.new(3, 3, 3), main:Lerp(accent, 0.4), Enum.Material.DiamondPlate)
 		end
 	end
-	-- storage terminal at the end of the walkway, in front of the door
-	local termCF = rot * CFrame.new(4.5, 0, -(PAD_DIST - 3)) * CFrame.Angles(0, math.pi, 0)
+	-- storage terminal inside the building, by the door (Ryan, Dec 13: consoles inside)
+	local termCF = out * CFrame.new(sh.w / 2 - 3, 0, 1) * CFrame.Angles(0, math.pi, 0)
 	local terminal = console(model, termCF, accent, light)
 	terminal:SetAttribute("StorageTerminal", true)
 	prompt(terminal, "OpenStorage", "Open Storage", "Storage Bay", owner)
@@ -387,8 +387,8 @@ local function buildWorkshop(model: Model, cf: CFrame, module: any, main: Color3
 	for i = -2, 2 do
 		part(model, out * CFrame.new(i * 2.2, 6, -8), Vector3.new(0.3, 2.6, 0.3), accent, Enum.Material.Metal, { CanCollide = false })
 	end
-	-- terminal on the deck edge facing out to the module
-	local termCF = rot * CFrame.new(4.5, 0, -(PAD_DIST - 3)) * CFrame.Angles(0, math.pi, 0)
+	-- terminal inside the building, in front of the workbench
+	local termCF = out * CFrame.new(0, 0, 1) * CFrame.Angles(0, math.pi, 0)
 	local terminal = console(model, termCF, accent, light)
 	terminal:SetAttribute("WorkshopTerminal", true)
 	prompt(terminal, "OpenWorkshop", "Open Workshop", "Workshop", owner)
@@ -418,8 +418,8 @@ local function buildArmory(model: Model, cf: CFrame, module: any, main: Color3, 
 	for _, sx in { -0.5, 0.5 } do
 		cylinder(model, out * CFrame.new(5 + sx, 1.3, -2.6), 0.8, 0.5, light, Enum.Material.Neon, { CanCollide = false })
 	end
-	-- terminal on the deck edge facing out to the module
-	local termCF = rot * CFrame.new(4.5, 0, -(PAD_DIST - 3)) * CFrame.Angles(0, math.pi, 0)
+	-- terminal inside the building, by the door
+	local termCF = out * CFrame.new(-4, 0, 1) * CFrame.Angles(0, math.pi, 0)
 	local terminal = console(model, termCF, accent, light)
 	terminal:SetAttribute("ArmoryTerminal", true)
 	prompt(terminal, "OpenArmory", "Open Armory", "Armory", owner)
@@ -739,6 +739,14 @@ local function build(player: Player, data: any, slot: number): StationInfo
 			end
 		end
 
+		-- hand rails along the back edge, from the walkway out to the side walls (Ryan, Dec 13:
+		-- you could walk off beside the Ship Builder)
+		for _, sx in { -1, 1 } do
+			local x0, x1 = WALK_W / 2, edgeX - 0.6
+			local rcf = hcf * CFrame.new(sx * (x0 + x1) / 2, 0, -PAD_DIST - 0.3)
+			part(model, rcf * CFrame.new(0, 1.5, 0), Vector3.new(x1 - x0, 3, 0.4), Color3.fromRGB(120, 210, 255), Enum.Material.Glass, { Transparency = 0.6 })
+			part(model, rcf * CFrame.new(0, 3.1, 0), Vector3.new(x1 - x0, 0.3, 0.6), accent, Enum.Material.SmoothPlastic)
+		end
 		-- hangar consoles where the pad meets the deck
 		local bc = console(model, hcf * CFrame.new(-plateW / 2 - 1, 0, -(PAD_DIST + 3)) * CFrame.Angles(0, math.rad(-30), 0), accent, light)
 		prompt(bc, "OpenBuilder", "Ship Builder", "Hangar", player)
@@ -851,7 +859,8 @@ local function build(player: Player, data: any, slot: number): StationInfo
 			spot.Name = "UpgradePad"
 			spot:SetAttribute("Module", m.id)
 			-- one prompt per pad (paint is a button inside the upgrade window)
-			prompt(spot, "OpenStation", "Upgrade " .. def.name, def.name, player)
+			-- half the usual reach so it doesn't get in the way of farming (Ryan, Dec 13)
+			prompt(spot, "OpenStation", "Upgrade " .. def.name, def.name, player, nil, 6)
 			table.insert(padSpots, spot)
 		else
 			-- empty build pad at the end of the walkway
@@ -1035,7 +1044,7 @@ function StationService.unloadShip(player: Player): (boolean, string)
 	table.sort(order, function(a, b)
 		return worth(a) > worth(b)
 	end)
-	local moved, left, toCrates = 0, 0, 0
+	local moved, left, toCrates, notVault = 0, 0, 0, 0
 	for _, e in order do
 		local def = Items.byId[e.id]
 		for _, t in targets do
@@ -1053,6 +1062,9 @@ function StationService.unloadShip(player: Player): (boolean, string)
 		end
 		if e.n > 0 then
 			left += e.n
+			if not (def and def.vaultable) then
+				notVault += e.n
+			end
 		end
 	end
 	for i = #data.cargo.items, 1, -1 do
@@ -1061,6 +1073,10 @@ function StationService.unloadShip(player: Player): (boolean, string)
 		end
 	end
 	if moved == 0 then
+		if left > 0 and notVault == left then
+			-- Ryan saw "full" with lots of empty vault: those items just can't go in the vault
+			return false, "The vault only takes materials and seeds. Learn found parts, or put them in a storage crate."
+		end
 		return false, if left > 0 then "Your vault and crates are full!" else "Your ship hold is empty."
 	end
 	S.Data.push(player)
@@ -1085,7 +1101,8 @@ function StationService.unloadShip(player: Player): (boolean, string)
 	end
 	local where = if toCrates > 0 then " (" .. toCrates .. " went into your storage crates)" else ""
 	if left > 0 then
-		return true, "Cargo Drone moved " .. moved .. " items" .. where .. ". No room for " .. left .. ", so they stayed in the ship."
+		local why = if notVault == left then " can't go in the vault (it takes materials and seeds)" elseif notVault > 0 then " had no room or can't go in the vault" else " had no room"
+		return true, "Cargo Drone moved " .. moved .. " items" .. where .. ". " .. left .. why .. ", so they stayed in the ship."
 	end
 	return true, "Cargo Drone moved " .. moved .. " items to your vault" .. where .. "!"
 end

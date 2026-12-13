@@ -112,8 +112,14 @@ local function step(dt: number)
 		lastFire = os.clock()
 		local aim: Vector3? = nil
 		if not UserInputService.TouchEnabled then
+			-- the spot under the mouse (Ryan, Dec 13: shots didn't go where he clicked)
 			local m = UserInputService:GetMouseLocation()
-			aim = workspace.CurrentCamera:ViewportPointToRay(m.X, m.Y).Direction
+			local ray = workspace.CurrentCamera:ViewportPointToRay(m.X, m.Y)
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			params.FilterDescendantsInstances = { s, Players.LocalPlayer.Character :: Instance }
+			local hit = workspace:Raycast(ray.Origin, ray.Direction * 800, params)
+			aim = if hit then hit.Position else ray.Origin + ray.Direction * 500
 		end
 		Remotes.event("FireWeapons"):FireServer(aim)
 	end

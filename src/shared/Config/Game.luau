@@ -32,7 +32,7 @@ Game.Weapons = {
 	cooldownByTier = { 0.9, 0.7, 0.55, 0.45, 0.4, 0.35 },
 	range = 400, -- studs
 	assistAngle = 18, -- degrees: targets inside this cone pull your shots onto them
-	freeAimAngle = 35, -- degrees: PC mouse aim allowed this far off your nose
+	freeAimAngle = 75, -- degrees: PC mouse aim allowed this far off your nose
 	missileBurst = 4, -- rockets per missile pod shot
 	missileGap = 0.07, -- seconds between rockets in a burst
 	missileSpeed = 180, -- studs/s
@@ -232,7 +232,7 @@ Game.Drones = {
 	-- city defense cannons (Ryan, Dec 13): sit still and shoot piloted ships coming in
 	cannonHealth = { 200, 400, 650 },
 	cannonDamage = { 8, 14, 20 },
-	cannonRange = { 180, 220, 260 },
+	cannonRange = { 300, 400, 500 },
 	cannonInterval = 1.6,
 	cannonRespawn = 300, -- only drones this tier and up shoot ships (lower tiers: players on foot only)
 	-- melee drones: fly right at players on foot and bump them (fight back with the sword!)
@@ -261,8 +261,11 @@ Game.Progress = {
 	vaultSlotsPer10Levels = 20, -- +2 rows every 10 levels
 	cargoWidth = 5,
 	cargoBaseRows = 4, -- ship hold without cargo pods: 5 x 4 = 20 (starter has a pod: 30)
-	-- on-person bag grows with level: 20 -> 25 -> 30 -> 35 slots
-	backpackRowsByLevel = { { level = 1, rows = 4 }, { level = 10, rows = 5 }, { level = 25, rows = 6 }, { level = 40, rows = 7 } },
+	-- on-person bag comes from the Booster Pack (jetpack) tier (Ryan, Dec 13):
+	-- T1 15, T2 20, T3 25, T4 30, T5 35, T6 35 slots (5 wide)
+	bagRowsByJetpack = { 3, 4, 5, 6, 7, 7 },
+	-- bag safe slots: +2 every other tier, 5 at T6
+	bagSafeByJetpack = { 1, 1, 3, 3, 5, 5 },
 }
 
 return Game
