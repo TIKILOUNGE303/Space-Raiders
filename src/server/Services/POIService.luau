@@ -1572,9 +1572,9 @@ local function buildMegaCity(c: any)
 			end)
 		end
 	end
-	-- chests in 45 random spots (Ryan, Dec 13: 16 was too few), guards round the city
+	-- chests in 20-45 random spots (Ryan, Dec 13), guards round the city
 	local chosen = {}
-	for _ = 1, math.min(45, #spots) do
+	for _ = 1, math.min(rng:NextInteger(20, 45), #spots) do
 		table.insert(chosen, table.remove(spots, rng:NextInteger(1, #spots)) :: Vector3)
 	end
 	areaLoot(chosen, m, "city", Game.Areas.cityRespawn, c.name .. " Chest", 3)
