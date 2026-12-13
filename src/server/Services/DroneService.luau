@@ -33,6 +33,7 @@ type Drone = {
 	nextLook: number,
 	backOff: number,
 	respawn: boolean,
+	onDead: (() -> ())?,
 	dead: boolean,
 	alertPlayer: any?,
 	alertUntil: number?,
@@ -510,6 +511,9 @@ local function die(d: Drone)
 			end
 		end)
 	end
+	if d.onDead then
+		task.spawn(d.onDead)
+	end
 	if d.respawn then
 		local home, tier, kind = d.home, d.tier, d.kind
 		task.delay(if kind == "cannon" then D.cannonRespawn * (1 + math.random() / 3) else D.respawn * (1 + math.random() * 0.2), function()
@@ -596,7 +600,14 @@ end
 -- Add guards around a place. `lifetime` (seconds) removes them later (crash sites).
 -- `low`: stay close to the ground (city streets: about head height).
 function DroneService.guard(center: Vector3, tier: number, count: number, lifetime: number?, low: boolean?): { Model }
+	-- Lasting guard groups have a random 1-3 drones, rolled again each time the group comes
+	-- back (Ryan, Dec 13: not always 2). The group returns once all of it is destroyed.
+	local group = lifetime == nil
+	if group then
+		count = math.random(1, 3)
+	end
 	local out = {}
+	local alive = count
 	for i = 1, count do
 		local a = (i / count) * math.pi * 2
 		local want = center + Vector3.new(math.cos(a) * 14, if low then 4 + (i % 2) else 9 + (i % 2) * 3, math.sin(a) * 14)
@@ -604,8 +615,18 @@ function DroneService.guard(center: Vector3, tier: number, count: number, lifeti
 		guardCount += 1
 		local every = D.meleeEvery or 0
 		local kind = if every > 0 and guardCount % every == 0 then "melee" else "gun"
-		local d = spawnDrone(home, tier, lifetime == nil, kind)
+		local d = spawnDrone(home, tier, false, kind)
 		table.insert(out, d.model)
+		if group then
+			d.onDead = function()
+				alive -= 1
+				if alive <= 0 then
+					task.delay(D.respawn * (1 + math.random() * 0.2), function()
+						DroneService.guard(center, tier, count, nil, low)
+					end)
+				end
+			end
+		end
 		if lifetime then
 			task.delay(lifetime, function()
 				if not d.dead then

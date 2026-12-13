@@ -267,7 +267,7 @@ do
 	local Drones = req(Services.DroneService)
 	pcall(Drones.init, { POI = POI, Loot = Loot, Data = { addXP = function() end } })
 	print("guardian drones:", Drones.count(), "groups", #POI.guards)
-	assert(#POI.guards >= 25 and Drones.count() >= 53, "bigger places, planets and cities have guards, small wrecks do not")
+	assert(#POI.guards >= 25 and Drones.count() >= #POI.guards, "bigger places, planets and cities have guards (1-3 each), small wrecks do not")
 	local droneTotal = Drones.count()
 	-- cities: 13 towns, each with buildings and chests on their floors
 	assert(#POI.cities == 16, "13 towns + 3 big cities")
