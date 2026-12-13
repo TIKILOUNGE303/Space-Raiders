@@ -82,16 +82,23 @@ Game.Events = {
 	crashCityChance = 0.3, -- share that land beside a city (any planet); the rest hit the belt
 }
 
--- Six planets (Ryan, Dec 13): Mars in the centre (home), five more around it, each locked
+-- Six planets (Ryan, Dec 13; sizes x1.5 for bigger tops): Mars in the centre (home), five more around it, each locked
 -- until you reach its level. heading = compass degrees (0 = north = world -Z, 90 = east =
 -- +X); dist = studs from Mars's axis; y = height of the centre. A locked planet pushes
 -- your ship away and its loot won't open.
 Game.Planets = {
-	{ key = "jovia", name = "Jovia", level = 25, heading = 0, dist = 4300, y = 450, size = 1600, color = "#D6AA78", kind = "gas" },
-	{ key = "frostara", name = "Frostara", level = 10, heading = 75, dist = 3500, y = 350, size = 900, color = "#BEE1F5", kind = "ice" },
-	{ key = "ember", name = "Ember", level = 5, heading = 180, dist = 3500, y = 150, size = 1000, color = "#AA4628", kind = "lava" },
-	{ key = "verdan", name = "Verdan", level = 15, heading = 245, dist = 3600, y = 300, size = 1100, color = "#469650", kind = "jungle" },
-	{ key = "crystalis", name = "Crystalis", level = 20, heading = 305, dist = 3800, y = 500, size = 800, color = "#7850BE", kind = "crystal" },
+	{ key = "jovia", name = "Jovia", level = 25, heading = 0, dist = 4500, y = 450, size = 2048, color = "#D6AA78", kind = "gas" },
+	{ key = "frostara", name = "Frostara", level = 10, heading = 75, dist = 3600, y = 350, size = 1350, color = "#BEE1F5", kind = "ice" },
+	{ key = "ember", name = "Ember", level = 5, heading = 180, dist = 3600, y = 150, size = 1500, color = "#AA4628", kind = "lava" },
+	{ key = "verdan", name = "Verdan", level = 15, heading = 245, dist = 3800, y = 300, size = 1650, color = "#469650", kind = "jungle" },
+	{ key = "crystalis", name = "Crystalis", level = 20, heading = 305, dist = 3900, y = 500, size = 1200, color = "#7850BE", kind = "crystal" },
+}
+-- Big cities (Ryan, Dec 13): huge floating city platforms (~100 buildings each) out in
+-- space, locked by level like planets. size = platform width (x) and length (z).
+Game.MegaCities = {
+	{ key = "neoharbor", name = "Neo Harbor", level = 1, heading = 135, dist = 2050, y = 380, size = { 470, 620 }, style = "MARS" },
+	{ key = "ironbay", name = "Iron Bay", level = 8, heading = 285, dist = 2900, y = 420, size = { 470, 620 }, style = "FROST" },
+	{ key = "titanmetro", name = "Titan Metro", level = 18, heading = 35, dist = 4800, y = 520, size = { 470, 620 }, style = "SKY" },
 }
 Game.PLANET_LOCK_MARGIN = 260 -- studs above the surface where a locked planet pushes you back
 
@@ -105,6 +112,11 @@ function Game.lockedPlanetAt(pos: Vector3, level: number): any?
 	for _, p in Game.Planets do
 		if level < p.level and (pos - Game.planetPos(p)).Magnitude < p.size / 2 + Game.PLANET_LOCK_MARGIN then
 			return p
+		end
+	end
+	for _, c in Game.MegaCities do
+		if level < c.level and (pos - Game.planetPos(c)).Magnitude < c.size[2] / 2 + 150 then
+			return c
 		end
 	end
 	return nil

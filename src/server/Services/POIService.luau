@@ -79,6 +79,10 @@ POIService.BODIES = ({
 for _, p in Game.Planets do
 	POIService.BODIES[p.key] = { pos = Game.planetPos(p), size = p.size, color = Color3.fromHex(p.color), name = p.name, planet = p }
 end
+-- big floating cities: kept clear like bodies (moons and far-field asteroids stay away)
+for _, c in Game.MegaCities do
+	POIService.BODIES[c.key] = { pos = Game.planetPos(c), size = c.size[2] + 60, color = Color3.fromRGB(120, 120, 130), name = c.name, planet = c, mega = true }
+end
 
 -- Every server gets its own map (Ryan, Dec 12): moons sit at a random spot on their orbit,
 -- Mars places land on random plateaus, belt wrecks drift to random angles, and each place is
@@ -92,6 +96,9 @@ function POIService.shuffleLayout(seed: number)
 	local placed: { any } = {}
 	for _, p in Game.Planets do
 		table.insert(placed, POIService.BODIES[p.key])
+	end
+	for _, c in Game.MegaCities do
+		table.insert(placed, POIService.BODIES[c.key])
 	end
 	local order = { "outpostMoon", "caveMoon", "ruinsMoon", "iceMoon" }
 	for _, key in order do
@@ -890,7 +897,7 @@ local function buildJovia()
 	local bands = { Color3.fromRGB(190, 140, 95), Color3.fromRGB(235, 215, 180), Color3.fromRGB(170, 110, 75), Color3.fromRGB(225, 195, 150) }
 	for i = -5, 5 do
 		local y = i * R * 0.16
-		local d = 2 * math.sqrt(math.max(0, R * R - y * y)) + 3
+		local d = math.min(2047, 2 * math.sqrt(math.max(0, R * R - y * y)) + 3)
 		local band = part(m, { Name = "Band", Size = Vector3.new(R * 0.09, d, d), CFrame = CFrame.new(b.pos + Vector3.new(0, y, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = bands[(i + 5) % #bands + 1], Material = Enum.Material.SmoothPlastic, CanCollide = false })
 		;(band :: Part).Shape = Enum.PartType.Cylinder
 	end
@@ -1027,27 +1034,43 @@ local function wallPiece(parent: Instance, cf: CFrame, kind: string, style: stri
 	skin(parent, { "City_" .. style .. "_" .. names[kind] }, cf * CFrame.new(0, CITY_STORY / 2, 0), Vector3.new(CITY_SEG, CITY_STORY, 1), pieces, st.wall)
 end
 
--- A building: `w` x `d` studs (multiples of 4), `stories` tall, front door facing -Z.
--- Returns one chest spot per floor (on the floor, away from the ramp).
-local function cityBuilding(parent: Instance, bcf: CFrame, w: number, d: number, stories: number, style: string): { Vector3 }
+-- One building block: `w` x `d` studs (multiples of 4), `stories` tall (max 3), front door
+-- facing -Z. Ramps between floors switch sides each floor (right, then left) so no ramp sits
+-- over the stairwell below. opts:
+--   roof       a ramp up to a walkable rooftop with a low wall round it (chest spot up there)
+--   warehouse  one big 20-tall room with a garage door, shelves, 2 chest spots
+--   simple     fewer parts (big cities): plain side and back walls, one piece per side
+--   lamp       a light inside (big cities light only some buildings)
+-- Returns chest spots (one per floor, plus the rooftop).
+type BuildOpts = { roof: boolean?, warehouse: boolean?, simple: boolean?, lamp: boolean? }
+local function cityBuilding(parent: Instance, bcf: CFrame, w: number, d: number, stories: number, style: string, opts: BuildOpts?): { Vector3 }
+	local o: BuildOpts = opts or {}
 	local st = CITY_STYLES[style]
 	local m = Instance.new("Model")
 	m.Name = "Building"
 	local spots = {}
 	local wallArt = WorldArt.pick({ "City_" .. style .. "_Wall" }) ~= nil
-	-- walls: each side made of 4-stud pieces; the front gets a door in the middle on floor 1
+	local warehouse = o.warehouse == true
+	local rows = if warehouse then 2 else stories
+	local top = rows * CITY_STORY
 	local sides = {
 		{ len = w, cf = CFrame.new(0, 0, -d / 2), front = true },
 		{ len = w, cf = CFrame.new(0, 0, d / 2) * CFrame.Angles(0, math.pi, 0), front = false },
 		{ len = d, cf = CFrame.new(w / 2, 0, 0) * CFrame.Angles(0, -math.pi / 2, 0), front = false },
 		{ len = d, cf = CFrame.new(-w / 2, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), front = false },
 	}
-	for s = 0, stories - 1 do
-		local y = s * CITY_STORY
-		for _, side in sides do
+	-- plain walls in one piece for the whole height (fewer parts) where there are no windows
+	local plainSides = (o.simple or warehouse) and not wallArt
+	for i, side in sides do
+		if plainSides and not side.front then
+			part(m, { Name = "Wall", Size = Vector3.new(side.len, top, 1), CFrame = bcf * side.cf * CFrame.new(0, top / 2, 0), Color = st.wall, Material = st.mat })
+			continue
+		end
+		for s = 0, rows - 1 do
+			local y = s * CITY_STORY
 			local n = side.len // CITY_SEG
 			local doorAt = n // 2
-			local run = 0 -- plain wall pieces waiting to be joined into one block (fewer parts)
+			local run = 0
 			local function flush(k: number)
 				if run > 0 then
 					local x0 = -side.len / 2 + (k - run) * CITY_SEG
@@ -1058,7 +1081,9 @@ local function cityBuilding(parent: Instance, bcf: CFrame, w: number, d: number,
 			end
 			for k = 0, n - 1 do
 				local x = -side.len / 2 + CITY_SEG / 2 + k * CITY_SEG
-				local kind = if side.front and s == 0 and k == doorAt then "door" elseif k % 2 == 1 and k ~= 0 and k ~= n - 1 then "window" else "wall"
+				local door = side.front and s == 0 and (k == doorAt or (warehouse and k == doorAt - 1 and n >= 6))
+				local window = not door and k % 2 == 1 and k ~= 0 and k ~= n - 1 and not (warehouse and s == 0)
+				local kind = if door then "door" elseif window then "window" else "wall"
 				if kind == "wall" and not wallArt then
 					run += 1
 				else
@@ -1068,55 +1093,146 @@ local function cityBuilding(parent: Instance, bcf: CFrame, w: number, d: number,
 			end
 			flush(n)
 		end
-		-- floor (upper floors leave a hole over the ramp at the back right)
-		if s == 0 then
-			part(m, { Name = "Floor", Size = Vector3.new(w - 1, 0.4, d - 1), CFrame = bcf * CFrame.new(0, 0.2, 0), Color = st.floor, Material = Enum.Material.Concrete })
-		else
-			local hx = w / 2 - 5.5 -- hole from here to the right wall
-			local hz = d / 2 - 15.5 -- hole from here to the back wall
-			part(m, { Name = "Floor", Size = Vector3.new(hx + w / 2, 1, d), CFrame = bcf * CFrame.new((hx - w / 2) / 2, y - 0.5, 0), Color = st.floor, Material = Enum.Material.Concrete })
-			part(m, { Name = "Floor", Size = Vector3.new(w / 2 - hx, 1, hz + d / 2), CFrame = bcf * CFrame.new((hx + w / 2) / 2, y - 0.5, (hz - d / 2) / 2), Color = st.floor, Material = Enum.Material.Concrete })
-		end
-		-- ramp up to the next floor along the right wall, low end at the back
-		if s < stories - 1 then
-			local rcf = bcf * CFrame.new(w / 2 - 3, y + CITY_STORY / 2, d / 2 - 8) * CFrame.Angles(0, math.pi, 0)
-			local ramp = part(m, { ClassName = "WedgePart", Name = "Ramp", Size = Vector3.new(4, CITY_STORY, 14), CFrame = rcf, Color = st.trim, Material = Enum.Material.DiamondPlate })
-			-- the kit's stairs climb toward their own back, the ramp toward its front: turn the art
-			skin(m, { "City_" .. style .. "_Stairs" }, rcf * CFrame.Angles(0, math.pi, 0), Vector3.new(4, CITY_STORY, 14), { ramp }, st.trim)
-		end
-		-- a chest spot on this floor (left half, clear of the ramp)
-		local cx = rng:NextNumber(-w / 2 + 2.5, w / 2 - 9)
-		local cz = rng:NextNumber(-d / 2 + 3, d / 2 - 3)
-		table.insert(spots, (bcf * CFrame.new(cx, y + 0.4, cz)).Position)
 	end
-	-- roof with a glowing trim line, corner posts
-	local top = stories * CITY_STORY
-	part(m, { Name = "Roof", Size = Vector3.new(w + 1, 1, d + 1), CFrame = bcf * CFrame.new(0, top + 0.5, 0), Color = st.trim, Material = Enum.Material.Metal })
+	part(m, { Name = "Floor", Size = Vector3.new(w - 1, 0.4, d - 1), CFrame = bcf * CFrame.new(0, 0.2, 0), Color = st.floor, Material = Enum.Material.Concrete })
+	local roofHole = 0 -- side (+1 right, -1 left) of the hole in the roof, 0 = none
+	if warehouse then
+		-- shelves along the back, chests on the floor in front of them
+		for _, sx in { -1, 1 } do
+			part(m, { Name = "Shelf", Size = Vector3.new(math.min(10, w / 2 - 3), 6, 2.5), CFrame = bcf * CFrame.new(sx * w / 4, 3.2, d / 2 - 2.5), Color = st.trim, Material = Enum.Material.Metal })
+			table.insert(spots, (bcf * CFrame.new(sx * w / 4 + rng:NextNumber(-2, 2), 0.4, rng:NextNumber(-d / 4, d / 4))).Position)
+		end
+	else
+		local function rampSide(s: number): number
+			return if s % 2 == 0 then 1 else -1
+		end
+		for s = 0, stories - 1 do
+			local y = s * CITY_STORY
+			-- floors above the ground have a hole over the ramp that comes up from below
+			if s > 0 then
+				local sg = rampSide(s - 1)
+				local hw, hz = 5.5, d / 2 - 15.5
+				local mainW = w - hw
+				part(m, { Name = "Floor", Size = Vector3.new(mainW, 1, d), CFrame = bcf * CFrame.new(-sg * (w - mainW) / 2, y - 0.5, 0), Color = st.floor, Material = Enum.Material.Concrete })
+				part(m, { Name = "Floor", Size = Vector3.new(hw, 1, hz + d / 2), CFrame = bcf * CFrame.new(sg * (w / 2 - hw / 2), y - 0.5, (hz - d / 2) / 2), Color = st.floor, Material = Enum.Material.Concrete })
+			end
+			-- ramp up to the next floor (or the roof), low end at the back
+			local toRoof = s == stories - 1 and o.roof == true
+			if s < stories - 1 or toRoof then
+				local sg = rampSide(s)
+				local rcf = bcf * CFrame.new(sg * (w / 2 - 3), y + CITY_STORY / 2, d / 2 - 8) * CFrame.Angles(0, math.pi, 0)
+				local ramp = part(m, { ClassName = "WedgePart", Name = "Ramp", Size = Vector3.new(4, CITY_STORY, 14), CFrame = rcf, Color = st.trim, Material = Enum.Material.DiamondPlate })
+				-- the kit's stairs climb toward their own back, the ramp toward its front: turn the art
+				skin(m, { "City_" .. style .. "_Stairs" }, rcf * CFrame.Angles(0, math.pi, 0), Vector3.new(4, CITY_STORY, 14), { ramp }, st.trim)
+				if toRoof then
+					roofHole = sg
+				end
+			end
+			-- a chest spot in the middle of this floor (clear of both ramp sides)
+			local half = if stories == 1 and not o.roof then w / 2 - 2.5 else math.max(0.5, w / 2 - 6.5)
+			table.insert(spots, (bcf * CFrame.new(rng:NextNumber(-half, half), y + 0.4, rng:NextNumber(-d / 2 + 3, d / 2 - 3))).Position)
+		end
+	end
+	-- roof (with a hole and a low wall round it when you can walk up there)
+	if roofHole ~= 0 then
+		local hw, hz = 5.5, d / 2 - 15.5
+		local mainW = w - hw
+		part(m, { Name = "Roof", Size = Vector3.new(mainW + 0.5, 1, d + 1), CFrame = bcf * CFrame.new(-roofHole * (w - mainW) / 2 - roofHole * 0.25, top + 0.5, 0), Color = st.trim, Material = Enum.Material.Metal })
+		part(m, { Name = "Roof", Size = Vector3.new(hw + 0.5, 1, hz + d / 2 + 0.5), CFrame = bcf * CFrame.new(roofHole * (w / 2 - hw / 2 + 0.25), top + 0.5, (hz - d / 2) / 2 - 0.25), Color = st.trim, Material = Enum.Material.Metal })
+		for _, side in sides do
+			part(m, { Name = "Parapet", Size = Vector3.new(side.len + 1, 3, 0.8), CFrame = bcf * side.cf * CFrame.new(0, top + 2.5, 0), Color = st.wall, Material = st.mat })
+		end
+		local half = math.max(0.5, w / 2 - 6.5)
+		table.insert(spots, (bcf * CFrame.new(rng:NextNumber(-half, half), top + 1.4, rng:NextNumber(-d / 2 + 3, -d / 2 + 8))).Position)
+	else
+		part(m, { Name = "Roof", Size = Vector3.new(w + 1, 1, d + 1), CFrame = bcf * CFrame.new(0, top + 0.5, 0), Color = st.trim, Material = Enum.Material.Metal })
+	end
 	part(m, { Name = "RoofLight", Size = Vector3.new(w + 1.2, 0.3, d + 1.2), CFrame = bcf * CFrame.new(0, top + 0.1, 0), Color = st.light, Material = Enum.Material.Neon, CanCollide = false })
-	-- corner posts: one tall post, or one per floor when there's imported Corner art (10 tall)
+	-- corner posts: one tall post (small towns), one per floor with imported Corner art
 	local cornerArt = WorldArt.pick({ "City_" .. style .. "_Corner" }) ~= nil
-	for _, sx in { -1, 1 } do
-		for _, sz in { -1, 1 } do
-			for s = 0, if cornerArt then stories - 1 else 0 do
-				local h = if cornerArt then CITY_STORY else top
-				local post = part(m, { Name = "Corner", Size = Vector3.new(1.4, h, 1.4), CFrame = bcf * CFrame.new(sx * w / 2, s * CITY_STORY + h / 2, sz * d / 2), Color = st.trim, Material = Enum.Material.Metal })
-				skin(m, { "City_" .. style .. "_Corner" }, post.CFrame, post.Size, { post }, st.trim)
+	if cornerArt or not o.simple then
+		for _, sx in { -1, 1 } do
+			for _, sz in { -1, 1 } do
+				for s = 0, if cornerArt then rows - 1 else 0 do
+					local h = if cornerArt then CITY_STORY else top
+					local post = part(m, { Name = "Corner", Size = Vector3.new(1.4, h, 1.4), CFrame = bcf * CFrame.new(sx * w / 2, s * CITY_STORY + h / 2, sz * d / 2), Color = st.trim, Material = Enum.Material.Metal })
+					skin(m, { "City_" .. style .. "_Corner" }, post.CFrame, post.Size, { post }, st.trim)
+				end
 			end
 		end
 	end
-	-- a light inside the ground floor
-	local lamp = part(m, { Name = "Lamp", Size = Vector3.new(2, 0.3, 2), CFrame = bcf * CFrame.new(-w / 4, CITY_STORY - 1.2, 0), Color = st.light, Material = Enum.Material.Neon, CanCollide = false })
-	local pl = Instance.new("PointLight")
-	pl.Color = st.light
-	pl.Range = 18
-	pl.Brightness = 1.2
-	pl.Parent = lamp
+	if o.lamp ~= false then
+		local lamp = part(m, { Name = "Lamp", Size = Vector3.new(2, 0.3, 2), CFrame = bcf * CFrame.new(0, CITY_STORY - 1.2, -d / 4), Color = st.light, Material = Enum.Material.Neon, CanCollide = false })
+		local pl = Instance.new("PointLight")
+		pl.Color = st.light
+		pl.Range = 18
+		pl.Brightness = 1.2
+		pl.Parent = lamp
+	end
 	m.Parent = parent
 	return spots
 end
 
+-- Building layouts (Ryan, Dec 13: 20+ kinds, mixes like a warehouse with apartments on one
+-- side). Each fits a lot W wide x D deep (front = -Z, the street side). Blocks:
+-- { x, z (centre in the lot), w, d, stories, kind ("b" building, "wh" warehouse), roof }.
+type Block = { x: number, z: number, w: number, d: number, s: number, wh: boolean?, roof: boolean? }
+type Layout = { name: string, W: number, D: number, blocks: { Block } }
+local LAYOUTS: { Layout } = {
+	{ name = "Shack", W = 12, D = 12, blocks = { { x = 0, z = 0, w = 12, d = 12, s = 1 } } },
+	{ name = "House", W = 16, D = 20, blocks = { { x = 0, z = 0, w = 16, d = 20, s = 1, roof = true } } },
+	{ name = "Two-Story House", W = 16, D = 20, blocks = { { x = 0, z = 0, w = 16, d = 20, s = 2 } } },
+	{ name = "Rooftop House", W = 16, D = 24, blocks = { { x = 0, z = 0, w = 16, d = 24, s = 2, roof = true } } },
+	{ name = "Apartment", W = 20, D = 24, blocks = { { x = 0, z = 0, w = 20, d = 24, s = 3, roof = true } } },
+	{ name = "Wide Apartment", W = 28, D = 24, blocks = { { x = 0, z = 0, w = 28, d = 24, s = 3 } } },
+	{ name = "Corner Store", W = 20, D = 20, blocks = { { x = 0, z = 0, w = 20, d = 20, s = 1, roof = true } } },
+	{ name = "Big Hall", W = 32, D = 24, blocks = { { x = 0, z = 0, w = 32, d = 24, s = 1 } } },
+	{ name = "Small Warehouse", W = 28, D = 28, blocks = { { x = 0, z = 0, w = 28, d = 28, s = 1, wh = true } } },
+	{ name = "Big Warehouse", W = 40, D = 32, blocks = { { x = 0, z = 0, w = 40, d = 32, s = 1, wh = true } } },
+	{ name = "Warehouse + Apartments", W = 48, D = 32, blocks = { { x = -8, z = 0, w = 32, d = 32, s = 1, wh = true }, { x = 16, z = -4, w = 16, d = 24, s = 3, roof = true } } },
+	{ name = "Warehouse + Office", W = 44, D = 28, blocks = { { x = 8, z = 0, w = 28, d = 28, s = 1, wh = true }, { x = -14, z = -4, w = 16, d = 20, s = 2 } } },
+	{ name = "Depot", W = 24, D = 36, blocks = { { x = 0, z = 6, w = 24, d = 24, s = 1, wh = true }, { x = 4, z = -12, w = 12, d = 12, s = 1 } } },
+	{ name = "L House", W = 28, D = 32, blocks = { { x = -6, z = -6, w = 16, d = 20, s = 2 }, { x = 8, z = 0, w = 12, d = 32, s = 1 } } },
+	{ name = "L Shop", W = 36, D = 32, blocks = { { x = 6, z = -6, w = 24, d = 20, s = 1, roof = true }, { x = -12, z = 0, w = 12, d = 32, s = 1 } } },
+	{ name = "L Tower", W = 32, D = 32, blocks = { { x = -8, z = -4, w = 16, d = 24, s = 3, roof = true }, { x = 10, z = 4, w = 12, d = 24, s = 1 } } },
+	{ name = "Townhouses", W = 48, D = 20, blocks = { { x = -16, z = 0, w = 16, d = 20, s = 2 }, { x = 0, z = 0, w = 16, d = 20, s = 3 }, { x = 16, z = 0, w = 16, d = 20, s = 2, roof = true } } },
+	{ name = "Duplex", W = 32, D = 20, blocks = { { x = -8, z = 0, w = 16, d = 20, s = 2 }, { x = 8, z = 0, w = 16, d = 20, s = 2, roof = true } } },
+	{ name = "Twin Towers", W = 40, D = 24, blocks = { { x = -12, z = 0, w = 16, d = 24, s = 3, roof = true }, { x = 12, z = 0, w = 16, d = 24, s = 3 } } },
+	{ name = "U Block", W = 40, D = 32, blocks = { { x = -14, z = 0, w = 12, d = 32, s = 1 }, { x = 14, z = 0, w = 12, d = 32, s = 1 }, { x = 0, z = 10, w = 16, d = 12, s = 1 } } },
+	{ name = "Garage House", W = 32, D = 20, blocks = { { x = -10, z = 2, w = 12, d = 16, s = 1 }, { x = 6, z = 0, w = 20, d = 20, s = 2 } } },
+	{ name = "Tower + Shop", W = 36, D = 24, blocks = { { x = -10, z = 0, w = 16, d = 24, s = 3, roof = true }, { x = 8, z = -4, w = 20, d = 16, s = 1 } } },
+	{ name = "Stepped Block", W = 48, D = 24, blocks = { { x = -16, z = 0, w = 16, d = 24, s = 3 }, { x = 0, z = 0, w = 16, d = 24, s = 2 }, { x = 16, z = 0, w = 16, d = 24, s = 1, roof = true } } },
+	{ name = "Mini Mall", W = 36, D = 20, blocks = { { x = -12, z = 0, w = 12, d = 20, s = 1 }, { x = 0, z = 0, w = 12, d = 20, s = 1 }, { x = 12, z = 0, w = 12, d = 20, s = 1 } } },
+	{ name = "Warehouse Row", W = 56, D = 28, blocks = { { x = -14, z = 0, w = 28, d = 28, s = 1, wh = true }, { x = 14, z = 0, w = 28, d = 28, s = 1, wh = true } } },
+}
+POIService.LAYOUTS = LAYOUTS
+
+-- Build one layout on a lot. `lcf` = lot centre (front faces -Z). Returns chest spots and how
+-- many building blocks went up.
+local function layoutAt(parent: Instance, lcf: CFrame, L: Layout, style: string, simple: boolean): ({ Vector3 }, number)
+	local spots = {}
+	for _, b in L.blocks do
+		local bcf = lcf * CFrame.new(b.x, 0, b.z)
+		for _, sp in cityBuilding(parent, bcf, b.w, b.d, b.s, style, { roof = b.roof, warehouse = b.wh, simple = simple, lamp = not simple or rng:NextNumber() < 0.25 }) do
+			table.insert(spots, sp)
+		end
+	end
+	return spots, #L.blocks
+end
+
+-- A random layout that fits in `maxW` x `maxD`.
+local function pickLayout(maxW: number, maxD: number): Layout?
+	local fits = {}
+	for _, L in LAYOUTS do
+		if L.W <= maxW and L.D <= maxD then
+			table.insert(fits, L)
+		end
+	end
+	return if #fits > 0 then fits[rng:NextInteger(1, #fits)] else nil
+end
+
 -- Every city in this server: { name, pos (plaza centre), body (nil = floating), planet }.
-POIService.cities = {} :: { { name: string, pos: Vector3, body: any?, planet: string } }
+POIService.cities = {} :: { { name: string, pos: Vector3, body: any?, planet: string, radius: number? } }
 
 -- A city on the ground at `top` (plaza centre). Buildings ring the plaza with doors facing in.
 local function city(parent: Instance, top: Vector3, name: string, style: string, planetKey: string, body: any?, guardTier: number)
@@ -1132,12 +1248,11 @@ local function city(parent: Instance, top: Vector3, name: string, style: string,
 	local allSpots: { Vector3 } = {}
 	for i = 1, n do
 		local a = (i - 1) / n * math.pi * 2 + rng:NextNumber(-0.12, 0.12)
-		local w = 4 * rng:NextInteger(4, 6) -- 16-24
-		local d = 4 * rng:NextInteger(5, 6) -- 20-24
-		local stories = rng:NextInteger(1, 3)
-		local bcf = base * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, -(30 + d / 2)) * CFrame.Angles(0, math.pi, 0)
-		for _, sp in cityBuilding(m, bcf, w, d, stories, style) do
-			table.insert(allSpots, sp)
+		local L = pickLayout(28, 28) :: Layout
+		local bcf = base * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, -(30 + L.D / 2)) * CFrame.Angles(0, math.pi, 0)
+		local sp = layoutAt(m, bcf, L, style, false)
+		for _, p2 in sp do
+			table.insert(allSpots, p2)
 		end
 	end
 	-- 4-5 chests in random buildings and floors
@@ -1195,6 +1310,130 @@ local function buildCities()
 	end
 end
 
+
+-- Big city (Ryan, Dec 13): a huge floating platform with a main avenue down the middle, cross
+-- streets ending in cul-de-sacs, and ~100 buildings from the layout list (warehouses,
+-- apartments, L shapes, rooftops). Built with fewer parts per building for phones.
+local function buildMegaCity(c: any)
+	local W, Lz = c.size[1], c.size[2]
+	local pos = Game.planetPos(c)
+	local st = CITY_STYLES[c.style]
+	local m = Instance.new("Model")
+	m.Name = "MegaCity_" .. c.key
+	m.Parent = folder
+	-- the avenue points toward Mars, so you fly straight down it on the way in
+	local base = CFrame.lookAt(pos, Vector3.new(0, pos.Y, 0))
+	local ground = Color3.fromRGB(105, 108, 115)
+	part(m, { Name = "Platform", Size = Vector3.new(W, 6, Lz), CFrame = base * CFrame.new(0, -3, 0), Color = ground, Material = Enum.Material.Concrete })
+	part(m, { Name = "Hull", Size = Vector3.new(W * 0.8, 30, Lz * 0.8), CFrame = base * CFrame.new(0, -21, 0), Color = Color3.fromRGB(70, 72, 80), Material = Enum.Material.Metal })
+	part(m, { Name = "Keel", Size = Vector3.new(W * 0.4, 40, Lz * 0.5), CFrame = base * CFrame.new(0, -56, 0), Color = Color3.fromRGB(60, 62, 70), Material = Enum.Material.Metal })
+	for _, sx in { -1, 1 } do
+		part(m, { Name = "Rim", Size = Vector3.new(1, 1, Lz), CFrame = base * CFrame.new(sx * W / 2, -1, 0), Color = st.light, Material = Enum.Material.Neon, CanCollide = false })
+		part(m, { Name = "Rim", Size = Vector3.new(W, 1, 1), CFrame = base * CFrame.new(0, -1, sx * Lz / 2), Color = st.light, Material = Enum.Material.Neon, CanCollide = false })
+	end
+	local asphalt = Color3.fromRGB(45, 47, 52)
+	local function road(cx: number, cz: number, sx: number, sz: number)
+		part(m, { Name = "Road", Size = Vector3.new(sx, 0.2, sz), CFrame = base * CFrame.new(cx, 0.1, cz), Color = asphalt, Material = Enum.Material.Asphalt, CanCollide = false })
+	end
+	local AV = 14 -- half the avenue width
+	road(0, 0, AV * 2, Lz)
+	part(m, { Name = "Lane", Size = Vector3.new(0.6, 0.25, Lz - 10), CFrame = base * CFrame.new(0, 0.12, 0), Color = st.light, Material = Enum.Material.Neon, CanCollide = false })
+	-- street lamps along the avenue (glow only, no real lights: cheaper on phones)
+	for z = -Lz / 2 + 20, Lz / 2 - 20, 40 do
+		for _, sx in { -1, 1 } do
+			part(m, { Name = "LampPost", Size = Vector3.new(0.6, 9, 0.6), CFrame = base * CFrame.new(sx * (AV + 1), 4.5, z), Color = st.trim, Material = Enum.Material.Metal })
+			part(m, { Name = "LampTop", Size = Vector3.new(1.6, 0.6, 1.6), CFrame = base * CFrame.new(sx * (AV + 1), 9.2, z), Color = st.light, Material = Enum.Material.Neon, CanCollide = false })
+		end
+	end
+	local spots: { Vector3 } = {}
+	local buildings = 0
+	local function put(lcf: CFrame, L: Layout)
+		local sp, n = layoutAt(m, lcf, L, c.style, true)
+		buildings += n
+		for _, p in sp do
+			table.insert(spots, p)
+		end
+	end
+	-- fill a frontage from `a` to `b` (along the lot's own x) with layouts up to `maxD` deep
+	local function frontage(a: number, b: number, maxD: number, place: (number, Layout) -> ())
+		local x = a
+		while true do
+			local L = pickLayout(b - x, maxD)
+			if not L then
+				break
+			end
+			place(x + L.W / 2, L)
+			x += L.W + rng:NextInteger(2, 6)
+		end
+	end
+	-- cross streets every 90 studs, each ending in a round cul-de-sac on both sides
+	local streets = {}
+	for z = -Lz / 2 + 80, Lz / 2 - 60, 90 do
+		table.insert(streets, z)
+	end
+	local SW = 9 -- half a cross street's width
+	local culX = W / 2 - 60
+	for _, zs in streets do
+		for _, sx in { -1, 1 } do
+			road(sx * (AV + (culX - AV) / 2), zs, culX - AV, SW * 2)
+			part(m, { Name = "CulDeSac", Size = Vector3.new(0.2, 48, 48), CFrame = base * CFrame.new(sx * culX, 0.1, zs) * CFrame.Angles(0, 0, math.rad(90)), Color = asphalt, Material = Enum.Material.Asphalt, Shape = Enum.PartType.Cylinder, CanCollide = false })
+			-- lots along both sides of the cross street, doors facing it
+			for _, sz in { -1, 1 } do
+				frontage(AV + 43, culX - 30, 32, function(x: number, L: Layout)
+					local lz = zs + sz * (SW + 2 + L.D / 2)
+					put(base * CFrame.new(sx * x, 0, lz) * CFrame.Angles(0, if sz > 0 then 0 else math.pi, 0), L)
+				end)
+			end
+			-- 3 small houses round the cul-de-sac, facing its centre
+			for _, deg in { -55, 0, 55 } do
+				local L = pickLayout(16, 20)
+				if L then
+					local a = math.rad(deg)
+					local dir = Vector3.new(sx * math.cos(a), 0, math.sin(a))
+					local r = 24 + 2 + L.D / 2
+					local p = Vector3.new(sx * culX, 0, zs) + dir * r
+					put(base * CFrame.lookAt(p, p - dir) * CFrame.Angles(0, 0, 0), L :: Layout)
+				end
+			end
+		end
+	end
+	-- the avenue frontage: both sides, in the gaps between cross streets
+	local cuts = { -Lz / 2 + 6 }
+	for _, zs in streets do
+		table.insert(cuts, zs - SW - 2)
+		table.insert(cuts, zs + SW + 2)
+	end
+	table.insert(cuts, Lz / 2 - 6)
+	for i = 1, #cuts - 1, 2 do
+		for _, sx in { -1, 1 } do
+			frontage(cuts[i], cuts[i + 1], 36, function(z: number, L: Layout)
+				local x = sx * (AV + 3 + L.D / 2)
+				put(base * CFrame.new(x, 0, z) * CFrame.Angles(0, sx * math.pi / 2, 0), L)
+			end)
+		end
+	end
+	-- chests in 16 random spots, guards round the city
+	local chosen = {}
+	for _ = 1, math.min(16, #spots) do
+		table.insert(chosen, table.remove(spots, rng:NextInteger(1, #spots)) :: Vector3)
+	end
+	areaLoot(chosen, m, "city", Game.Areas.cityRespawn, c.name .. " Chest", 3)
+	local tier = if c.level >= 15 then 3 elseif c.level >= 5 then 2 else 1
+	for k = 1, 4 do
+		local gp = (base * CFrame.new(0, 12, -Lz / 2 + k * Lz / 5)).Position
+		guards(gp, tier, 2)
+	end
+	marker(pos + Vector3.new(0, 6, 0), if c.level > 1 then c.name .. " (Level " .. c.level .. ")" else c.name, st.light, "poi")
+	table.insert(POIService.cities, { name = c.name, pos = pos, body = nil, planet = c.key, radius = Lz / 2 })
+	POIService.megaBuildings = (POIService.megaBuildings or 0) + buildings
+end
+
+local function buildMegaCities()
+	for _, c in Game.MegaCities do
+		buildMegaCity(c)
+	end
+end
+
 ----------------------------------------------------------------------------------------
 -- Crash-site events
 ----------------------------------------------------------------------------------------
@@ -1245,7 +1484,8 @@ function POIService.startCrash(at: Vector3?): Model?
 	elseif nearCity then
 		local c = nearCity :: any
 		local a = rng:NextNumber(0, math.pi * 2)
-		local spot = c.pos + Vector3.new(math.cos(a) * 125, 0, math.sin(a) * 125)
+		local far = (c.radius or 0) + 125
+		local spot = c.pos + Vector3.new(math.cos(a) * far, 0, math.sin(a) * far)
 		if c.body then
 			top = plateau(site, c.body, spot.X, spot.Z, 80, Color3.fromRGB(120, 56, 36))
 		else
@@ -1351,6 +1591,7 @@ function POIService.init(services: any)
 	try("ice moon", buildIceMoon)
 	try("mars", buildMars)
 	try("cities", buildCities)
+	try("big cities", buildMegaCities)
 
 	-- crash-site timer (Heartbeat-driven, no endless loop)
 	pcall(function()
