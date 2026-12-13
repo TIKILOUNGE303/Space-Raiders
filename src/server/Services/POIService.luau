@@ -69,7 +69,7 @@ local function guards(pos: Vector3, tier: number, count: number, low: boolean?)
 	table.insert(POIService.guards, { pos = pos, tier = tier, count = count, low = low })
 end
 -- city defense cannons that shoot incoming ships (DroneService builds them)
-POIService.cannons = {} :: { { pos: Vector3, tier: number } }
+POIService.cannons = {} :: { { pos: Vector3, tier: number, pool: any? } }
 POIService.megaAngle = {} :: { [string]: number }
 POIService.marsRing = { 1, 2, 3, 4, 5, 6 } :: { number }
 
@@ -1737,11 +1737,14 @@ local function buildMegaCity(c: any)
 	local cn = c.cannons
 	if cn then
 		-- up on rooftops so they can see ships coming (Ryan, Dec 13: they never fired)
-		for _ = 1, cn.count do
+		-- a destroyed cannon comes back on a random rooftop, sometimes two (Ryan, Dec 13)
+		local pool = { spots = table.clone(roofTops), used = {}, alive = 0, max = cn.count + 2 }
+		-- a random number each server, around the city's usual count (Ryan: random keeps it fresh)
+		for _ = 1, if cn.count > 0 then rng:NextInteger(math.max(1, cn.count - 1), cn.count + 1) else 0 do
 			if #roofTops == 0 then
 				break
 			end
-			table.insert(POIService.cannons, { pos = table.remove(roofTops, rng:NextInteger(1, #roofTops)) :: Vector3, tier = cn.tier })
+			table.insert(POIService.cannons, { pos = table.remove(roofTops, rng:NextInteger(1, #roofTops)) :: Vector3, tier = cn.tier, pool = pool })
 		end
 	end
 	local planetDef = if c.planet == "mars" then nil else POIService.BODIES[c.planet].planet

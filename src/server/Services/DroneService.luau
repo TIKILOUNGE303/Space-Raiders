@@ -740,8 +740,36 @@ function DroneService.alert(pos: Vector3, player: any): number
 end
 
 -- A defense cannon standing on the ground at `pos` (shoots incoming ships, respawns).
-function DroneService.cannon(pos: Vector3, tier: number): Model
-	local d = spawnDrone(pos + Vector3.new(0, 4.5, 0), tier, true, "cannon")
+-- `pool` (big cities): rooftop spots to come back on. A destroyed cannon returns after
+-- 15-20 min on a random free rooftop, and 1 time in 3 two come back (up to pool.max at once).
+function DroneService.cannon(pos: Vector3, tier: number, pool: any?): Model
+	local d = spawnDrone(pos + Vector3.new(0, 4.5, 0), tier, pool == nil, "cannon")
+	if pool then
+		pool.alive += 1
+		pool.used[pos] = true
+		d.onDead = function()
+			pool.alive -= 1
+			pool.used[pos] = nil
+			task.delay(D.cannonRespawn * (1 + math.random() / 3), function()
+				local n = if math.random() < 1 / 3 then 2 else 1
+				for _ = 1, n do
+					if pool.alive >= pool.max then
+						break
+					end
+					local free = {}
+					for _, p in pool.spots do
+						if not pool.used[p] then
+							table.insert(free, p)
+						end
+					end
+					if #free == 0 then
+						break
+					end
+					pcall(DroneService.cannon, free[math.random(1, #free)], tier, pool)
+				end
+			end)
+		end
+	end
 	return d.model
 end
 
@@ -759,7 +787,7 @@ function DroneService.init(services: any)
 		end
 	end
 	for _, c in (S.POI and S.POI.cannons) or {} do
-		pcall(DroneService.cannon, c.pos, c.tier)
+		pcall(DroneService.cannon, c.pos, c.tier, c.pool)
 	end
 	pcall(function()
 		RunService.Heartbeat:Connect(function(dt: number)
