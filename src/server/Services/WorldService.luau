@@ -93,9 +93,20 @@ local function buildPlanet(folder: Folder)
 		return CFrame.lookAt(pos, pos + dir) * CFrame.Angles(0, math.rad(90), 0)
 	end
 	local rng = Random.new(7)
-	for i = 1, 8 do -- darker basalt plains
+	-- the top is the city (Neo Harbor) with its places round it: no plains or craters there
+	-- (Ryan, Dec 13: buildings clipped into craters)
+	local CITY_CLEAR = 660
+	local i = 0
+	local plainTries = 0
+	while i < 8 and plainTries < 100 do -- darker basalt plains
+		plainTries += 1
 		local dir = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(0.1, 0.8), rng:NextNumber(-1, 1)).Unit
 		local s = rng:NextNumber(300, 520)
+		local at = dir * R
+		if Vector2.new(at.X, at.Z).Magnitude < CITY_CLEAR + s / 2 and dir.Y > 0 then
+			continue
+		end
+		i += 1
 		local plain = part(planet, {
 			Name = "Plain",
 			Size = Vector3.new(30, s, s * rng:NextNumber(0.7, 1)),
@@ -112,7 +123,7 @@ local function buildPlanet(folder: Folder)
 		local dir = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(0.05, 1), rng:NextNumber(-1, 1)).Unit
 		local d = rng:NextNumber(40, 170)
 		local spot = center + dir * R
-		local clear = true
+		local clear = not (dir.Y > 0 and Vector2.new(spot.X, spot.Z).Magnitude < CITY_CLEAR + d * 0.7)
 		for _, site in W.marsSites do -- keep the outpost, wreck and canyon plateaus clear
 			if Vector2.new(spot.X - site[1], spot.Z - site[2]).Magnitude < site[3] / 2 + d * 0.7 + 20 then
 				clear = false
