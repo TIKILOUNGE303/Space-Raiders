@@ -477,20 +477,30 @@ function LootService.init(services: any)
 	game:GetService("Players").PlayerRemoving:Connect(function(p)
 		openFor[p] = nil
 	end)
+	-- loose crates: the belt and the far field each keep their own number of crates
 	task.spawn(function()
 		local spots = S.World.lootSpots
+		local fields = S.World.lootField or {}
+		local caps: { [string]: number } = { belt = Game.World.maxCrates, far = Game.World.farCrates or 0 }
 		while true do
-			if activeSpawned < math.min(Game.World.maxCrates, #spots) then
-				local free = {}
-				for i = 1, #spots do
-					if not spotTaken[i] then
-						table.insert(free, i)
-					end
+			local active: { [string]: number }, free: { [string]: { number } } = { belt = 0, far = 0 }, { belt = {}, far = {} }
+			for i = 1, #spots do
+				local f = fields[i] or "belt"
+				if spotTaken[i] then
+					active[f] = (active[f] or 0) + 1
+				elseif free[f] then
+					table.insert(free[f], i)
 				end
-				if #free > 0 then
-					local i = free[rng:NextInteger(1, #free)]
+			end
+			local spawned = false
+			for f, cap in caps do
+				if active[f] < cap and #free[f] > 0 then
+					local i = free[f][rng:NextInteger(1, #free[f])]
 					LootService.spawnCrate(spots[i] * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0), rollContents(nil, spots[i].Position), i)
+					spawned = true
 				end
+			end
+			if spawned then
 				task.wait(if activeSpawned < 8 then 0.2 else Game.World.crateRespawn / 5)
 			else
 				task.wait(2)

@@ -11,6 +11,8 @@ local WorldArt = require(Shared:WaitForChild("WorldArt"))
 local WorldService = {}
 
 WorldService.lootSpots = {} :: { CFrame }
+-- which field each loot spot is in ("belt" or "far"), same index as lootSpots
+WorldService.lootField = {} :: { string }
 WorldService.folder = nil :: Folder?
 
 local W = Game.World
@@ -151,11 +153,27 @@ local function buildPlanet(folder: Folder)
 end
 
 -- Low-poly asteroids: a few overlapping rotated blocks plus glowing crystals.
-local function buildAsteroids(folder: Folder)
+-- `field`: the asteroid belt, or the far field out past the moons (Ryan, Dec 13: nothing
+-- spawned 3-4k studs out; far loot is the best loot, so there has to be some out there).
+local function buildAsteroids(folder: Folder, field: string?)
+	local far = field == "far"
 	local belt = Instance.new("Folder")
-	belt.Name = "AsteroidBelt"
+	belt.Name = if far then "FarField" else "AsteroidBelt"
 	belt.Parent = folder
-	local rng = Random.new(42)
+	local rng = Random.new(if far then Random.new():NextInteger(1, 2 ^ 30) else 42)
+	local inner = if far then W.farInner else W.asteroidInner
+	local outer = if far then W.farOuter else W.asteroidOuter
+	local count = if far then W.farCount else W.asteroidCount
+	-- keep clear of the moons and Ember (their places are built by POIService)
+	local bodies = {}
+	if far then
+		local ok, POI = pcall(require, script.Parent:WaitForChild("POIService"))
+		if ok and POI and POI.BODIES then
+			for _, b in POI.BODIES do
+				table.insert(bodies, b)
+			end
+		end
+	end
 	local rockColors = {
 		Color3.fromRGB(92, 84, 80),
 		Color3.fromRGB(112, 100, 92),
@@ -163,11 +181,20 @@ local function buildAsteroids(folder: Folder)
 		Color3.fromRGB(128, 106, 84),
 	}
 	local crystalColors = { Color3.fromRGB(212, 107, 255), Color3.fromRGB(80, 230, 255), Color3.fromRGB(255, 120, 200) }
-	for i = 1, W.asteroidCount do
-		local angle = (i / W.asteroidCount) * math.pi * 2 + rng:NextNumber(-0.05, 0.05)
-		local radius = rng:NextNumber(W.asteroidInner, W.asteroidOuter)
-		local height = W.orbitHeight + rng:NextNumber(-120, 160)
+	for i = 1, count do
+		local angle = (i / count) * math.pi * 2 + rng:NextNumber(-0.05, 0.05)
+		local radius = rng:NextNumber(inner, outer)
+		local height = W.orbitHeight + (if far then rng:NextNumber(-250, 450) else rng:NextNumber(-120, 160))
 		local center = Vector3.new(math.cos(angle) * radius, height, math.sin(angle) * radius)
+		local blocked = false
+		for _, b in bodies do
+			if (center - b.pos).Magnitude < b.size / 2 + 90 then
+				blocked = true
+			end
+		end
+		if blocked then
+			continue
+		end
 		local size = rng:NextNumber(18, 46)
 		local rock = Instance.new("Model")
 		rock.Name = "Asteroid" .. i
@@ -228,6 +255,7 @@ local function buildAsteroids(folder: Folder)
 			local hit = workspace:Raycast(from, Vector3.new(0, -size * 4, 0), params)
 			if hit then
 				table.insert(WorldService.lootSpots, CFrame.new(hit.Position + Vector3.new(0, 1.3, 0)))
+				table.insert(WorldService.lootField, if far then "far" else "belt")
 			end
 		end
 	end
@@ -279,6 +307,9 @@ function WorldService.init()
 	end)
 	try("asteroids", function()
 		buildAsteroids(folder)
+	end)
+	try("far field", function()
+		buildAsteroids(folder, "far")
 	end)
 end
 

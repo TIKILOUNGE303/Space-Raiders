@@ -61,7 +61,12 @@ Game.World = {
 	-- level plateaus on the home planet (Mars) for its places: { x, z, diameter }
 	marsSites = { { -170, 110, 130 }, { 230, -150, 110 }, { 70, 300, 120 } },
 	asteroidCount = 46,
-	maxCrates = 28,
+	maxCrates = 28, -- loose crates in the asteroid belt at once
+	-- far field: asteroids out past the moons with the best loose loot
+	farInner = 2400,
+	farOuter = 3900,
+	farCount = 40,
+	farCrates = 18,
 	crateRespawn = 15,
 }
 
