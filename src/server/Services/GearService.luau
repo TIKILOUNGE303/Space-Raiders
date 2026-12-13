@@ -19,6 +19,7 @@ local StationConfig = require(Config:WaitForChild("Station"))
 local Util = require(Shared:WaitForChild("Util"))
 local ShipCost = require(Shared:WaitForChild("ShipCost"))
 local WorldArt = require(Shared:WaitForChild("WorldArt"))
+local Sfx = require(Shared:WaitForChild("Sfx"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local GearService = {}
@@ -104,6 +105,20 @@ function GearService.makeTool(id: string, tier: number): Tool?
 		if id == "sword" then
 			-- grip end in the hand, blade pointing forward (-Z)
 			art:PivotTo(handle.CFrame * CFrame.new(0, 0, -sz.Z / 2 + 0.4))
+			-- make sure the glowing blade is in front of the hand, whichever way the model
+			-- was made (Ryan saw it held backwards)
+			local sum, n = Vector3.zero, 0
+			for _, p in art:GetDescendants() do
+				if p:IsA("BasePart") and string.find(string.lower(p.Name), "light") then
+					sum += p.CFrame.Position
+					n += 1
+				end
+			end
+			local pivot = art:GetPivot()
+			if n > 0 and pivot:PointToObjectSpace(sum / n).Z > 0 then
+				-- blade is on the hand side: spin the sword end for end
+				art:PivotTo(pivot * CFrame.Angles(0, math.pi, 0))
+			end
 		elseif def.kind == "gadget" then
 			art:PivotTo(handle.CFrame * CFrame.new(0, 0.4, -sz.Z * 0.3))
 		else
@@ -140,10 +155,11 @@ function GearService.makeTool(id: string, tier: number): Tool?
 		body.Size = Vector3.one * 0.9
 		piece("Glow", Vector3.new(0.12, 1.0, 1.0), CFrame.new(0, 0.8, -0.2) * CFrame.Angles(0, 0, math.rad(90)), glow, Enum.Material.Neon, Enum.PartType.Cylinder)
 	end
-	-- the built-in sword blade runs along +Y, so it's held tipped forward; imported swords
-	-- already point forward like the guns
+	-- the built-in sword blade runs along +Y, so it's tipped forward (the hand's front is -Z,
+	-- like the guns; the old -90 degrees pointed the blade backwards); imported swords already
+	-- point forward like the guns
 	local builtInSword = id == "sword" and not tool:GetAttribute("Imported")
-	tool.Grip = if builtInSword then CFrame.new(0, -0.3, 0) * CFrame.Angles(math.rad(-90), 0, 0) else CFrame.new(0, -0.1, 0.1)
+	tool.Grip = if builtInSword then CFrame.new(0, -0.3, 0) * CFrame.Angles(math.rad(90), 0, 0) else CFrame.new(0, -0.1, 0.1)
 	return tool
 end
 
@@ -396,6 +412,7 @@ function GearService.use(player: Player, id: any, aim: any): (boolean, string?)
 		if snap then
 			dir = (snap - from).Unit
 		end
+		pcall(Sfx.playAt, if id == "blaster" then "Blaster_Shot" else "Scatter_Shot", from, 1.1 - tier * 0.03)
 		if id == "blaster" then
 			return true, shoot(player, char :: Model, from, dir, st.range, st.damage[tier], glow)
 		end
@@ -418,6 +435,7 @@ function GearService.use(player: Player, id: any, aim: any): (boolean, string?)
 			return false, "no body"
 		end
 		local here = hrp.CFrame.Position
+		pcall(Sfx.playAt, "Sword_Swing", here)
 		local look = hrp.CFrame.LookVector
 		-- swing look: tip the sword forward for a moment, and a glowing arc
 		pcall(function()

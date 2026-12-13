@@ -359,6 +359,16 @@ Items.LOOT_TABLES = {
 	} :: { LootEntry }) },
 }
 
+-- Coins you get when selling (Ryan, Dec 13: loot +15%, grown plants +30%).
+Items.SELL_BONUS = { plant = 1.3, default = 1.15 }
+function Items.sellPrice(def: any): number
+	if not def or (def.value or 0) <= 0 then
+		return 0
+	end
+	local m = Items.SELL_BONUS[def.category] or Items.SELL_BONUS.default
+	return math.floor(def.value * m + 0.5)
+end
+
 -- Rare paint colors that only come from loot (paint cans).
 Items.RARE_PAINTS = {
 	"#00E5A8", "#B14DFF", "#FF2E88", "#FFD700", "#00B3FF", "#FF5E00", "#C0C8D0", "#101014", "#8CFF00", "#FF9EC7",

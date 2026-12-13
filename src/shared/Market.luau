@@ -86,7 +86,7 @@ function Market.materialPrice(id: string): number?
 	if not def or def.category ~= "material" or def.value <= 0 then
 		return nil
 	end
-	return def.value * Market.MATERIAL_MARKUP
+	return Items.sellPrice(def) * Market.MATERIAL_MARKUP
 end
 
 -- Trader value of one Blueprint: coins, crystals.

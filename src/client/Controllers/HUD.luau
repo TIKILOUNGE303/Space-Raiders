@@ -21,6 +21,7 @@ HUD.onHelp = nil :: (() -> ())?
 HUD.onStation = nil :: (() -> ())?
 HUD.onParty = nil :: (() -> ())?
 HUD.onGear = nil :: (() -> ())?
+HUD.onMusic = nil :: ((boolean) -> ())?
 HUD.toast = nil :: ((string, string) -> ())?
 
 function HUD.setHint(text: string?)
@@ -73,6 +74,15 @@ function HUD.init()
 	Kit.button("Gear", { Size = UDim2.new(0, 170, 0, 40), LayoutOrder = 3, Parent = menu }, function()
 		if HUD.onGear then
 			(HUD.onGear :: () -> ())()
+		end
+	end)
+	local musicOn = true
+	local musicBtn: TextButton
+	musicBtn = Kit.button("Music: On", { Size = UDim2.new(0, 170, 0, 40), LayoutOrder = 4, Parent = menu }, function()
+		musicOn = not musicOn
+		musicBtn.Text = if musicOn then "Music: On" else "Music: Off"
+		if HUD.onMusic then
+			(HUD.onMusic :: (boolean) -> ())(musicOn)
 		end
 	end)
 	Kit.button("Party", { Size = UDim2.new(0, 170, 0, 40), LayoutOrder = 5, Parent = menu }, function()

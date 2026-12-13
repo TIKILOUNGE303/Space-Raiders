@@ -554,7 +554,7 @@ local function drawInfo(d: any, visible: { [string]: boolean })
 	Kit.label(title, { Font = T.bold, TextSize = 17, TextWrapped = true, Size = UDim2.new(1, 0, 0, 40), LayoutOrder = 1, Parent = infoFrame })
 	local details = string.format("%dx%d  ·  stack %d", def.w, def.h, def.stack)
 	if def.value > 0 then
-		details ..= "  ·  " .. def.value .. " coins each"
+		details ..= "  ·  " .. Items.sellPrice(def) .. " coins each"
 	elseif def.crystals > 0 then
 		details ..= "  ·  " .. def.crystals .. " crystals each"
 	end

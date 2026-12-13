@@ -387,7 +387,7 @@ do
 	local q = Market.quote({ cogs_1 = 5, metal_3 = 20 })
 	print("materials quote:", q.total, q.ok, q.why)
 	local Items = req(Shared.Config.Items)
-	assert(q.items[1].price == 5 * 2 * Items.byId.cogs_1.value, "cogs cost 2x their sell value")
+	assert(q.items[1].price == 5 * 2 * Items.sellPrice(Items.byId.cogs_1), "cogs cost 2x their sell price")
 	assert(not q.ok, "only 8 advanced metal on the shelf, 20 is too many")
 	local q2 = Market.quote({ cogs_1 = 5 })
 	assert(q2.ok, "5 cogs are in stock")

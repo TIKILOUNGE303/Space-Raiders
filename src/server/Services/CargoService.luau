@@ -86,7 +86,7 @@ local function sellEntries(data: any, hold: any): (number, number, number)
 	for _, e in hold.items do
 		local def = Items.byId[e.id]
 		if def and (def.value > 0 or def.crystals > 0) then
-			coins += def.value * e.n
+			coins += Items.sellPrice(def) * e.n
 			crystals += def.crystals * e.n
 			sold += e.n
 		else
@@ -325,10 +325,10 @@ actions.sellItem = function(player, data, cname, index)
 		return false, "This can't be sold (learn Blueprints, or sell them at the MARKET)."
 	end
 	table.remove(hold.items, index)
-	data.coins += def.value * e.n
+	data.coins += Items.sellPrice(def) * e.n
 	data.crystals += def.crystals * e.n
 	S.Data.addXP(player, math.floor(def.value * e.n / 10))
-	return true, "Sold " .. e.n .. " " .. def.name .. " for " .. Util.formatNumber(def.value * e.n) .. " coins"
+	return true, "Sold " .. e.n .. " " .. def.name .. " for " .. Util.formatNumber(Items.sellPrice(def) * e.n) .. " coins"
 end
 
 -- Sell everything in your bag and ship hold (safe slots and the vault are left alone).

@@ -13,6 +13,7 @@ local Config = Shared:WaitForChild("Config")
 local Game = require(Config:WaitForChild("Game"))
 local WorldArt = require(Shared:WaitForChild("WorldArt"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local Sfx = require(Shared:WaitForChild("Sfx"))
 
 local DroneService = {}
 local S: any
@@ -369,6 +370,7 @@ local function shoot(d: Drone, t: BasePart | Model, at: Vector3): boolean
 	end
 	local eye = d.pos + (at - d.pos).Unit * 2
 	bolt(eye, at, TIER_COLOR[d.tier])
+	pcall(Sfx.playAt, "Drone_Shot", eye, 1.2 - d.tier * 0.1)
 	if t:IsA("BasePart") then
 		local hum = t.Parent and t.Parent:FindFirstChildOfClass("Humanoid")
 		if hum then

@@ -129,4 +129,9 @@ function Jetpack.init()
 	RunService.Heartbeat:Connect(step)
 end
 
+-- Is your booster pack firing right now? (for its sound)
+function Jetpack.isBoosting(): boolean
+	return boosting
+end
+
 return Jetpack

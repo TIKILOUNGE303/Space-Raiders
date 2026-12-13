@@ -12,6 +12,7 @@ local Config = Shared:WaitForChild("Config")
 local Parts = require(Config:WaitForChild("Parts"))
 local Game = require(Config:WaitForChild("Game"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local Sfx = require(Shared:WaitForChild("Sfx"))
 
 local WeaponService = {}
 local S: any
@@ -76,6 +77,7 @@ local function bolt(from: Vector3, to: Vector3, color: Color3, thick: number)
 end
 
 local function boom(at: Vector3)
+	pcall(Sfx.playAt, "Explosion", at)
 	local p = Instance.new("Part")
 	p.Name = "Boom"
 	p.Shape = Enum.PartType.Ball
@@ -220,12 +222,14 @@ function WeaponService.fire(player: Player, aim: any)
 					task.delay((i - 1) * W.missileGap, function()
 						if pr.Parent then
 							local m2 = (pr.CFrame * CFrame.new((i % 2 - 0.5) * 0.8, 0, -pr.Size.Z / 2 - 0.5)).Position
+							pcall(Sfx.playAt, "Ship_Missile", m2)
 							rocket(player, m2, d2, target, def.damage / n, params, range)
 						end
 					end)
 				end
 				continue
 			end
+			pcall(Sfx.playAt, "Ship_Laser", muzzle, 1.05 - def.tier * 0.04)
 			local hit = workspace:Raycast(muzzle, dir * range, params)
 			local endPos = if hit then hit.Position else muzzle + dir * range
 			bolt(muzzle, endPos, Color3.fromRGB(255, 70, 90), 0.35)
