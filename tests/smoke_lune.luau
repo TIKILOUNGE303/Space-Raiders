@@ -287,7 +287,7 @@ do
 		end
 	end
 	print("wild gardens:", gardens)
-	assert(gardens >= 13, "every town and big city has wild gardens")
+	assert(gardens >= 3 and gardens <= 16, "wild gardens are rare: one per big city, some towns")
 	for _, c in POI.cities do
 		if c.radius then
 			for _, mdl in game.Workspace:GetDescendants() do

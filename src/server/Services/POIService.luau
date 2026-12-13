@@ -1412,7 +1412,8 @@ local function city(parent: Instance, top: Vector3, name: string, style: string,
 	part(m, { Name = "Plaza", Size = Vector3.new(0.3, 70, 70), CFrame = base * CFrame.new(0, 0.1, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = st.floor, Material = Enum.Material.Concrete, Shape = Enum.PartType.Cylinder })
 	part(m, { Name = "PlazaRing", Size = Vector3.new(0.35, 71, 71), CFrame = base * CFrame.new(0, 0.05, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = st.light, Material = Enum.Material.Neon, Shape = Enum.PartType.Cylinder, CanCollide = false })
 	-- a little wild garden at the plaza's edge (Ryan, Dec 13)
-	if S and S.Farm then
+	-- (rare, Ryan: only about 1 town in 4 has one)
+	if S and S.Farm and rng:NextNumber() < 0.25 then
 		pcall(S.Farm.wildPlot, m, base * CFrame.new(0, 0.25, 27))
 	end
 	local n = rng:NextInteger(4, 6)
@@ -1670,13 +1671,14 @@ local function buildMegaCity(c: any)
 	end
 	-- the other cul-de-sacs get a wild garden or an alien outpost corner (Ryan, Dec 13: more
 	-- depth from the assets we have, and gardens where seeds and plants can be picked)
+	-- gardens are rare (Ryan): just one corner per big city has one
+	local gardenAt = rng:NextInteger(1, math.max(1, #culs))
 	for i, cpos in culs do
 		local sx = if cpos.X > 0 then 1 else -1
 		-- the cul-de-sac's own frame: -Z points back up the street toward the avenue
 		local ccf = onGround(cpos.X, cpos.Y) * CFrame.Angles(0, if sx > 0 then math.pi / 2 else -math.pi / 2, 0)
-		if i % 2 == 1 then
-			pcall(S.Farm.wildPlot, m, ccf * CFrame.new(-7, 0, 4))
-			pcall(S.Farm.wildPlot, m, ccf * CFrame.new(7, 0, 4))
+		if i == gardenAt then
+			pcall(S.Farm.wildPlot, m, ccf * CFrame.new(0, 0, 4))
 			hut(m, ccf * CFrame.new(0, 0, 18), 12, 8, Color3.fromRGB(120, 100, 84)) -- open front faces the garden
 			table.insert(spots, (ccf * CFrame.new(0, 1.3, 18)).Position)
 		else
@@ -1685,7 +1687,6 @@ local function buildMegaCity(c: any)
 			table.insert(spots, (hcf * CFrame.new(0, 1.3, 0)).Position)
 			roofProp(ccf * CFrame.new(12, 0.2, 12) * CFrame.Angles(0, rng:NextNumber(0, 6), 0))
 			roofProp(ccf * CFrame.new(4, 0.2, -2) * CFrame.Angles(0, rng:NextNumber(0, 6), 0))
-			pcall(S.Farm.wildPlot, m, ccf * CFrame.new(-12, 0, -4))
 		end
 	end
 	-- the avenue frontage: both sides, in the gaps between cross streets
