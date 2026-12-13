@@ -267,7 +267,16 @@ do
 	local Drones = req(Services.DroneService)
 	pcall(Drones.init, { POI = POI, Loot = Loot, Data = { addXP = function() end } })
 	print("guardian drones:", Drones.count(), "groups", #POI.guards)
-	assert(#POI.guards == 12 and Drones.count() == 27, "bigger places and planets have guards, small wrecks do not")
+	assert(#POI.guards == 25 and Drones.count() == 53, "bigger places, planets and cities have guards, small wrecks do not")
+	-- cities: 13 towns, each with buildings and chests on their floors
+	assert(#POI.cities == 13, "13 cities")
+	local cityParts = 0
+	for _, d in game.Workspace:GetDescendants() do
+		if d:IsA("BasePart") and d:FindFirstAncestorWhichIsA("Model") and string.sub((d:FindFirstAncestorWhichIsA("Model") :: any).Name, 1, 8) == "Building" then
+			cityParts += 1
+		end
+	end
+	print("cities:", #POI.cities, "building parts:", cityParts)
 	-- Mars: three places on level plateaus at the planet surface, on the compass
 	local mars = game.Workspace:FindFirstChild("MarsSurface", true)
 	assert(mars, "Mars places should exist")
@@ -338,7 +347,7 @@ do
 	print("gear hit:", hitWhat, "drone hp", hp0, "->", d1.model:GetAttribute("Health"))
 	assert(hitWhat == "drone" and d1.model:GetAttribute("Health") == hp0 - 16, "gear should hurt drones")
 	Drones._die(d1)
-	assert(Drones.count() == 26, "dead drone is removed (and respawns later)")
+	assert(Drones.count() == 52, "dead drone is removed (and respawns later)")
 	Drones._players = nil
 	vchar:Destroy()
 end

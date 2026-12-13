@@ -319,6 +319,20 @@ Items.LOOT_TABLES = {
 		{ id = "seed_voidpepper", weight = 3, min = 1, max = 1 },
 		{ id = "blueprint", weight = 1, min = 1, max = 1 },
 	} :: { LootEntry }) },
+	-- city chests (every planet; farther planets roll better through the loot zone)
+	city = { rolls = { 2, 4 }, list = ({
+		{ id = "metal_1", weight = 12, min = 2, max = 4 },
+		{ id = "wires_1", weight = 12, min = 2, max = 5 },
+		{ id = "glass_1", weight = 10, min = 1, max = 2 },
+		{ id = "cogs_2", weight = 6, min = 1, max = 3 },
+		{ id = "wires_2", weight = 6, min = 1, max = 3 },
+		{ id = "fuel_2", weight = 4, min = 1, max = 2 },
+		{ id = "seed_starbloom", weight = 4, min = 1, max = 2 },
+		{ id = "part", weight = 4, min = 1, max = 1, tiers = { 1, 3 } },
+		{ id = "blueprint", weight = 2, min = 1, max = 1 },
+		{ id = "paint_can", weight = 3, min = 1, max = 1 },
+		{ id = "bp_chip", weight = 1, min = 1, max = 1 },
+	} :: { LootEntry }) },
 	-- Verdan's jungle: seeds and plant-y things
 	jungle = { rolls = { 2, 4 }, list = ({
 		{ id = "seed_starbloom", weight = 12, min = 1, max = 3 },

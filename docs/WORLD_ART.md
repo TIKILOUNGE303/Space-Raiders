@@ -102,3 +102,12 @@ Built-in crop looks now follow the loot icons. Optional imported models replace 
 Crop_<Glowmoss|Starbloom|Voidpepper>_S1..S4 (S1 seedling ... S4 ripe), growing up from the
 soil (bottom of the _Bounds box = soil). The older Plant_*_S# models are no longer used.
 Prompt: /mnt/project-files/world-art/PROMPT_crops.txt
+
+
+## City building kit (Dec 13)
+Cities are built in code from 4-stud wall pieces and 10-stud stories (POIService cityBuilding).
+Each piece is swapped for imported art when present (built-in parts stay as invisible collision):
+City_<STYLE>_Wall / _WallWindow / _WallDoor (4 x 10 x 1), _Corner (1.4 x 10 x 1.4, one per floor),
+_Stairs (4 x 10 x 14, low end at the front). STYLE = MARS, EMBER, FROST, VERDAN, CRYSTAL, SKY.
+Outside face of walls = front (-Z in Roblox, +Y in Blender). Full prompt:
+/mnt/project-files/world-art/PROMPT_cities.txt

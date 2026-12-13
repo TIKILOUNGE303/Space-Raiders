@@ -79,6 +79,7 @@ Game.Events = {
 	crashLifetime = 300, -- the site disappears after this if nobody empties the cache
 	cacheHold = 3, -- seconds to hold Grab on the legendary cache (so others can fight for it)
 	crashMarsChance = 0.4, -- share of crash events that land on the home planet (Mars)
+	crashCityChance = 0.3, -- share that land beside a city (any planet); the rest hit the belt
 }
 
 -- Six planets (Ryan, Dec 13): Mars in the centre (home), five more around it, each locked
@@ -137,6 +138,7 @@ Game.Areas = {
 	wreckRespawn = 75,
 	outpostRespawn = 90,
 	ruinsRespawn = 120,
+	cityRespawn = 100,
 	caveRespawn = 120,
 	-- Crystal deposits are hard (Ryan, Dec 12: crystals are the rarest loot): you need a
 	-- Tier 2 blaster, it takes 3 long holds (5 s each) to crack one, you get 1 shard (25%
