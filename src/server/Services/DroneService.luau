@@ -138,6 +138,23 @@ local function buildModel(tier: number, kind: string?): (Model, BasePart)
 	local art = meleeArt or WorldArt.clone("Drone_Guardian_T" .. tier, { size = Vector3.new(4.5, 3.6, 3.6) * sc0, light = glow })
 	if art then
 		local root = art.PrimaryPart :: BasePart
+		-- the eye (_Light) must face the way the drone looks (-Z): imported drones came in
+		-- turned round (Ryan, Dec 13: scouts shot "backwards"), so spin the art if needed
+		local sum, n = Vector3.zero, 0
+		for _, p in art:GetDescendants() do
+			if p:IsA("BasePart") and p ~= root and string.find(string.lower(p.Name), "light") then
+				sum += p.CFrame.Position
+				n += 1
+			end
+		end
+		if n > 0 and root.CFrame:PointToObjectSpace(sum / n).Z > 0.05 then
+			local spin = root.CFrame * CFrame.Angles(0, math.pi, 0)
+			for _, p in art:GetDescendants() do
+				if p:IsA("BasePart") and p ~= root then
+					p.CFrame = spin * root.CFrame:ToObjectSpace(p.CFrame)
+				end
+			end
+		end
 		if melee and not meleeArt then
 			addSpikes(art, root, sc0, glow, true)
 		end

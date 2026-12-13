@@ -95,7 +95,7 @@ local function buildPlanet(folder: Folder)
 	local rng = Random.new(7)
 	-- the top is the city (Neo Harbor) with its places round it: no plains or craters there
 	-- (Ryan, Dec 13: buildings clipped into craters)
-	local CITY_CLEAR = 660
+	local CITY_CLEAR = 980 -- the flattened top (POIService.FLAT.r1) plus a little
 	local i = 0
 	local plainTries = 0
 	while i < 8 and plainTries < 100 do -- darker basalt plains

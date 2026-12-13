@@ -593,21 +593,85 @@ local function cave(parent: Instance, cf: CFrame, mars: boolean?): ({ Vector3 },
 end
 
 
--- Height of the home planet (Mars) surface straight below horizontal spot (x, z).
-local function marsY(x: number, z: number): number
-	local W = Game.World
-	local R = W.planetSize / 2
-	local r2 = math.min(x * x + z * z, (R - 1) * (R - 1))
-	return W.planetCenterY + math.sqrt(R * R - r2)
-end
-POIService.marsY = marsY
-
--- Height of a round body's surface straight below (x, z) (its top half).
-local function surfaceY(body: any, x: number, z: number): number
+-- Height of a round body's ball straight below (x, z) (its top half).
+local function sphereY(body: any, x: number, z: number): number
 	local R = body.size / 2
 	local dx, dz = x - body.pos.X, z - body.pos.Z
 	local r2 = math.min(dx * dx + dz * dz, (R - 1) * (R - 1))
 	return body.pos.Y + math.sqrt(R * R - r2)
+end
+
+-- Planets with a big city get a flatter top (Ryan, Dec 13: too curved): terrain fills the
+-- ball up to a much wider dome out to r0, then blends back down to the ball by r1.
+local FLAT = { r0 = 620, r1 = 950, dome = 3200 }
+POIService.FLAT = FLAT
+local function surfaceY(body: any, x: number, z: number): number
+	local base = sphereY(body, x, z)
+	if not body.flatTop then
+		return base
+	end
+	local r = Vector2.new(x - body.pos.X, z - body.pos.Z).Magnitude
+	if r >= FLAT.r1 then
+		return base
+	end
+	local top = body.pos.Y + body.size / 2
+	local dome = top - (FLAT.dome - math.sqrt(FLAT.dome * FLAT.dome - r * r))
+	if r <= FLAT.r0 then
+		return math.max(base, dome)
+	end
+	local t = (r - FLAT.r0) / (FLAT.r1 - FLAT.r0)
+	t = t * t * (3 - 2 * t)
+	return math.max(base, dome * (1 - t) + base * t)
+end
+
+local MARS_BODY = { pos = Vector3.new(0, Game.World.planetCenterY, 0), size = Game.World.planetSize, flatTop = true }
+for _, c in Game.MegaCities do
+	if c.planet ~= "mars" and POIService.BODIES[c.planet] then
+		POIService.BODIES[c.planet].flatTop = true
+	end
+end
+
+-- Height of the home planet (Mars) ground straight below horizontal spot (x, z).
+local function marsY(x: number, z: number): number
+	return surfaceY(MARS_BODY, x, z)
+end
+POIService.marsY = marsY
+
+-- Fill the flatter top with terrain (columns from just inside the ball up to the new ground).
+local TERRAIN_LOOK = {
+	mars = { mat = Enum.Material.Ground, color = Color3.fromRGB(176, 92, 56) },
+	frostara = { mat = Enum.Material.Snow, color = Color3.fromRGB(225, 238, 248) },
+	verdan = { mat = Enum.Material.Grass, color = Color3.fromRGB(80, 140, 64) },
+} :: { [string]: { mat: Enum.Material, color: Color3 } }
+local function flattenTop(key: string, body: any)
+	local look = TERRAIN_LOOK[key] or TERRAIN_LOOK.mars
+	local terrain = workspace.Terrain
+	pcall(function()
+		terrain:SetMaterialColor(look.mat, look.color)
+	end)
+	local step = 16
+	for x = -FLAT.r1, FLAT.r1, step do
+		for z = -FLAT.r1, FLAT.r1, step do
+			if x * x + z * z < FLAT.r1 * FLAT.r1 then
+				local wx, wz = body.pos.X + x, body.pos.Z + z
+				local lo = sphereY(body, wx, wz) - 8
+				local hi = surfaceY(body, wx, wz)
+				if hi - lo > 9 then
+					pcall(function()
+						terrain:FillBlock(CFrame.new(wx, (lo + hi) / 2, wz), Vector3.new(step, hi - lo, step), look.mat)
+					end)
+				end
+			end
+		end
+	end
+end
+local function buildFlatTops()
+	flattenTop("mars", MARS_BODY)
+	for _, c in Game.MegaCities do
+		if c.planet ~= "mars" then
+			flattenTop(c.planet, POIService.BODIES[c.planet])
+		end
+	end
 end
 
 -- Flat-topped rock plateau on a round body (Mars or another planet) so places sit level,
@@ -659,7 +723,6 @@ local function plateau(parent: Instance, body: any, x: number, z: number, diamet
 end
 plateauFn = plateau
 
-local MARS_BODY = { pos = Vector3.new(0, Game.World.planetCenterY, 0), size = Game.World.planetSize }
 local function mesa(parent: Instance, x: number, z: number, diameter: number, color: Color3): Vector3
 	return plateau(parent, MARS_BODY, x, z, diameter, color)
 end
@@ -1438,7 +1501,8 @@ local function buildMegaCity(c: any)
 			part(m, { Name = "LampTop", Size = Vector3.new(1.6, 0.6, 1.6), CFrame = CFrame.new(g + Vector3.new(0, 9.7, 0)), Color = st.light, Material = Enum.Material.Neon, CanCollide = false })
 		end
 	end
-	local footing = Color3.fromRGB(95, 98, 106)
+	-- foundations look like the planet's own ground (terraces, not dark walls)
+	local footing = Color3.fromHex(c.ground)
 	-- rooftop extras (Ryan, Dec 13: mix in the radars, towers and tanks we already have)
 	local function roofProp(cf: CFrame)
 		local pick = rng:NextInteger(1, 3)
@@ -1474,7 +1538,9 @@ local function buildMegaCity(c: any)
 		end
 		local lcf = (flat * lc) + Vector3.new(0, hi + 0.3, 0)
 		local fh = hi - lo + 4
-		part(m, { Name = "Foundation", Size = Vector3.new(L.W + 2, fh, L.D + 2), CFrame = lcf * CFrame.new(0, -fh / 2, 0), Color = footing, Material = Enum.Material.Concrete })
+		-- a bit wider than the lot so next-door foundations meet: no deep gaps between them
+		-- (Ryan, Dec 13: walked into a trench with no floor)
+		part(m, { Name = "Foundation", Size = Vector3.new(L.W + 8, fh, L.D + 4), CFrame = lcf * CFrame.new(0, -fh / 2, 0), Color = footing, Material = Enum.Material.Ground })
 		-- a ramp from the street up to each front door when the slope leaves it high
 		for _, b in L.blocks do
 			local door = lc * Vector3.new(b.x, 0, b.z - b.d / 2)
@@ -1505,7 +1571,7 @@ local function buildMegaCity(c: any)
 				break
 			end
 			place(x + L.W / 2, L)
-			x += L.W + rng:NextInteger(2, 6)
+			x += L.W + rng:NextInteger(2, 4)
 		end
 	end
 	-- cross streets every 90 studs, each ending in a round cul-de-sac on both sides
@@ -1747,6 +1813,7 @@ function POIService.init(services: any)
 			warn("[Places] " .. name .. " failed: " .. tostring(err))
 		end
 	end
+	try("flat tops", buildFlatTops)
 	try("belt wrecks", buildBeltWrecks)
 	try("outpost", buildOutpost)
 	try("cave", buildCaveMoon)
