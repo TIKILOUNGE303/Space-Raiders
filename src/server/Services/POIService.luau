@@ -1189,7 +1189,15 @@ local function cityBuilding(parent: Instance, bcf: CFrame, w: number, d: number,
 	else
 		part(m, { Name = "Roof", Size = Vector3.new(w + 1, 1, d + 1), CFrame = bcf * CFrame.new(0, top + 0.5, 0), Color = st.trim, Material = Enum.Material.Metal })
 	end
-	part(m, { Name = "RoofLight", Size = Vector3.new(w + 1.2, 0.3, d + 1.2), CFrame = bcf * CFrame.new(0, top + 0.1, 0), Color = st.light, Material = Enum.Material.Neon, CanCollide = false })
+	-- glowing roof edge (Ryan, Dec 13: it lit up the whole ceiling inside): a slab hidden inside
+	-- the roof so only its rim shows, or four edge strips when the roof has a stair hole
+	if roofHole == 0 then
+		part(m, { Name = "RoofLight", Size = Vector3.new(w + 1.2, 0.3, d + 1.2), CFrame = bcf * CFrame.new(0, top + 0.5, 0), Color = st.light, Material = Enum.Material.Neon, CanCollide = false })
+	else
+		for _, side in sides do
+			part(m, { Name = "RoofLight", Size = Vector3.new(side.len + 1.2, 0.3, 0.3), CFrame = bcf * side.cf * CFrame.new(0, top + 0.5, -0.75), Color = st.light, Material = Enum.Material.Neon, CanCollide = false })
+		end
+	end
 	-- corner posts: one tall post (small towns), one per floor with imported Corner art
 	local cornerArt = WorldArt.pick({ "City_" .. style .. "_Corner" }) ~= nil
 	if cornerArt or not o.simple then
