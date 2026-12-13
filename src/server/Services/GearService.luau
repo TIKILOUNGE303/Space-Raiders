@@ -439,19 +439,19 @@ function GearService.use(player: Player, id: any, aim: any): (boolean, string?)
 			return false, "bad aim"
 		end
 		dir = dir.Unit
-		local snap = assist(player, from, dir, st.range)
+		local snap = assist(player, from, dir, st.range[tier])
 		if snap then
 			dir = (snap - from).Unit
 		end
 		pcall(Sfx.playAt, if id == "blaster" then "Blaster_Shot" else "Scatter_Shot", from, 1.1 - tier * 0.03)
 		if id == "blaster" then
-			return true, shoot(player, char :: Model, from, dir, st.range, st.damage[tier], glow)
+			return true, shoot(player, char :: Model, from, dir, st.range[tier], st.damage[tier], glow)
 		end
 		local result = "wall"
 		for i = 1, st.pellets do
 			local a = (i - (st.pellets + 1) / 2) * math.rad(st.spread) / 2
 			local d2 = (CFrame.lookAt(Vector3.zero, dir) * CFrame.Angles((math.random() - 0.5) * 0.05, a, 0)).LookVector
-			local r = shoot(player, char :: Model, from, d2, st.range, st.damage[tier], glow, 0.16)
+			local r = shoot(player, char :: Model, from, d2, st.range[tier], st.damage[tier], glow, 0.16)
 			if r ~= "wall" then
 				result = r
 			end
@@ -482,9 +482,9 @@ function GearService.use(player: Player, id: any, aim: any): (boolean, string?)
 		-- glowing slivers along an arc, swept right to left, each fading out
 		local radius = st.reach * 0.75
 		local center = CFrame.lookAt(here, here + look) * CFrame.new(0, 0.6, 0) * CFrame.Angles(0, 0, math.rad(-20))
-		local SEGS = 9
+		local SEGS = 18
 		local span = math.rad(130)
-		local chord = 2 * radius * math.sin(span / SEGS / 2) + 0.15
+		local chord = 2 * radius * math.sin(span / SEGS / 2) * 1.25 + 0.1
 		for k = 0, SEGS - 1 do
 			local a = -span / 2 + (k + 0.5) / SEGS * span
 			local sliver = Instance.new("Part")

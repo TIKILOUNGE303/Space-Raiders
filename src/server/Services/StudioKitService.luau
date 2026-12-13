@@ -20,8 +20,8 @@ function StudioKit.give(S: any, player: Player): (boolean, string)
 	end
 	data.coins += 5000
 	data.crystals = (data.crystals or 0) + 300
-	if data.level < 5 then
-		data.level = 5
+	if data.level < 8 then
+		data.level = 8 -- enough for a Tier 2 Storage Bay (Cargo Drone) in tests
 	end
 	local vr = S.Data.vaultRows(data)
 	for _, key in Items.MATERIAL_KEYS do

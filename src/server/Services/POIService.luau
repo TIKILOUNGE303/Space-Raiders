@@ -256,7 +256,12 @@ end
 local plateauFn: (Instance, any, number, number, number, Color3, Color3?) -> Vector3
 local function pad(parent: Instance, body: any, diameter: number, color: Color3): Vector3
 	-- a planet with a big city: its landing pad sits beside the city on a level rock table
-	local rx, rz = if body.planet then POIService.ringSpot(body.planet.key, 1) else nil, nil
+	-- (two lines on purpose: an if-expression keeps only the first of ringSpot's two values,
+	-- which put Frostara's pad and cave in the middle of Iron Bay)
+	local rx, rz = nil, nil
+	if body.planet then
+		rx, rz = POIService.ringSpot(body.planet.key, 1)
+	end
 	if rx and rz then
 		return plateauFn(parent, body, rx, rz, diameter + 10, color)
 	end

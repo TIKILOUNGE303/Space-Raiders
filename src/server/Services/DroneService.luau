@@ -360,7 +360,7 @@ local function findTarget(d: Drone): (BasePart | Model)?
 			if hrp and hum and hum.Health > 0 and hum.SeatPart then
 				local ship = hum.SeatPart:FindFirstAncestorOfClass("Model")
 				while ship and ship.Parent and ship.Parent.Name ~= "Ships" do
-					ship = ship.Parent:FindFirstAncestorOfClass("Model")
+					ship = ship:FindFirstAncestorOfClass("Model")
 				end
 				local dist = (hrp.CFrame.Position - d.pos).Magnitude
 				if ship and ship.Parent and dist < bestDist then
@@ -382,7 +382,7 @@ local function findTarget(d: Drone): (BasePart | Model)?
 				-- flying: target the ship if it's close enough
 				local ship = hum.SeatPart:FindFirstAncestorOfClass("Model")
 				while ship and ship.Parent and ship.Parent.Name ~= "Ships" do
-					ship = ship.Parent:FindFirstAncestorOfClass("Model")
+					ship = ship:FindFirstAncestorOfClass("Model")
 				end
 				local dist = (hrp.CFrame.Position - d.pos).Magnitude
 				if shootsShips and ship and dist < D.shipRange and dist < bestDist then

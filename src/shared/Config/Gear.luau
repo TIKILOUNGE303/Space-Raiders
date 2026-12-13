@@ -36,8 +36,8 @@ Gear.UPGRADE_COUNT = { 0, 4, 3, 4, 3, 4 }
 
 -- Stats by tier.
 Gear.STATS = {
-	blaster = { damage = { 12, 16, 21, 27, 34, 42 }, cooldown = 0.35, range = 140 },
-	scatter = { damage = { 6, 8, 10, 13, 16, 20 }, pellets = 5, spread = 7, cooldown = 0.9, range = 45 },
+	blaster = { damage = { 12, 16, 21, 27, 34, 42 }, cooldown = 0.35, range = { 120, 140, 165, 190, 220, 250 } }, -- range grows by tier (Ryan, Dec 13)
+	scatter = { damage = { 6, 8, 10, 13, 16, 20 }, pellets = 5, spread = 7, cooldown = 0.9, range = { 40, 45, 52, 60, 68, 78 } },
 	sword = { damage = { 22, 29, 37, 47, 59, 72 }, cooldown = 0.6, reach = 9 },
 	shield = { seconds = { 3, 3.5, 4, 5, 6, 7 }, cooldown = { 25, 24, 23, 22, 20, 18 } },
 	scanner = { radius = { 150, 200, 250, 300, 350, 450 }, seconds = 6, cooldown = { 20, 19, 18, 17, 16, 14 } },

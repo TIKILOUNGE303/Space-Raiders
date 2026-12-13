@@ -39,9 +39,9 @@ local function statLine(id: string, tier: number): string
 	local st = (Gear.STATS :: any)[id]
 	local t = math.clamp(tier, 1, 6)
 	if id == "blaster" then
-		return st.damage[t] .. " damage per shot"
+		return st.damage[t] .. " damage per shot, reaches " .. st.range[t] .. " studs"
 	elseif id == "scatter" then
-		return st.pellets .. " x " .. st.damage[t] .. " damage, short range"
+		return st.pellets .. " x " .. st.damage[t] .. " damage, reaches " .. st.range[t] .. " studs"
 	elseif id == "sword" then
 		return st.damage[t] .. " damage per swing"
 	elseif id == "shield" then

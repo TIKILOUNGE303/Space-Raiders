@@ -280,6 +280,20 @@ do
 		end
 	end
 	print("cities:", #POI.cities, "building parts:", cityParts)
+	for _, c in POI.cities do
+		if c.radius then
+			for _, mdl in game.Workspace:GetDescendants() do
+				if mdl:IsA("Model") and mdl.Name == "Cave" then
+					local rk = mdl:FindFirstChild("CaveRock") :: BasePart?
+					if rk then
+						local p = rk.CFrame.Position
+						local d = math.sqrt((p.X - c.pos.X) ^ 2 + (p.Z - c.pos.Z) ^ 2)
+						assert(d > 330 or math.abs(p.Y - c.pos.Y) > 300, "a cave sits inside " .. c.name)
+					end
+				end
+			end
+		end
+	end
 	-- Mars: three places on level plateaus at the planet surface, on the compass
 	local mars = game.Workspace:FindFirstChild("MarsSurface", true)
 	assert(mars, "Mars places should exist")
