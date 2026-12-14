@@ -30,6 +30,7 @@ type StationInfo = {
 	workshopTerminal: BasePart?,
 	armoryTerminal: BasePart?,
 	farmPlots: { CFrame }, -- ground-level center of each farm plot
+	droneDock: CFrame?, -- where the base drones rest (centre deck pedestal)
 	turrets: { BasePart }, -- turret heads (DefenseService aims and fires them)
 	coreTerminal: BasePart?,
 	marketTerminal: BasePart?,
@@ -793,7 +794,18 @@ local function build(player: Player, data: any, slot: number): StationInfo
 	-- Here because this is where you land when you hop out (Ryan, Dec 14).
 	local droneConsole = console(model, cf * CFrame.new(7, 0, 5.5) * CFrame.Angles(0, math.pi - math.rad(40), 0), accent, light)
 	prompt(droneConsole, "UnloadShip", "Open", "Drone Bay", player)
-	hologram(droneConsole, "CARGO DRONE", Color3.fromRGB(255, 205, 80))
+	hologram(droneConsole, "DRONES", Color3.fromRGB(255, 205, 80))
+	-- drone pedestal beside it: both base drones (cargo + farm) rest here between jobs
+	-- (Ryan, Dec 14: one shared pad in the centre of the base)
+	local dockCf = cf * CFrame.new(13, 0, 9)
+	local pedestal = cylinder(model, dockCf * CFrame.new(0, 0.75, 0), 1.5, 7, TRIM, Enum.Material.Metal)
+	cylinder(model, dockCf * CFrame.new(0, 1.55, 0), 0.1, 6, accent, Enum.Material.SmoothPlastic, { CanCollide = false })
+	for _, sx in { -1.6, 1.6 } do
+		cylinder(model, dockCf * CFrame.new(sx, 1.62, 0), 0.06, 2.2, light, Enum.Material.Neon, { CanCollide = false })
+	end
+	prompt(pedestal, "UnloadShip", "Open", "Drone Bay", player)
+	hologram(pedestal, "DRONE PAD", Color3.fromRGB(120, 230, 255))
+	local droneDock = dockCf * CFrame.new(0, 3.2, 0)
 	-- Interstellar Market + Trader console beside it
 	local marketTerminal = console(model, cf * CFrame.new(-8, 0, 9) * CFrame.Angles(0, math.rad(150), 0), accent, light)
 	marketTerminal:SetAttribute("MarketTerminal", true)
@@ -1000,6 +1012,7 @@ local function build(player: Player, data: any, slot: number): StationInfo
 		workshopTerminal = workshopTerminal,
 		armoryTerminal = armoryTerminal,
 		farmPlots = farmPlots,
+		droneDock = droneDock,
 		turrets = turrets,
 		coreTerminal = coreTerminal,
 		marketTerminal = marketTerminal,

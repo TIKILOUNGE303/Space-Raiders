@@ -493,6 +493,11 @@ local function idle(player: Player, b: Bots, bot: Bot, isFarm: boolean)
 		local cf = info.farmPlots[i] :: CFrame
 		roam(bot, info, cf.Position + Vector3.new(0, 5, 0))
 		spray(bot, 4.5)
+	elseif info.droneDock and rng():NextNumber() < 0.3 then
+		-- rest on the shared pad in the centre of the base for a while (Ryan)
+		local side = if isFarm then 1.6 else -1.6
+		roam(bot, info, ((info.droneDock :: CFrame) * CFrame.new(side, 0, 0)).Position)
+		task.wait(rng():NextNumber(8, 20))
 	else
 		roam(bot, info, idleSpot(info))
 		task.wait(rng():NextNumber(0.5, 2))
