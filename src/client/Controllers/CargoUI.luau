@@ -683,7 +683,8 @@ local function drawInfo(d: any, visible: { [string]: boolean })
 	end
 	if def.category == "pattern" and type(e.data) == "string" and Patterns.byKey[e.data] then
 		local owned = Patterns.owns(d.patterns, e.data)
-		hint("Pattern: " .. Patterns.byKey[e.data].name .. ". It shades over any Main color.", 4, T.gold)
+		local rare = table.find(Patterns.RARE, e.data) ~= nil
+		hint((if rare then "RARE pattern: " else "Pattern: ") .. Patterns.byKey[e.data].name .. ". It shades over any Main color.", 4, T.gold)
 		if owned then
 			if not storageMode then
 				hint("You have this pattern. Sell the can at your storage.", 6, T.gold)

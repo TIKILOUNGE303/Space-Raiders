@@ -73,6 +73,10 @@ for _, p in Patterns.LIST do
 	Patterns.byKey[p.key] = p
 end
 
+-- Rare patterns (Ryan, Dec 14): about 1 in 200,000 paint cans, never in normal Pattern Cans.
+Patterns.RARE = { "Dazzle", "CelShade", "HexDigital", "SplinterShards", "Jaguar", "TurtleShell" }
+Patterns.RARE_CHANCE = 1 / 200000
+
 -- Everyone has these.
 Patterns.FREE = { "Stripes", "Checker" }
 
@@ -93,11 +97,16 @@ end
 function Patterns.roll(rng: Random): string
 	local pool = {}
 	for _, p in Patterns.LIST do
-		if not table.find(Patterns.FREE, p.key) then
+		if not table.find(Patterns.FREE, p.key) and not table.find(Patterns.RARE, p.key) then
 			table.insert(pool, p.key)
 		end
 	end
 	return pool[rng:NextInteger(1, #pool)]
+end
+
+-- A random rare pattern.
+function Patterns.rollRare(rng: Random): string
+	return Patterns.RARE[rng:NextInteger(1, #Patterns.RARE)]
 end
 
 return Patterns

@@ -113,8 +113,8 @@ Paints.GROUP_CHANCE = 1 / 500000 -- rarest tier (Ryan, Dec 14: 1 in 500k)
 -- Finishes you can actually find (Ryan, Dec 14: wanted chrome, matte and nebula looks):
 -- share of paint cans that hold one. Checked rarest first.
 Paints.FINISH_CHANCE = { nebula = 1 / 200000, metal = 0.005, gradient = 0.01, matte = 0.03 } -- rarer (Ryan)
--- Rainbow is less rare than prints (Ryan, Dec 14): 1 in 200,000 cans.
-Paints.RAINBOW_CHANCE = 1 / 200000
+-- Rainbow is as rare as the animal prints (Ryan, Dec 14): 1 in 500,000 cans.
+Paints.RAINBOW_CHANCE = 1 / 500000
 
 function Paints.isSpecial(id: string?): boolean
 	return type(id) == "string" and string.sub(id, 1, 3) == "fx:"
