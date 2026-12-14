@@ -112,7 +112,7 @@ end
 Paints.GROUP_CHANCE = 1 / 2000000
 -- Finishes you can actually find (Ryan, Dec 14: wanted chrome, matte and nebula looks):
 -- share of paint cans that hold one. Checked rarest first.
-Paints.FINISH_CHANCE = { nebula = 0.002, metal = 0.005, gradient = 0.01, matte = 0.03 } -- rarer (Ryan)
+Paints.FINISH_CHANCE = { nebula = 1 / 200000, metal = 0.005, gradient = 0.01, matte = 0.03 } -- rarer (Ryan)
 -- Rainbow is less rare than prints (Ryan, Dec 14): 1 in 200,000 cans.
 Paints.RAINBOW_CHANCE = 1 / 200000
 
