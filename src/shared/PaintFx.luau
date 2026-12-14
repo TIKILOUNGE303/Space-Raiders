@@ -72,6 +72,9 @@ function PaintFx.apply(model: Model, colors: { [string]: string? }, mode: string
 				if d:IsA("BasePart") and d.Transparency < 1 and close(d.Color, base) and ((d.Material == Enum.Material.Neon) == isLight) then
 					local t = where(d)
 					changed += 1
+					if slot == "main" then
+						d:SetAttribute("PaintMain", id) -- patterns go over special paints too (Ryan)
+					end
 					if fx.kind == "gradient" then
 						if fx.c then
 							-- 3-color fade: a -> b over the first half, b -> c over the second
@@ -231,7 +234,7 @@ local FACES = { Enum.NormalId.Top, Enum.NormalId.Bottom, Enum.NormalId.Left, Enu
 -- only; special paints keep their own look. Returns how many parts changed.
 function PaintFx.pattern(model: Model, mainHex: string?, key: string?): number
 	local p = if type(key) == "string" then Patterns.byKey[key] else nil
-	if not p or type(mainHex) ~= "string" or Paints.byId[mainHex] then
+	if not p or type(mainHex) ~= "string" then
 		return 0
 	end
 	local base = Util.color(mainHex)
@@ -244,6 +247,9 @@ function PaintFx.pattern(model: Model, mainHex: string?, key: string?): number
 	for _, d in model:GetDescendants() do
 		local match = false
 		if d:IsA("BasePart") and d.Transparency < 1 and d.Material ~= Enum.Material.Neon and not d:FindFirstChild("PatternOverlay") then
+			if d:GetAttribute("PaintMain") == mainHex then
+				match = true -- a special paint's part (fades, metals, nebulas...)
+			end
 			for _, tone in tones do
 				if close(d.Color, tone) then
 					match = true
@@ -252,7 +258,11 @@ function PaintFx.pattern(model: Model, mainHex: string?, key: string?): number
 		end
 		if match then
 			local part = d :: BasePart
-			local dark = part.Color:Lerp(Color3.new(0, 0, 0), 1 - Patterns.SHADE)
+			-- at most 50% darker, so the pattern stays close to the base color (Ryan); on very
+			-- dark colors the pattern goes lighter instead, or it wouldn't show
+			local c = part.Color
+			local lum = c.R * 0.3 + c.G * 0.59 + c.B * 0.11
+			local dark = if lum < 0.18 then c:Lerp(Color3.new(1, 1, 1), 0.3) else c:Lerp(Color3.new(0, 0, 0), 1 - Patterns.SHADE)
 			changed += 1
 			if img then
 				for _, face in FACES do

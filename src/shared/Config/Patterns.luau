@@ -84,7 +84,7 @@ Patterns.FREE = { "Stripes", "Checker" }
 Patterns.TILE = { basic = 8, animal = 10, camo = 14 }
 
 -- How dark the pattern shades the base color (0 = black, 1 = no change).
-Patterns.SHADE = 0.45
+Patterns.SHADE = 0.5
 
 -- Chance a paint can found in loot is a Pattern Can instead.
 Patterns.CAN_CHANCE = 0.25
