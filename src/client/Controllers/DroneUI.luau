@@ -84,7 +84,7 @@ function DroneUI.refresh()
 	if farm == 0 then
 		table.insert(fBtns, { text = "Build (" .. fCost .. " coins)", action = "upgradeFarm", color = GREEN })
 		card(2, "Farm Drone   Not built", {
-			"Picks ripe plants on its own and takes them to your vault.",
+			"Picks ripe plants on its own and takes them to your Storage Bay.",
 			"Needs a Farm. Waters your plants too!",
 		}, fBtns)
 	else

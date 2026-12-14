@@ -64,6 +64,11 @@ local function container(player: Player, data: any, name: any): (any?, number, s
 			return nil, 0, "Go to the storage bay terminal at your base to use the vault."
 		end
 		return data.vault, S.Data.vaultRows(data), nil
+	elseif name == "bay" then
+		if not atStorage(player) then
+			return nil, 0, "Go to the storage bay terminal at your base to use the Storage Bay."
+		end
+		return data.bay, S.Data.bayRows(data), nil
 	end
 	return nil, 0, "Bad request"
 end
@@ -421,7 +426,8 @@ actions.bagToShip = function(player, data)
 end
 
 actions.stashAll = function(player, data)
-	local vault, vrows, why = container(player, data, "vault")
+	-- Stash All fills the Storage Bay (the small safe vault is for what you choose to keep safe)
+	local vault, vrows, why = container(player, data, "bay")
 	if not vault then
 		return false, why :: string
 	end
@@ -450,9 +456,9 @@ actions.stashAll = function(player, data)
 		end
 	end
 	if moved == 0 then
-		return false, if stuck then "Your vault is full." else "Nothing to stash."
+		return false, if stuck then "Your Storage Bay is full." else "Nothing to stash."
 	end
-	return true, "Stashed " .. moved .. " items in your vault. They're safe from raiders." .. (if stuck then " (Vault is full now.)" else "")
+	return true, "Stashed " .. moved .. " items in your Storage Bay. Raiders can steal from it: put your best things in the safe vault." .. (if stuck then " (Storage Bay is full now.)" else "")
 end
 
 -- Learn a Blueprint (one from the stack). If you already know it, keep it to trade or sell.
@@ -522,7 +528,7 @@ actions.disassemble = function(player, data, cname, index)
 		cost = { metal_1 = 2 }
 	end
 	for id, n in cost do
-		local added = CargoGrid.add(data.vault, S.Data.vaultRows(data), id, n)
+		local added = S.Data.storeAtBase(data, id, n)
 		if added < n then
 			CargoGrid.add(data.backpack, S.Data.backpackRows(data), id, n - added)
 		end
@@ -555,6 +561,9 @@ local function claimCoins(player: Player, data: any): number
 	sweep(data.backpack)
 	sweep(data.cargo)
 	sweep(data.vault)
+	if data.bay then
+		sweep(data.bay)
+	end
 	for _, c in data.crates or {} do
 		sweep(c.hold)
 	end

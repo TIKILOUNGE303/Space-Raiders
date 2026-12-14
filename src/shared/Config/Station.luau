@@ -134,7 +134,8 @@ Station.EFFECTS = {
 	researchSpeed = { 1, 1.25, 1.25, 1.75, 2 },
 	turrets = { 1, 2, 3, 4, 6 },
 	turretDamage = { 10, 14, 19, 25, 32 }, -- per shot to enemy ships
-	vaultBonusRows = { 0, 1, 3, 5, 9 }, -- extra vault rows (10 wide) per Storage Bay tier (Ryan, Dec 13: T2 felt too big)
+	vaultBonusRows = { 0, 0, 1, 1, 2 }, -- extra SAFE vault rows (5 wide) per Storage Bay tier (Ryan, Dec 14: smaller)
+	bayRows = { 5, 6, 7, 8, 10 }, -- Storage Bay rows (8 wide, stealable): 40 .. 80 cells (Ryan: bigger, not crazy)
 }
 
 -- Build pads (Ryan, Dec 12): you spawn on the round centre deck; walkways lead out to green

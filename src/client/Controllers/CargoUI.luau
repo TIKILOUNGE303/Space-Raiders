@@ -32,8 +32,8 @@ local COLS = 5
 local GRID_W = COLS * CELL + 10
 local VISIBLE_ROWS = 6
 local ICONS = { material = "⚙", seed = "🌱", crystal = "💎", blueprint = "📘", plant = "🌿", part = "🔧", paint = "🎨", pattern = "🦓", coin = "🪙" }
-local TITLES = { bag = "Bag (on you)", ship = "Ship Hold", vault = "Vault (safe)", crate = "Storage Crate", loot = "Loot Box" }
-local COLUMN_ORDER = { "loot", "bag", "ship", "vault", "crate" }
+local TITLES = { bag = "Bag (on you)", ship = "Ship Hold", vault = "Vault (safe)", bay = "Storage Bay (raiders can steal)", crate = "Storage Crate", loot = "Loot Box" }
+local COLUMN_ORDER = { "loot", "bag", "ship", "vault", "bay", "crate" }
 local StationConfig = require(Config:WaitForChild("Station"))
 local Paints = require(Config:WaitForChild("Paints"))
 local Patterns = require(Config:WaitForChild("Patterns"))
@@ -163,6 +163,8 @@ local function holdOf(d: any, name: string): any
 		return d.backpack
 	elseif name == "ship" then
 		return d.cargo
+	elseif name == "bay" then
+		return d.bay or { items = {}, safe = {}, width = 8 }
 	end
 	return d.vault
 end
@@ -180,6 +182,8 @@ local function rowsOf(p: any, name: string): number
 		return p.backpackRows or 4
 	elseif name == "ship" then
 		return p.cargoRows or 6
+	elseif name == "bay" then
+		return p.bayRows or 5
 	end
 	return p.vaultRows or 4
 end
@@ -629,12 +633,12 @@ local function drawInfo(d: any, visible: { [string]: boolean })
 				act("lock", s.kind, s.index, owner, slot)
 			end, Color3.fromRGB(60, 50, 14))
 		end
-		local targets: { string } = { "bag", "ship", "vault", "crate", "loot" }
+		local targets: { string } = { "bag", "ship", "vault", "bay", "crate", "loot" }
 		for i, target in targets do
 			local allowed = (s.kind ~= "loot" or table.find({ "bag", "ship" }, target) ~= nil)
 				and (target ~= "loot" or s.kind == "bag" or s.kind == "ship")
 			if allowed and target ~= s.kind and visible[target] and (target ~= "vault" or def.vaultable) then
-				btn("To " .. (if target == "bag" then "Bag" elseif target == "ship" then "Ship" elseif target == "crate" then "Crate" elseif target == "loot" then "Loot Box" else "Vault"), 10 + i, function()
+				btn("To " .. (if target == "bag" then "Bag" elseif target == "ship" then "Ship" elseif target == "crate" then "Crate" elseif target == "loot" then "Loot Box" elseif target == "bay" then "Storage Bay" else "Vault"), 10 + i, function()
 					act("transfer", s.kind, s.index, target)
 				end, Color3.fromRGB(20, 50, 80))
 			end
@@ -736,7 +740,7 @@ function CargoUI.refresh()
 	local here = atStorage()
 	storageMode = here
 	crateIndex = nearCrate()
-	local visible = { bag = true, ship = nearShip(), vault = here, crate = crateIndex ~= nil, loot = p.loot ~= nil and #(p.loot.items or {}) > 0 and nearLootBox(p.loot) }
+	local visible = { bag = true, ship = nearShip(), vault = here, bay = here and d.bay ~= nil, crate = crateIndex ~= nil, loot = p.loot ~= nil and #(p.loot.items or {}) > 0 and nearLootBox(p.loot) }
 	local order = 0
 	local gridsWidth = 0
 	for _, name in COLUMN_ORDER do

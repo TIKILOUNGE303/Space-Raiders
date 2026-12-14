@@ -570,7 +570,7 @@ actions.buy = function(player, data, id)
 		return false, "You need " .. def.unlockCoins .. " coins."
 	end
 	local cost = if def.unlockMaterial then { [def.unlockMaterial :: string] = def.unlockCount or 1 } else {}
-	local holds = { data.vault, data.backpack }
+	local holds = { data.vault, data.bay, data.backpack }
 	if not ShipCost.isFree(ShipCost.missing(cost, holds)) then
 		return false, "You need " .. ShipCost.describe(cost) .. " (vault + bag)."
 	end
@@ -615,7 +615,7 @@ actions.upgrade = function(player, data, id)
 	end
 	local mat, n = Gear.UPGRADE_MATERIAL[nxt], Gear.UPGRADE_COUNT[nxt]
 	local cost = { [mat] = n }
-	local holds = { data.vault, data.backpack }
+	local holds = { data.vault, data.bay, data.backpack }
 	if not ShipCost.isFree(ShipCost.missing(cost, holds)) then
 		return false, "You need " .. n .. " " .. (Items.byId[mat] :: Items.ItemDef).name .. " (vault + bag)."
 	end

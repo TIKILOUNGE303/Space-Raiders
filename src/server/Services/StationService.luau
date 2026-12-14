@@ -136,7 +136,8 @@ do
 		for i = 1, ring.count do
 			local angle = ((i - 1) / ring.count + offset / ring.count) * math.pi * 2
 			local dir = Vector3.new(math.cos(angle), 0, math.sin(angle))
-			local pos = Vector3.new(centre.X, ring.y + (if ring.around == "mars" then 0 else centre.Y), centre.Z) + dir * ring.radius
+			local y = ring.ys[(i - 1) % #ring.ys + 1]
+			local pos = Vector3.new(centre.X, y + (if ring.around == "mars" then 0 else centre.Y), centre.Z) + dir * ring.radius
 			-- -Z (the hangar pad side) faces away from the planet it circles
 			table.insert(SPOTS, { cf = CFrame.lookAt(pos, pos + dir), ring = ri, minLevel = ring.minLevel })
 		end
@@ -1110,7 +1111,7 @@ function StationService.repairShip(player: Player): (boolean, string)
 	fixed += byCoins
 	-- metal for the rest
 	local metal = 0
-	for _, hold in { data.vault, data.backpack } do
+	for _, hold in { data.vault, data.bay or data.vault, data.backpack } do
 		local i = 1
 		while fixed < missing and i <= #hold.items do
 			local e = hold.items[i]

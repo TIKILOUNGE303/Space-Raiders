@@ -5,7 +5,7 @@
 --   * a found part being researched on their workbench
 --   * one stack at a time from a parked ship's hold (safe slots never)
 --   * placeable storage crates around their station (CrateService)
--- The vault and safe slots can never be stolen. Stations are only raidable while their owner
+-- The vault and safe slots can never be stolen (the Storage Bay can). Stations are only raidable while their owner
 -- is online, never by party members, and not for new players.
 -- After the first theft the raiders get a short window, then the station gets a shield.
 -- If you die, the things in your bag (not the safe slot) drop where you fell.
@@ -197,9 +197,63 @@ function RaidService.stealFromShip(owner: Player, thief: Player)
 	pcall(S.Ship.updateStats, owner)
 end
 
--- Adds the "Steal Research" prompt at a station's workshop.
+-- Steal one random stack from a station's Storage Bay (Ryan, Dec 14: the bay holds lots but
+-- isn't safe; the small vault is).
+function RaidService.stealFromBay(owner: Player, thief: Player)
+	local od, td = S.Data.get(owner), S.Data.get(thief)
+	if not od or not td or not od.bay then
+		return
+	end
+	if not RaidService.canSteal(owner, thief) then
+		notify(thief, refuseReason(owner, thief), "bad")
+		return
+	end
+	local items = od.bay.items
+	if #items == 0 then
+		notify(thief, "The Storage Bay is empty.", "info")
+		return
+	end
+	local i = math.random(1, #items)
+	local e = items[i]
+	local added = CargoGrid.add(td.backpack, S.Data.backpackRows(td), e.id, e.n, e.data)
+	if added == 0 then
+		notify(thief, "Your bag is full!", "bad")
+		return
+	end
+	e.n -= added
+	if e.n <= 0 then
+		table.remove(items, i)
+	end
+	local def = Items.byId[e.id]
+	local name = if def then def.name else e.id
+	notify(thief, "Stole " .. added .. " " .. name .. " from " .. owner.DisplayName .. "'s Storage Bay!", "good")
+	notify(owner, thief.DisplayName .. " is looting your Storage Bay!", "bad")
+	RaidService.noteTheft(owner, thief)
+	S.Data.push(owner)
+	S.Data.push(thief)
+end
+
+-- Adds the raid prompts: "Steal Research" at the workshop, "Loot Storage" at the storage bay.
 function RaidService.setup(owner: Player)
 	local info = S.Station.get(owner)
+	if info and info.storageTerminal then
+		local sp = Instance.new("ProximityPrompt")
+		sp.Name = "LootStorage"
+		sp.ActionText = "Loot Storage"
+		sp.ObjectText = owner.DisplayName .. "'s Storage Bay"
+		sp.HoldDuration = 2
+		sp.MaxActivationDistance = 10
+		sp.RequiresLineOfSight = false
+		sp.KeyboardKeyCode = Enum.KeyCode.R
+		sp.UIOffset = Vector2.new(0, 60)
+		sp:SetAttribute("RaidOwner", owner.UserId)
+		sp.Parent = info.storageTerminal
+		sp.Triggered:Connect(function(who: Player)
+			if who ~= owner then
+				RaidService.stealFromBay(owner, who)
+			end
+		end)
+	end
 	if not info or not info.workshopTerminal then
 		return
 	end

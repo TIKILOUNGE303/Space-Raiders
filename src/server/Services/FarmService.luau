@@ -219,7 +219,7 @@ end
 
 -- Take the first seed from the bag, then the vault.
 local function takeSeed(data: any): string?
-	for _, hold in { data.backpack, data.vault } do
+	for _, hold in { data.backpack, data.bay or data.vault, data.vault } do
 		for i, e in hold.items do
 			if (Game.Farm.seeds :: any)[e.id] then
 				local id = e.id

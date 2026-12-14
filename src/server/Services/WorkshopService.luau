@@ -34,7 +34,7 @@ end
 
 -- Put an item into the vault, or the bag if the vault is full. Returns how many fit.
 local function give(data: any, id: string, n: number, extra: string?): number
-	local added = CargoGrid.add(data.vault, S.Data.vaultRows(data), id, n, extra)
+	local added = S.Data.storeAtBase(data, id, n, extra)
 	if added < n then
 		added += CargoGrid.add(data.backpack, S.Data.backpackRows(data), id, n - added, extra)
 	end
@@ -51,7 +51,7 @@ actions.craft = function(player, data, key, fromTier)
 	local ratio = StationConfig.EFFECTS.craftRatio[math.clamp(tier(data), 1, 5)]
 	local from, to = key .. "_" .. fromTier, key .. "_" .. (fromTier + 1)
 	local cost = { [from] = ratio }
-	local holds = { data.vault, data.backpack }
+	local holds = { data.vault, data.bay, data.backpack }
 	if not ShipCost.isFree(ShipCost.missing(cost, holds)) then
 		return false, "You need " .. ratio .. " " .. (Items.byId[from] :: Items.ItemDef).name .. " (vault + bag)."
 	end

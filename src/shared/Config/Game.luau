@@ -100,11 +100,14 @@ Game.BaseDrones = {
 -- Station spots for a 50-player server (Ryan, Dec 14): rings round Mars plus rings round the
 -- level 5 planet (Ember) and the level 10 planet (Frostara), so bases are spread out and a
 -- raid is a trip, not 15 seconds away. `minLevel` = the level you need to be placed there.
+-- `ys` = heights the spots cycle through (Ryan: not all on one flat ring, some under Mars).
+-- Mars heights are world Y (Mars' centre is at -900, its bottom at about -1925); the other
+-- planets' heights are relative to their centre.
 Game.StationRings = {
-	{ around = "mars", count = 12, radius = 820, y = 360, minLevel = 1 },
-	{ around = "mars", count = 10, radius = 1900, y = 360, minLevel = 1 },
-	{ around = "ember", count = 14, radius = 1200, y = 300, minLevel = 5 },
-	{ around = "frostara", count = 14, radius = 1480, y = 300, minLevel = 10 },
+	{ around = "mars", count = 12, radius = 820, ys = { 360, 620, -1750, 420, 820, -1650 }, minLevel = 1 },
+	{ around = "mars", count = 10, radius = 1900, ys = { 360, -1100, 900, -400, 1300 }, minLevel = 1 },
+	{ around = "ember", count = 14, radius = 1200, ys = { 150, 750, -700, 400, -250, 1000, 0 }, minLevel = 5 },
+	{ around = "frostara", count = 14, radius = 1480, ys = { 150, 850, -850, 450, -300, 1150, 0 }, minLevel = 10 },
 }
 
 -- How much each extra ship shield adds (strongest first): 1, 1.5, 1.75 ... 2x at 6 (Ryan).
@@ -335,9 +338,12 @@ Game.Progress = {
 	-- Station vault (Ryan, Dec 12: should hold enough for 4-5 top ships; one big T5-T6 ship
 	-- costs about 45 cells of materials). 10 wide; grows with level and Storage Bay tier.
 	-- Level 1 / Storage T1: 60 cells. Level 50 / Storage T5: 300 cells.
-	vaultWidth = 10,
-	vaultBaseSlots = 60, -- vault grid cells at level 1 (6 rows)
-	vaultSlotsPer10Levels = 20, -- +2 rows every 10 levels
+	-- Ryan, Dec 14: the SAFE vault is small now (5 x 4 at the start); the bigger Storage Bay
+	-- next to it holds lots more but raiders can steal from it. Placeable crates still matter.
+	vaultWidth = 5,
+	vaultBaseSlots = 20, -- vault grid cells at level 1 (4 rows of 5)
+	vaultSlotsPer10Levels = 5, -- +1 row every 10 levels
+	bayWidth = 8, -- Storage Bay grid width (rows come from the Storage Bay tier)
 	cargoWidth = 5,
 	cargoBaseRows = 4, -- ship hold without cargo pods: 5 x 4 = 20 (starter has a pod: 30)
 	-- on-person bag comes from the Booster Pack (jetpack) tier (Ryan, Dec 13):

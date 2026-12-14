@@ -2,7 +2,7 @@
 -- Base drones (Ryan, Dec 14): helper drones that live at your station.
 --   Cargo Drone: unloads your parked ship into the vault and storage crates, a few squares per
 --   trip (15 at level 1), flying back and forth until the hold is empty or storage is full.
---   Farm Drone: picks ripe plants on its own and carries them to your vault; at level 6 it can
+--   Farm Drone: picks ripe plants on its own and carries them to your Storage Bay; at level 6 it can
 --   sell them for you instead (toggle).
 -- When they aren't working they fly around the base, and the farm drone waters the plants now
 -- and then. They look like the enemy drones, in friendly colours.
@@ -257,7 +257,11 @@ end
 -- One Cargo Drone trip: moves whole stacks from the ship hold, up to `squares` cells' worth.
 -- Returns items moved, items that had no room, and whether something was too big to carry.
 local function cargoTrip(player: Player, data: any, squares: number): (number, number, number, boolean)
+	-- best things into the small safe vault first, then the Storage Bay, then crates (Ryan)
 	local targets: { { hold: any, rows: number, vault: boolean } } = { { hold = data.vault, rows = S.Data.vaultRows(data), vault = true } }
+	if data.bay then
+		table.insert(targets, { hold = data.bay, rows = S.Data.bayRows(data), vault = true })
+	end
 	for _, wantLock in { true, false } do
 		for _, c in (data.crates or {}) :: { any } do
 			if type(c) == "table" and type(c.hold) == "table" and (c.lock == true) == wantLock then
@@ -377,7 +381,7 @@ function BaseDroneService.unload(player: Player): (boolean, string)
 		local where = if crates > 0 then " (" .. crates .. " into your storage crates)" else ""
 		local msg
 		if total == 0 then
-			msg = if tooBig then "Your Cargo Drone can't lift that! Upgrade it to carry bigger items." else "Your vault and crates are full!"
+			msg = if tooBig then "Your Cargo Drone can't lift that! Upgrade it to carry bigger items." else "Your vault, Storage Bay and crates are full!"
 		else
 			msg = "Cargo Drone moved " .. total .. " items in " .. trips .. (if trips == 1 then " trip" else " trips") .. where .. "."
 			if tooBig then
@@ -435,10 +439,10 @@ local function farmRun(player: Player, b: Bots, bot: Bot)
 			local def = Items.byId[id]
 			if sell and def then
 				coins += Items.sellPrice(def)
-			elseif CargoGrid.add(data.vault, S.Data.vaultRows(data), id, 1) > 0 then
+			elseif S.Data.storeAtBase(data, id, 1) > 0 then
 				stored += 1
 			else
-				-- vault full: put the plant back as a ripe one is not possible, so sell it instead
+				-- storage full: a picked plant can't go back, so sell it instead
 				left += 1
 				if def then
 					coins += Items.sellPrice(def)
@@ -451,9 +455,9 @@ local function farmRun(player: Player, b: Bots, bot: Bot)
 		if sell then
 			notify(player, "Farm Drone sold " .. #picked .. (if #picked == 1 then " plant" else " plants") .. " for " .. coins .. " coins.", "good")
 		elseif left > 0 then
-			notify(player, "Farm Drone harvested " .. #picked .. ". Your vault was full, so it sold " .. left .. " for " .. coins .. " coins.", "info")
+			notify(player, "Farm Drone harvested " .. #picked .. ". Your storage was full, so it sold " .. left .. " for " .. coins .. " coins.", "info")
 		else
-			notify(player, "Farm Drone put " .. stored .. (if stored == 1 then " plant" else " plants") .. " in your vault.", "good")
+			notify(player, "Farm Drone put " .. stored .. (if stored == 1 then " plant" else " plants") .. " in your Storage Bay.", "good")
 		end
 	end
 	bot.busy = false
@@ -559,7 +563,7 @@ function BaseDroneService.action(player: Player, action: any): (boolean, string)
 		S.Data.push(player)
 		ensure(player)
 		if nextLv == 1 then
-			return true, "Farm Drone built! It picks ripe plants and takes them to your vault."
+			return true, "Farm Drone built! It picks ripe plants and takes them to your Storage Bay."
 		end
 		return true, "Farm Drone is now level " .. nextLv .. "!"
 	elseif action == "autoSell" then
@@ -568,7 +572,7 @@ function BaseDroneService.action(player: Player, action: any): (boolean, string)
 		end
 		lv.autoSell = not lv.autoSell
 		S.Data.push(player)
-		return true, if lv.autoSell then "Auto-sell is ON: your Farm Drone sells plants for you." else "Auto-sell is OFF: plants go to your vault."
+		return true, if lv.autoSell then "Auto-sell is ON: your Farm Drone sells plants for you." else "Auto-sell is OFF: plants go to your Storage Bay."
 	end
 	return false, "Unknown action."
 end

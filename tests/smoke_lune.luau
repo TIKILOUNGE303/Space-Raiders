@@ -394,7 +394,7 @@ do
 	local Workshop = req(Services.WorkshopService)
 	local data = { station = st3, vault = CG.new(0), backpack = CG.new(0), unlocked = {}, research = {} }
 	CG.add(data.vault, 8, "cogs_1", 5)
-	pcall(Workshop.init, { Data = { vaultRows = function() return 8 end, backpackRows = function() return 4 end, addXP = function() end } })
+	pcall(Workshop.init, { Data = { vaultRows = function() return 8 end, backpackRows = function() return 4 end, addXP = function() end, storeAtBase = function(d, id, n, e) return CG.add(d.vault, 8, id, n, e) end } })
 	local ok, msg = Workshop._actions.craft(p3, data, "cogs", 1)
 	print("craft:", ok, msg)
 	assert(ok and data.vault.items[1].id == "cogs_2", "5 cogs -> 1 refined cog")

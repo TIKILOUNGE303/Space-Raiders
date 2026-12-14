@@ -69,7 +69,8 @@ function DataService.defaults(): any
 		builtShip = false, -- parts of the ship you have built (rebuilding it is free until it's destroyed)
 		cargo = CargoGrid.new(1), -- ship hold (safe slots live here)
 		backpack = CargoGrid.new(0), -- on-person bag
-		vault = CargoGrid.new(0, Game.Progress.vaultWidth), -- station vault (grid, 10 wide)
+		vault = CargoGrid.new(0, Game.Progress.vaultWidth), -- safe station vault (small grid)
+		bay = CargoGrid.new(0, Game.Progress.bayWidth), -- Storage Bay: bigger, raiders can steal from it
 		station = StationConfig.defaultData(),
 		tut = {}, -- first-time guide steps done: launched, looted, stored, done
 	}
@@ -80,7 +81,7 @@ local function reconcile(data: any, template: any)
 	for k, v in template do
 		if data[k] == nil then
 			data[k] = Util.deepCopy(v)
-		elseif type(v) == "table" and type(data[k]) == "table" and k ~= "designs" and k ~= "cargo" and k ~= "backpack" and k ~= "vault" then
+		elseif type(v) == "table" and type(data[k]) == "table" and k ~= "designs" and k ~= "cargo" and k ~= "backpack" and k ~= "vault" and k ~= "bay" then
 			reconcile(data[k], v)
 		end
 	end
@@ -107,6 +108,7 @@ function DataService.migrateChips(data: any): number
 	walk(data.backpack, 0)
 	walk(data.cargo, 0)
 	walk(data.vault, 0)
+	walk(data.bay, 0)
 	walk(data.crates, 0)
 	return n
 end
@@ -161,7 +163,37 @@ function DataService.load(player: Player): any
 			end
 		end
 	end
-	-- the vault got wider (5 -> 10 cells): old items keep their spots on the left
+	if type(data.bay) ~= "table" or data.bay.items == nil then
+		data.bay = CargoGrid.new(0, Game.Progress.bayWidth)
+	end
+	data.bay.width = Game.Progress.bayWidth
+	-- the safe vault shrank (Ryan, Dec 14): repack it narrower, most valuable first; what
+	-- doesn't fit moves to the Storage Bay (or stays in a taller vault if the bay is full too)
+	if data.vaultV3 ~= true then
+		data.vaultV3 = true
+		local old = data.vault.items
+		table.sort(old, function(a, b)
+			local da, db = Items.byId[a.id], Items.byId[b.id]
+			local wa = if da then (da.value or 0) + (da.crystals or 0) * 200 else 0
+			local wb = if db then (db.value or 0) + (db.crystals or 0) * 200 else 0
+			return wa > wb
+		end)
+		data.vault.items = {}
+		data.vault.width = Game.Progress.vaultWidth
+		local vrows = DataService.vaultRows(data)
+		local brows = DataService.bayRows(data)
+		local extraRows = 0
+		for _, e in old do
+			local n = e.n - CargoGrid.add(data.vault, vrows, e.id, e.n, e.data)
+			if n > 0 then
+				n -= CargoGrid.add(data.bay, brows, e.id, n, e.data)
+			end
+			while n > 0 and extraRows < 200 do
+				extraRows += 1
+				n -= CargoGrid.add(data.vault, vrows + extraRows, e.id, n, e.data)
+			end
+		end
+	end
 	data.vault.width = Game.Progress.vaultWidth
 	StationConfig.migrate(data.station)
 	DataService.migrateChips(data)
@@ -227,6 +259,28 @@ end
 
 function DataService.vaultCapacity(data: any): number
 	return Game.Progress.vaultBaseSlots + Game.Progress.vaultSlotsPer10Levels * math.floor(data.level / 10)
+end
+
+-- Storage Bay grid rows (8 wide) by Storage Bay tier; never smaller than what's stored.
+function DataService.bayRows(data: any): number
+	local rows = StationConfig.EFFECTS.bayRows[math.max(1, StationConfig.tier(data.station, "storage"))] or 5
+	for _, e in (data.bay and data.bay.items) or {} do
+		local def = Items.byId[e.id]
+		if def then
+			local _, h = CargoGrid.size(def, e.r)
+			rows = math.max(rows, e.y + h)
+		end
+	end
+	return rows
+end
+
+-- Put items into your base: the Storage Bay first, then the safe vault. Returns how many fit.
+function DataService.storeAtBase(data: any, id: string, n: number, extra: string?): number
+	local added = CargoGrid.add(data.bay, DataService.bayRows(data), id, n, extra)
+	if added < n then
+		added += CargoGrid.add(data.vault, DataService.vaultRows(data), id, n - added, extra)
+	end
+	return added
 end
 
 function DataService.vaultRows(data: any): number
@@ -306,6 +360,7 @@ function DataService.push(player: Player)
 		cargoRows = DataService.cargoRows(data),
 		backpackRows = DataService.backpackRows(data),
 		vaultRows = DataService.vaultRows(data),
+		bayRows = DataService.bayRows(data),
 		designSlots = DataService.designSlots(data),
 		canSave = profiles[player] and profiles[player].canSave,
 		loot = if DataService.extra then (DataService.extra(player) or {}).loot else nil,
@@ -323,6 +378,7 @@ function DataService.init()
 			cargoRows = DataService.cargoRows(data),
 			backpackRows = DataService.backpackRows(data),
 			vaultRows = DataService.vaultRows(data),
+			bayRows = DataService.bayRows(data),
 			designSlots = DataService.designSlots(data),
 		}
 	end
