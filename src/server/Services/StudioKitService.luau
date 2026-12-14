@@ -39,6 +39,13 @@ function StudioKit.give(S: any, player: Player): (boolean, string)
 			table.insert(data.paints, p.id)
 		end
 	end
+	-- every pattern overlay to try, plus one Pattern Can to open
+	data.patterns = data.patterns or {}
+	for _, p in require(Config:WaitForChild("Patterns")).LIST do
+		if not table.find(data.patterns, p.key) then
+			table.insert(data.patterns, p.key)
+		end
+	end
 	-- a Tier 2 blaster so crystal deposits can be mined
 	if type(data.gear) == "table" and type(data.gear.tiers) == "table" then
 		data.gear.tiers.blaster = math.max(data.gear.tiers.blaster or 1, 2)
