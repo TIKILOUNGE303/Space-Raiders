@@ -51,7 +51,7 @@ local folder: Folder? = nil
 local ghost: Model? = nil
 local ghostHighlight: Highlight? = nil
 local ghostKey = ""
-local hiddenShipParts: { [BasePart]: number } = {}
+local hiddenShipParts: { [Instance]: number } = {}
 local camYaw, camPitch, camDist = math.rad(200), math.rad(28), 70
 local rightDown = false
 local cursor: any = nil -- where the ghost is: {id, x, y, z, r}
@@ -946,9 +946,10 @@ local function hideShip(hide: boolean)
 		for _, s in ships:GetChildren() do
 			if s:GetAttribute("OwnerId") == player.UserId then
 				for _, d in s:GetDescendants() do
-					if d:IsA("BasePart") then
-						hiddenShipParts[d] = d.LocalTransparencyModifier
-						d.LocalTransparencyModifier = 1
+					-- pattern Textures and Decals too, or the overlay floats on screen (Ryan, Dec 14)
+					if d:IsA("BasePart") or d:IsA("Decal") then
+						hiddenShipParts[d] = (d :: any).LocalTransparencyModifier
+						;(d :: any).LocalTransparencyModifier = 1
 					end
 				end
 			end
@@ -956,7 +957,7 @@ local function hideShip(hide: boolean)
 	else
 		for p, v in hiddenShipParts do
 			if p.Parent then
-				p.LocalTransparencyModifier = v
+				(p :: any).LocalTransparencyModifier = v
 			end
 		end
 		hiddenShipParts = {}

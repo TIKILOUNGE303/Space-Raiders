@@ -55,7 +55,7 @@ local function refresh()
 		end
 		local def = StationConfig.MODULES[id]
 		local tier = StationConfig.tier(d.station, id)
-		local row = Kit.panel({ Size = UDim2.new(1, -8, 0, 96), LayoutOrder = i, BackgroundColor3 = T.panel2, Parent = list })
+		local row = Kit.panel({ Size = UDim2.new(1, -8, 0, 148), LayoutOrder = i, BackgroundColor3 = T.panel2, Parent = list })
 		Kit.corner(10).Parent = row
 		local line = if tier > 0 then StationConfig.lineOf(StationConfig.module(d.station, id)).code else "SP"
 		Picture.tile(Picture.moduleNames(id, line, tier), row, { size = 80, position = UDim2.new(0, 8, 0, 8), glow = if tier == 0 then T.dim else T.gold, label = def.name })
@@ -70,15 +70,17 @@ local function refresh()
 		})
 		local now = if tier > 0 then "Now: " .. def.desc[tier] else "Not built yet"
 		local nextText = if tier < def.maxTier then "   Next: " .. def.desc[tier + 1] else "   (max)"
-		Kit.label(now .. nextText, { Position = UDim2.new(0, 100, 0, 32), Size = UDim2.new(1, -112, 0, 18), TextSize = 13, TextColor3 = T.dim, TextWrapped = true, Parent = row })
-		local buttons = Kit.new("Frame", { Position = UDim2.new(0, 100, 0, 54), Size = UDim2.new(1, -112, 0, 36), BackgroundTransparency = 1, Parent = row }, {
+		-- room for long descriptions, and the buttons get their own full-width line below the
+		-- picture so nothing overlaps (Ryan, Dec 14: Storage overlapped)
+		Kit.label(now .. nextText, { Position = UDim2.new(0, 100, 0, 34), Size = UDim2.new(1, -112, 0, 56), TextSize = 13, TextColor3 = T.dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Parent = row })
+		local buttons = Kit.new("Frame", { Position = UDim2.new(0, 8, 0, 100), Size = UDim2.new(1, -16, 0, 40), BackgroundTransparency = 1, Parent = row }, {
 			Kit.list(Enum.FillDirection.Horizontal, 8),
 		})
 		local ok, cost, why = StationConfig.nextStep(d.station, id, d.level)
 		if tier < def.maxTier then
 			local label = if ok then (if tier == 0 then "Build" else "Upgrade") .. "  " .. Util.formatNumber(cost) .. " coins" else why
 			Kit.button(label, {
-				Size = UDim2.new(0, 230, 0, 36),
+				Size = UDim2.new(0, 210, 0, 40),
 				LayoutOrder = 1,
 				BackgroundColor3 = if ok and d.coins >= cost then Color3.fromRGB(20, 80, 50) else Color3.fromRGB(50, 40, 40),
 				Parent = buttons,
@@ -87,13 +89,13 @@ local function refresh()
 			end)
 		end
 		if tier > 0 and def.snap then
-			Kit.button("Move", { Size = UDim2.new(0, 90, 0, 36), LayoutOrder = 2, Parent = buttons }, function()
+			Kit.button("Move", { Size = UDim2.new(0, 80, 0, 40), LayoutOrder = 2, Parent = buttons }, function()
 				act("move", id)
 			end)
 		end
 		if tier > 0 and def.designs > 1 then
 			local m = StationConfig.module(d.station, id)
-			Kit.button("Design: " .. StationConfig.lineOf(m).name, { Size = UDim2.new(0, 190, 0, 36), LayoutOrder = 3, Parent = buttons }, function()
+			Kit.button("Design: " .. StationConfig.lineOf(m).name, { Size = UDim2.new(0, 200, 0, 40), TextSize = 13, LayoutOrder = 3, Parent = buttons }, function()
 				act("style", id)
 			end)
 		end
