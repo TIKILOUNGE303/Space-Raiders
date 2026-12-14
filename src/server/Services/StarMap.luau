@@ -113,7 +113,9 @@ local function artTable(cf: CFrame): (Model?, { [string]: { BasePart } })
 		return nil, pieces
 	end
 	art.Name = "StarMap"
-	art:PivotTo(cf * CFrame.new(0, SIZE.Y / 2, 0))
+	-- the imported table lands turned round compared with the Blender layout: turn it back so
+	-- each planet sits under its own tag
+	art:PivotTo(cf * CFrame.new(0, SIZE.Y / 2, 0) * CFrame.Angles(0, math.pi, 0))
 	for _, d in art:GetDescendants() do
 		if d:IsA("BasePart") then
 			local n = d.Name
@@ -211,9 +213,10 @@ function StarMap.build(parent: Instance, cf: CFrame, owner: Player, level: numbe
 		light.Brightness = 1.2
 		light.Parent = anchor
 		local gui = Instance.new("BillboardGui")
-		gui.Size = UDim2.fromOffset(110, 34)
-		gui.StudsOffsetWorldSpace = Vector3.new(0, p.r * SCALE + 0.9, 0)
-		gui.MaxDistance = 45
+		-- sized in studs so the tags shrink with distance instead of piling up
+		gui.Size = UDim2.new(2.4, 0, 0.8, 0)
+		gui.StudsOffsetWorldSpace = Vector3.new(0, p.r * SCALE + 0.6, 0)
+		gui.MaxDistance = 30
 		gui.LightInfluence = 0
 		gui.Adornee = anchor
 		local t = Instance.new("TextLabel")

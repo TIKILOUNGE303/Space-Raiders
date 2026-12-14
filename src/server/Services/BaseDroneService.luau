@@ -192,6 +192,16 @@ local function roam(bot: Bot, info: any, to: Vector3, secs: number?)
 		fly(bot, base + dir * 80 + Vector3.new(0, fy * 0.3, 0), rng():NextNumber(3, 4.5))
 		fly(bot, base + dir * 80 + Vector3.new(0, ty * 0.3, 0), 2)
 	end
+	-- heading down to something on the deck level (a farm plot, the ship): cross over high
+	-- first, then drop straight down, so drones don't skim through walkways
+	local now = bot.model:GetPivot().Position
+	local flatDist = Vector3.new(to.X - now.X, 0, to.Z - now.Z).Magnitude
+	if to.Y - base.Y < 12 and to.Y - base.Y > -3 and flatDist > 10 then
+		local cruise = math.max(now.Y, base.Y + 14)
+		fly(bot, Vector3.new(to.X, cruise, to.Z), secs or rng():NextNumber(3, 5))
+		fly(bot, to, 0.8)
+		return
+	end
 	fly(bot, to, secs or rng():NextNumber(3, 5))
 end
 
