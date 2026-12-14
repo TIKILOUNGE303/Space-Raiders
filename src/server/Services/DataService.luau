@@ -288,8 +288,12 @@ function DataService.cargoRows(data: any): number
 	return ShipStats.compute(design, 0).cargoRows
 end
 
+-- Safe vault squares: the base (grows every 10 player levels), then +15% for every Storage
+-- Bay tier past the first (Ryan, Dec 14).
 function DataService.vaultCapacity(data: any): number
-	return Game.Progress.vaultBaseSlots + Game.Progress.vaultSlotsPer10Levels * math.floor(data.level / 10)
+	local base = Game.Progress.vaultBaseSlots + Game.Progress.vaultSlotsPer10Levels * math.floor((tonumber(data.level) or 1) / 10)
+	local tier = math.max(1, StationConfig.tier(data.station, "storage"))
+	return math.floor(base * (1 + Game.Progress.vaultTierGrowth) ^ (tier - 1) + 0.5)
 end
 
 -- Storage Bay grid rows (8 wide) by Storage Bay tier; never smaller than what's stored.

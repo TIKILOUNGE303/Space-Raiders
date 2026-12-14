@@ -346,6 +346,7 @@ Game.Progress = {
 	vaultWidth = 5,
 	vaultBaseSlots = 20, -- vault grid cells at level 1 (4 rows of 5)
 	vaultSlotsPer10Levels = 5, -- +1 row every 10 levels
+	vaultTierGrowth = 0.15, -- safe vault +15% per Storage Bay tier (Ryan, Dec 14)
 	bayWidth = 8, -- Storage Bay grid width (rows come from the Storage Bay tier)
 	cargoWidth = 5,
 	cargoBaseRows = 4, -- ship hold without cargo pods: 5 x 4 = 20 (starter has a pod: 30)
