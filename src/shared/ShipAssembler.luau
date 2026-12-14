@@ -57,6 +57,10 @@ function ShipAssembler.wantsJoint(low: any, high: any, axis: number): boolean
 		return false -- body-body meets flush; feature-feature never gets a collar
 	end
 	local feature = if lowBody then high else low
+	local body = if lowBody then low else high
+	if feature.type == "cockpit" and body.type == "armor" then
+		return false -- armor on a cockpit's back stood out badly (Studio check, Dec 14)
+	end
 	local featureAbove = lowBody -- on axis 2, the feature is the upper one
 	local t = feature.type
 	local wing = t == "structure" and string.find(feature.kind, "wing") ~= nil
@@ -275,8 +279,11 @@ function ShipAssembler.addJoints(ship: Model, shipRoot: BasePart, design: any, o
 		if u1 - u0 < 0.6 or v1 - v0 < 0.6 then
 			continue -- the models barely meet here: no collar
 		end
-		local du = (u1 - u0) * 0.8
-		local dv = (v1 - v0) * 0.8
+		-- cockpit backs are wide: a smaller collar there so it never shows past the sides
+		local da, db = design.parts[c.a] and Parts.byId[design.parts[c.a].id], design.parts[c.b] and Parts.byId[design.parts[c.b].id]
+		local shrink = if (da and da.type == "cockpit") or (db and db.type == "cockpit") then 0.55 else 0.8
+		local du = (u1 - u0) * shrink
+		local dv = (v1 - v0) * shrink
 		local cu = (u0 + u1) / 2
 		local cv = (v0 + v1) / 2
 		local pl = c.plane * CELL
