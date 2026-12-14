@@ -43,7 +43,7 @@ local function rollBlueprint(boost: number?, t6odds: number?): string
 	local roll = rng:NextNumber()
 	local tier = 2
 	if roll < 1 / (t6odds or Game.T6_HOME) then
-		tier = 6 -- 1 in 5 million at home, better farther out (Game.t6Odds)
+		tier = 6 -- about 1 in 75,000 at home, better on far planets (Game.t6Odds)
 	elseif roll < 0.001 * b then
 		tier = 5 -- 1 in 1,000
 	elseif roll < 0.02 * b then

@@ -90,11 +90,11 @@ Game.Events = {
 -- +X); dist = studs from Mars's axis; y = height of the centre. A locked planet pushes
 -- your ship away and its loot won't open.
 Game.Planets = {
-	{ key = "jovia", name = "Jovia", level = 25, heading = 0, dist = 4500, y = 450, size = 2048, color = "#D6AA78", t6 = 1000000, kind = "gas" },
-	{ key = "frostara", name = "Frostara", level = 10, heading = 75, dist = 3600, y = 350, size = 2048, color = "#BEE1F5", t6 = 3000000, kind = "ice" },
-	{ key = "ember", name = "Ember", level = 5, heading = 180, dist = 3600, y = 150, size = 1500, color = "#AA4628", t6 = 4000000, kind = "lava" },
-	{ key = "verdan", name = "Verdan", level = 15, heading = 245, dist = 3800, y = 300, size = 2048, color = "#469650", t6 = 2000000, kind = "jungle" },
-	{ key = "crystalis", name = "Crystalis", level = 20, heading = 305, dist = 3900, y = 500, size = 1200, color = "#7850BE", t6 = 1500000, kind = "crystal" },
+	{ key = "jovia", name = "Jovia", level = 25, heading = 0, dist = 4500, y = 450, size = 2048, color = "#D6AA78", t6 = 65000, boost = 3.1, kind = "gas" },
+	{ key = "frostara", name = "Frostara", level = 10, heading = 75, dist = 3600, y = 350, size = 2048, color = "#BEE1F5", t6 = 72000, boost = 1.43, kind = "ice" },
+	{ key = "ember", name = "Ember", level = 5, heading = 180, dist = 3600, y = 150, size = 1500, color = "#AA4628", t6 = 75000, boost = 1.17, kind = "lava" },
+	{ key = "verdan", name = "Verdan", level = 15, heading = 245, dist = 3800, y = 300, size = 2048, color = "#469650", t6 = 70000, boost = 1.9, kind = "jungle" },
+	{ key = "crystalis", name = "Crystalis", level = 20, heading = 305, dist = 3900, y = 500, size = 1200, color = "#7850BE", t6 = 68000, boost = 2.32, kind = "crystal" },
 }
 -- Big cities (Ryan, Dec 13): about 100 buildings each, sitting on a planet top (only on the
 -- main planets, never out in space). Level lock and loot odds come from the planet.
@@ -150,11 +150,13 @@ function Game.lockedPlanetAt(pos: Vector3, level: number): any?
 	return nil
 end
 
--- Tier 6 Blueprint odds (Ryan, Dec 13): about 1 in 5 million at home (Mars), better the
+-- Tier 6 Blueprint odds (Ryan, Dec 14): about 1 in 75,000 per Blueprint at home (Mars), a bit better the
 -- farther you go. Each planet and big city has its own `t6` (1 in t6 per Blueprint found);
--- open space slides from 1 in 5 million (home) to 1 in 2 million (far edge).
-Game.T6_HOME = 5000000
-Game.T6_FAR_SPACE = 2000000
+-- open space stays at the home odds.
+-- Ryan, Dec 14: 1 in a million was years of play; now about 1 in 75,000 per Blueprint,
+-- nearly flat (he doesn't want T6 common on the far planets either): Jovia 1 in 65,000.
+Game.T6_HOME = 75000
+Game.T6_FAR_SPACE = 75000
 function Game.t6Odds(pos: Vector3?): number
 	if not pos then
 		return Game.T6_HOME
@@ -190,7 +192,16 @@ Game.LootCoins = { chance = 0.05, min = 50, max = 250 } -- about 1 in 20 boxes (
 -- Follows the place's T6 odds: Mars x1, Ember x1.17, Frostara x1.43,
 -- Verdan x1.9, Crystalis x2.3, Jovia x3.1.
 function Game.tierBoost(pos: Vector3?): number
-	return (Game.T6_HOME / Game.t6Odds(pos)) ^ 0.7
+	-- T3-T5 Blueprint boost by place (kept from before the T6 change): Mars x1 ... Jovia x3.1
+	if not pos then
+		return 1
+	end
+	for _, p in Game.Planets do
+		if (pos - Game.planetPos(p)).Magnitude < p.size / 2 + Game.PLANET_LOCK_MARGIN then
+			return p.boost or 1
+		end
+	end
+	return (1 / (1 - 0.6 * Game.lootZone(pos))) ^ 0.7
 end
 
 function Game.lootZone(pos: Vector3?): number
