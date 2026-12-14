@@ -55,12 +55,21 @@ local function makeModel(kind: string, level: number, parent: Instance, at: CFra
 	-- own art first (Drone_Cargo_T# / Drone_Farm_T#, by level), then the enemy drone look
 	local name = WorldArt.pick({ (if kind == "farm" then "Drone_Farm_T" else "Drone_Cargo_T") .. level, "Drone_Guardian_T1" })
 	local own = name ~= nil and string.find(name, "Guardian") == nil
-	local art = if name then WorldArt.clone(name, { size = Vector3.new(3.4, 2.8, 2.8), light = if own then nil else glow }) else nil
+	local art = if name then WorldArt.clone(name, { size = Vector3.new(3.4, 2.8, 2.8), light = glow }) else nil
 	local m: Model
 	if art then
 		m = art
-		if not own then
-			pcall(WorldArt.paint, m, { main = main, accent = Color3.fromRGB(235, 235, 240), trim = Color3.fromRGB(40, 44, 52) })
+		pcall(WorldArt.paint, m, { main = main, accent = Color3.fromRGB(235, 235, 240), trim = Color3.fromRGB(40, 44, 52) })
+		if own then
+			-- Ryan's drone FBX face +Y in Blender, which lands backwards here (like the ship
+			-- parts): turn the art round so the eye leads
+			local root = m.PrimaryPart :: BasePart
+			local spin = root.CFrame * CFrame.Angles(0, math.pi, 0)
+			for _, d in m:GetDescendants() do
+				if d:IsA("BasePart") and d ~= root then
+					d.CFrame = spin * root.CFrame:ToObjectSpace(d.CFrame)
+				end
+			end
 		end
 	else
 		m = Instance.new("Model")
