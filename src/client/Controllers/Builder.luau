@@ -65,6 +65,7 @@ local inputConns: { RBXScriptConnection } = {}
 local currentType = "hull"
 local currentLine = "ALL" -- design line filter in the parts list
 local currentTier = 0 -- rarity filter: 0 = all tiers, 1..6 = only that tier
+local onlyUnlocked = false -- "Mine Only" toggle: hide parts you haven't unlocked (Ryan, Dec 13)
 local tierChips: Frame
 
 -- UI refs
@@ -393,13 +394,13 @@ refreshPalette = function()
 	local unlockedSet = (data and data.unlocked) or {}
 	local list = {}
 	for _, def in Parts.list do
-		if def.type == currentType and (currentLine == "ALL" or def.line == currentLine) and (currentTier == 0 or def.tier == currentTier) then
+		if def.type == currentType and (currentLine == "ALL" or def.line == currentLine) and (currentTier == 0 or def.tier == currentTier) and (not onlyUnlocked or unlockedSet[def.id] == true) then
 			table.insert(list, def)
 		end
 	end
 	if #list == 0 then
 		local l = Parts.lineById[currentLine]
-		local msg = if l and l.comingSoon then l.name .. " parts are coming soon!" else "No parts match these filters."
+		local msg = if l and l.comingSoon then l.name .. " parts are coming soon!" elseif onlyUnlocked then "You haven't unlocked any parts like this yet. Turn Mine Only off to see them all." else "No parts match these filters."
 		Kit.label(msg, {
 			Size = UDim2.new(1, -8, 0, 40),
 			TextWrapped = true,
@@ -1215,7 +1216,14 @@ local function buildUI()
 	end
 	-- design line filter: All, Sleek Military, Rocket Age, ...
 	local lineBtn: TextButton
-	lineBtn = Kit.button("Line: All", { Position = UDim2.new(0, 10, 0, 114), Size = UDim2.new(1, -20, 0, 30), TextSize = 13, Parent = left }, function()
+	local mineBtn: TextButton
+	mineBtn = Kit.button("Mine Only: Off", { Position = UDim2.new(0.58, 0, 0, 114), Size = UDim2.new(0.42, -10, 0, 30), TextSize = 13, Parent = left }, function()
+		onlyUnlocked = not onlyUnlocked
+		mineBtn.Text = if onlyUnlocked then "Mine Only: On" else "Mine Only: Off"
+		mineBtn.BackgroundColor3 = if onlyUnlocked then Color3.fromRGB(20, 90, 50) else T.panel2
+		refreshPalette()
+	end)
+	lineBtn = Kit.button("Line: All", { Position = UDim2.new(0, 10, 0, 114), Size = UDim2.new(0.58, -14, 0, 30), TextSize = 13, Parent = left }, function()
 		local ids = { "ALL" }
 		for _, l in Parts.LINES do
 			table.insert(ids, l.id)
