@@ -24,6 +24,7 @@ export type CrateOptions = {
 	hold: number?, -- seconds to hold the prompt
 	legendary: boolean?, -- big gold crate with a beam
 	onTaken: ((Player) -> ())?, -- called when the crate is emptied
+	tractor: boolean?, -- floating crate: ships can pull it in with a Tractor Beam (Ryan, Dec 14)
 }
 type Crate = { model: Model, contents: { Content }, spot: number?, opts: CrateOptions?, hold: any?, rows: number? }
 
@@ -170,6 +171,8 @@ local function weld(a: BasePart, b: BasePart)
 	w.Parent = b
 end
 
+local TRACTOR_RANGE = 30
+
 local function makeCrate(cf: CFrame, contents: { Content }, opts: CrateOptions?): Model
 	local o: CrateOptions = opts or {}
 	local model = Instance.new("Model")
@@ -241,6 +244,20 @@ local function makeCrate(cf: CFrame, contents: { Content }, opts: CrateOptions?)
 	pp.RequiresLineOfSight = false
 	pp:SetAttribute("OnFoot", true) -- hidden while you're in your ship (PromptFilter)
 	pp.Parent = box
+	if o.tractor then
+		-- floating crates: you can't hover long enough on foot in space (Ryan), so a ship
+		-- nearby pulls the crate straight into its hold
+		local tp = Instance.new("ProximityPrompt")
+		tp.Name = "TractorPrompt"
+		tp.ActionText = "Tractor Beam"
+		tp.ObjectText = o.label or "Loot Crate"
+		tp.HoldDuration = 0.4
+		tp.MaxActivationDistance = TRACTOR_RANGE
+		tp.RequiresLineOfSight = false
+		tp.KeyboardKeyCode = Enum.KeyCode.F
+		tp:SetAttribute("SeatedOnly", true) -- shown only while you fly (PromptFilter)
+		tp.Parent = box
+	end
 
 	model.Parent = workspace:WaitForChild("Loot")
 	return model
@@ -468,12 +485,119 @@ function LootService.spawnCrate(cf: CFrame, contents: { Content }, spot: number?
 	pp.Triggered:Connect(function(player)
 		onGrab(crate, player)
 	end)
+	local tp = (model.PrimaryPart :: BasePart):FindFirstChild("TractorPrompt") :: ProximityPrompt?
+	if tp then
+		tp.Triggered:Connect(function(player)
+			LootService.tractor(player, model)
+		end)
+	end
 	return model
 end
 
+-- A short glowing beam from the ship to the crate.
+local function beamFx(from: Vector3, to: Vector3)
+	local d = (to - from).Magnitude
+	local p = Instance.new("Part")
+	p.Name = "TractorBeam"
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Material = Enum.Material.Neon
+	p.Color = Color3.fromRGB(90, 220, 255)
+	p.Transparency = 0.35
+	p.Size = Vector3.new(0.6, 0.6, math.max(d, 0.1))
+	p.CFrame = CFrame.lookAt((from + to) / 2, to)
+	p.Parent = workspace
+	task.delay(0.45, function()
+		p:Destroy()
+	end)
+end
+
+-- Tractor Beam (Ryan, Dec 14): sitting in your own ship near a floating crate pulls what fits
+-- into the ship hold. Anything that doesn't fit stays in the crate.
+function LootService.tractor(player: Player, model: Model): (boolean, string)
+	local crate = crates[model]
+	local data = S.Data.get(player)
+	local box = model.PrimaryPart
+	if not crate or not data or not box then
+		return false, "That crate is gone."
+	end
+	local function say(msg: string, kind: string): (boolean, string)
+		pcall(function()
+			Remotes.event("Notify"):FireClient(player, msg, kind)
+		end)
+		return kind == "good", msg
+	end
+	local ship = S.Ship.get(player)
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if not ship or not ship.seat or not hum or ship.seat.Occupant ~= hum then
+		return say("Fly your ship close to use the Tractor Beam.", "bad")
+	end
+	local from = ship.seat.CFrame.Position
+	if (from - box.CFrame.Position).Magnitude > TRACTOR_RANGE + 12 then
+		return say("Fly closer to the crate.", "bad")
+	end
+	local locked = Game.lockedPlanetAt(box.CFrame.Position, data.level or 1)
+	if locked then
+		return say("Reach level " .. locked.level .. " to take loot on " .. locked.name .. "!", "bad")
+	end
+	local hold = crateHold(crate)
+	local given: { Content } = {}
+	local keep = {}
+	for _, e in hold.items do
+		local added = CargoGrid.add(data.cargo, S.Data.cargoRows(data), e.id, e.n, e.data)
+		if added > 0 then
+			table.insert(given, { id = e.id, n = added, data = e.data })
+		end
+		if added < e.n then
+			e.n -= added
+			table.insert(keep, e)
+		end
+	end
+	if #given == 0 then
+		return say("Your ship hold is full!", "bad")
+	end
+	hold.items = keep
+	beamFx(from, box.CFrame.Position)
+	if S.Drones and S.Drones.alert then
+		pcall(S.Drones.alert, box.CFrame.Position, player)
+	end
+	if S.Cargo and S.Cargo.claimCoins then
+		pcall(S.Cargo.claimCoins, player, data)
+	end
+	if #keep == 0 then
+		pcall(S.Data.addXP, player, 10)
+		LootService.remove(model)
+		if crate.opts and crate.opts.onTaken then
+			task.spawn(crate.opts.onTaken, player)
+		end
+	else
+		crate.contents = {}
+		for _, e in keep do
+			table.insert(crate.contents, { id = e.id, n = e.n, data = e.data })
+		end
+		pushViewers(crate)
+	end
+	pcall(S.Data.push, player)
+	return say("Tractor Beam: " .. describe(given) .. (if #keep > 0 then "  (hold full, some left)" else ""), "good")
+end
+
 -- Drop cargo into the world as a floating crate (anyone can grab it).
+-- Floating, so ships can pull it in with the Tractor Beam.
 function LootService.drop(position: Vector3, contents: { Content })
-	local model = LootService.spawnCrate(CFrame.new(position), contents, nil)
+	-- space only (Ryan): no ground just below = floating
+	local floating = true
+	pcall(function()
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { workspace:FindFirstChild("Loot") :: Instance }
+		if workspace:Raycast(position, Vector3.new(0, -12, 0), params) then
+			floating = false
+		end
+	end)
+	local model = LootService.spawnCrate(CFrame.new(position), contents, nil, { tractor = floating })
 	task.delay(300, function()
 		if crates[model] then
 			LootService.remove(model)
@@ -578,7 +702,7 @@ function LootService.init(services: any)
 			for f, cap in caps do
 				if active[f] < cap and #free[f] > 0 then
 					local i = free[f][rng:NextInteger(1, #free[f])]
-					LootService.spawnCrate(spots[i] * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0), rollContents(nil, spots[i].Position), i)
+					LootService.spawnCrate(spots[i] * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0), rollContents(nil, spots[i].Position), i, { tractor = true })
 					spawned = true
 				end
 			end

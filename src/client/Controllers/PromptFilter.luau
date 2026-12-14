@@ -9,6 +9,17 @@ local seated = false
 local footPrompts: { [ProximityPrompt]: boolean } = {}
 
 local function applyFoot(pp: ProximityPrompt)
+	if pp:GetAttribute("SeatedOnly") then
+		-- the opposite: only while you fly (Tractor Beam)
+		if not seated and pp.Enabled then
+			pp.Enabled = false
+			pp:SetAttribute("FootHidden", true)
+		elseif seated and pp:GetAttribute("FootHidden") then
+			pp:SetAttribute("FootHidden", nil)
+			pp.Enabled = true
+		end
+		return
+	end
 	if seated and pp.Enabled then
 		pp.Enabled = false
 		pp:SetAttribute("FootHidden", true)
@@ -26,7 +37,7 @@ local function watch(pp: ProximityPrompt)
 		end
 	end
 	apply()
-	if pp:GetAttribute("OnFoot") then
+	if pp:GetAttribute("OnFoot") or pp:GetAttribute("SeatedOnly") then
 		footPrompts[pp] = true
 		applyFoot(pp)
 		pp.AncestryChanged:Connect(function()
