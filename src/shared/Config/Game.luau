@@ -16,15 +16,15 @@ Game.Flight = {
 	speedPerTWR = 18,
 	-- Top speed slides: ceiling from your engine mix (blended between the tier caps below,
 	-- better engines weigh more), times a share from thrust vs weight.
-	speedAtMinTWR = 0.45, -- share of the ceiling at TWR 1
-	speedSharePerTWR = 0.25, -- more share per point of TWR (full at TWR 3.2)
+	speedAtMinTWR = 0.65, -- share of the ceiling at TWR 1 (Ryan, Dec 14: weight hurt small ships too much; was 0.45)
+	speedSharePerTWR = 0.25, -- more share per point of TWR (full at TWR 2.4)
 	speedCapByTier = { 55, 75, 100, 130, 165, 210 },
 	maxSpeed = 210, -- hard ceiling
 	baseTurn = 1.6, -- radians/s
 	-- handling (turning and speeding up), separate from top speed: by ship size (cells),
 	-- wings (+6% each, up to +18%) and a little by thrust vs weight
 	handling = { smallCells = 12, bigCells = 90, smallMul = 1.25, bigMul = 0.75, perWing = 0.06, maxWing = 0.18, min = 0.65, max = 1.4 }, -- modest (Ryan: nothing crazy)
-	verticalFactor = 0.6, -- vertical speed as a fraction of max speed
+	verticalFactor = 0.72, -- (+20%, Ryan Dec 14) -- vertical speed as a fraction of max speed
 }
 
 -- Ship weapons: pilot-fired, with aim assist toward the nearest target in front.

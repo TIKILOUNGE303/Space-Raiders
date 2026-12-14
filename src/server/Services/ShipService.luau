@@ -125,6 +125,11 @@ function ShipService.updateStats(player: Player)
 	info.model:SetAttribute("TurnRate", stats.turnRate)
 	info.model:SetAttribute("VerticalSpeed", stats.maxSpeed * Game.Flight.verticalFactor)
 	info.model:SetAttribute("MaxHealth", stats.health)
+	-- shield parts: a pool that soaks damage first and recharges (Ryan, Dec 14: shields did nothing)
+	info.model:SetAttribute("MaxShield", stats.shield)
+	if info.model:GetAttribute("Shield") == nil then
+		info.model:SetAttribute("Shield", stats.shield)
+	end
 	if info.model:GetAttribute("Health") == nil then
 		info.model:SetAttribute("Health", stats.health)
 	end
@@ -422,8 +427,24 @@ function ShipService.launch(player: Player, slot: number, buyMissing: boolean?):
 	local info: ShipInfo = { model = model, root = model.PrimaryPart :: BasePart, seat = seat, design = Util.deepCopy(design) }
 	ships[player] = info
 	ShipService.updateStats(player)
+	local lastHp = model:GetAttribute("Health") :: number? or 0
 	model:GetAttributeChangedSignal("Health"):Connect(function()
-		local hp = model:GetAttribute("Health") :: number?
+		local now = model:GetAttribute("Health") :: number? or 0
+		local shield = model:GetAttribute("Shield") :: number? or 0
+		if now < lastHp and shield > 0 then
+			-- the shield takes the hit first
+			local soak = math.min(shield, lastHp - now)
+			model:SetAttribute("ShieldHitAt", os.clock())
+			model:SetAttribute("Shield", shield - soak)
+			lastHp = now + soak
+			model:SetAttribute("Health", lastHp) -- fires this again with no drop
+			return
+		end
+		if now < lastHp then
+			model:SetAttribute("ShieldHitAt", os.clock())
+		end
+		lastHp = now
+		local hp = now
 		if hp and hp <= 0 and ships[player] == info then
 			ShipService.destroy(player)
 		end
@@ -547,7 +568,26 @@ function ShipService.launch(player: Player, slot: number, buyMissing: boolean?):
 	return true, "Launched " .. design.name .. "! Fly with the stick or W A S D. Up: Space. Down: Q. Get out: F."
 end
 
+-- Shields recharge 4 s after the last hit, filling up in about 8 s.
+local function rechargeShields(dt: number)
+	for _, info in ships do
+		local m = info.model
+		local maxS = m:GetAttribute("MaxShield") :: number? or 0
+		local cur = m:GetAttribute("Shield") :: number? or 0
+		local hitAt = m:GetAttribute("ShieldHitAt") :: number? or 0
+		if maxS > 0 and cur < maxS and os.clock() - hitAt > 4 then
+			m:SetAttribute("Shield", math.min(maxS, cur + maxS / 8 * dt))
+		end
+	end
+end
+
 function ShipService.init(services: any)
+	task.spawn(function()
+		while true do
+			local dt = task.wait(0.25)
+			pcall(rechargeShields, dt)
+		end
+	end)
 	S = services
 
 	Remotes.func("SaveDesign").OnServerInvoke = function(player: Player, slot: any, rawDesign: any)

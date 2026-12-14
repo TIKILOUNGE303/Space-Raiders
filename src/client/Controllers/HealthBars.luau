@@ -94,7 +94,8 @@ local function update(ui: { you: { Frame }, ship: { Frame }, youFill: Frame, you
 					t = tag(root, size.Y / 2 + 4, 140, 450)
 					shipTags[m] = t
 				end
-				setBar(t.fill, t.text, hp, maxHp, "Ship")
+				local sh = m:GetAttribute("Shield") :: number? or 0
+				setBar(t.fill, t.text, hp, maxHp, if sh >= 1 then "Shield " .. math.floor(sh) .. " | Ship" else "Ship")
 			end
 		end
 	end
@@ -138,7 +139,8 @@ local function update(ui: { you: { Frame }, ship: { Frame }, youFill: Frame, you
 	local seated = hum and hum.SeatPart ~= nil
 	ui.shipBack.Visible = mine ~= nil and seated == true
 	if mine and seated then
-		setBar(ui.shipFill, ui.shipText, mine:GetAttribute("Health") :: number? or 0, mine:GetAttribute("MaxHealth") :: number? or 1, "Ship")
+		local sh = mine:GetAttribute("Shield") :: number? or 0
+		setBar(ui.shipFill, ui.shipText, mine:GetAttribute("Health") :: number? or 0, mine:GetAttribute("MaxHealth") :: number? or 1, if sh >= 1 then "Shield " .. math.floor(sh) .. " | Ship" else "Ship")
 		local t = shipTags[mine]
 		if t then
 			t.gui.Enabled = false -- your own ship shows at the bottom instead

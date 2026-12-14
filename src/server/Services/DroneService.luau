@@ -279,7 +279,7 @@ local function solidHit(from: Vector3, to: Vector3, ignore: { Instance }?): Rayc
 		local part = hit.Instance
 		-- invisible walls still count (imported wall art keeps the built-in wall as an
 		-- invisible solid one; Ryan, Dec 13: drones shot through walls)
-		if part:IsA("BasePart") and part.CanCollide == false then
+		if part:IsA("BasePart") and part.CanCollide == false and part.Name ~= "WindowPane" then
 			origin = hit.Position + dir.Unit * 0.1 -- look past it
 		else
 			return hit

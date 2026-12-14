@@ -506,7 +506,12 @@ local function hut(parent: Instance, cf: CFrame, w: number, d: number, color: Co
 	}
 	hutCount += 1
 	local v = (hutCount - 1) % 3 + 1
-	skin(parent, { "POI_Hut_" .. v, "POI_Hut_1" }, cf * CFrame.new(0, 5.25, 0), Vector3.new(w + 2, 10.5, d + 2), parts, color)
+	local art = skin(parent, { "POI_Hut_" .. v, "POI_Hut_1" }, cf * CFrame.new(0, 5.25, 0), Vector3.new(w + 2, 10.5, d + 2), parts, color)
+	if art then
+		-- turn the art so its doorway lamp (Light) is on the open side, -Z (Ryan, Dec 14: huts
+		-- were backwards and the hidden back wall trapped him)
+		pcall(WorldArt.face, art, "light", cf * CFrame.new(0, 5.25, 0), Vector3.new(0, 0, -1))
+	end
 end
 
 -- Top of the POI_CaveHill shell (both looks match within 2 studs), rows from the front
@@ -1185,6 +1190,8 @@ local function wallPiece(parent: Instance, cf: CFrame, kind: string, style: stri
 	elseif kind == "window" then
 		block(0, 3.5)
 		block(8.5, CITY_STORY)
+		-- invisible pane: drones can't see or shoot through windows (Ryan, Dec 14)
+		part(parent, { Name = "WindowPane", Size = Vector3.new(CITY_SEG, 5, 0.3), CFrame = cf * CFrame.new(0, 6, 0), Transparency = 1, CanCollide = false, Color = st.wall })
 	else
 		block(0, CITY_STORY)
 	end
@@ -1245,7 +1252,8 @@ local function cityBuilding(parent: Instance, bcf: CFrame, w: number, d: number,
 			for k = 0, n - 1 do
 				local x = -side.len / 2 + CITY_SEG / 2 + k * CITY_SEG
 				local door = side.front and s == 0 and (k == doorAt or (warehouse and k == doorAt - 1 and n >= 6))
-				local window = not door and k % 2 == 1 and k ~= 0 and k ~= n - 1 and not (warehouse and s == 0)
+				-- 30% fewer windows (Ryan, Dec 14)
+				local window = not door and k % 2 == 1 and k ~= 0 and k ~= n - 1 and not (warehouse and s == 0) and rng:NextNumber() > 0.3
 				local kind = if door then "door" elseif window then "window" else "wall"
 				if kind == "wall" and not wallArt then
 					run += 1
