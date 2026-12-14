@@ -74,6 +74,7 @@ local palette: ScrollingFrame
 local tabs: Frame
 local speedBar: Kit.Bar
 local powerBar: Kit.Bar
+local handlingBar: Kit.Bar
 local toughBar: Kit.Bar
 local starsLabel: TextLabel
 local cargoLabel: TextLabel
@@ -226,6 +227,7 @@ local function refreshStats()
 	end
 	local stats = ShipStats.compute(design, cargoMass)
 	speedBar.set(stats.speedFill, LEVEL_COLORS[stats.speedLevel], LEVEL_TEXT[stats.speedLevel])
+	handlingBar.set(stats.handlingFill, if stats.handlingLevel == "nimble" then Color3.fromRGB(61, 224, 255) elseif stats.handlingLevel == "steady" then T.good else T.warn, if stats.handlingLevel == "nimble" then "Nimble" elseif stats.handlingLevel == "steady" then "Steady" else "Heavy (turns slowly)")
 	if stats.powerLevel == "none" then
 		powerBar.set(0, T.dim, "No power needed")
 	else
@@ -1280,23 +1282,24 @@ local function buildUI()
 	}, { Kit.list(Enum.FillDirection.Vertical, 6) })
 
 	-- right: stats
-	local right = Kit.panel({ Size = UDim2.new(0, 290, 0, 420), Position = UDim2.new(1, -302, 0, 12), Parent = gui })
+	local right = Kit.panel({ Size = UDim2.new(0, 290, 0, 470), Position = UDim2.new(1, -302, 0, 12), Parent = gui })
 	statsPanel = right
 	Kit.padding(14).Parent = right
 	Kit.list(Enum.FillDirection.Vertical, 6).Parent = right
 	Kit.label("SHIP STATS", { Font = T.bold, TextColor3 = T.edge, TextSize = 18, LayoutOrder = 0, Parent = right })
 	starsLabel = Kit.label("★☆☆☆☆", { Font = T.bold, TextColor3 = T.gold, TextSize = 26, Size = UDim2.new(1, 0, 0, 28), LayoutOrder = 1, Parent = right })
 	speedBar = Kit.bar("Speed", right, 2)
-	powerBar = Kit.bar("Power", right, 3)
-	toughBar = Kit.bar("Toughness", right, 4)
-	cargoLabel = Kit.label("", { TextSize = 15, Font = T.bold, TextWrapped = true, Size = UDim2.new(1, 0, 0, 38), TextColor3 = T.text, LayoutOrder = 5, Parent = right })
-	costLabel = Kit.label("", { TextSize = 13, Font = T.bold, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Size = UDim2.new(1, 0, 0, 52), TextColor3 = T.good, LayoutOrder = 6, Parent = right })
+	handlingBar = Kit.bar("Handling", right, 3)
+	powerBar = Kit.bar("Power", right, 4)
+	toughBar = Kit.bar("Toughness", right, 5)
+	cargoLabel = Kit.label("", { TextSize = 15, Font = T.bold, TextWrapped = true, Size = UDim2.new(1, 0, 0, 38), TextColor3 = T.text, LayoutOrder = 6, Parent = right })
+	costLabel = Kit.label("", { TextSize = 13, Font = T.bold, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Size = UDim2.new(1, 0, 0, 52), TextColor3 = T.good, LayoutOrder = 7, Parent = right })
 	warningsLabel = Kit.label("", {
 		TextSize = 13,
 		TextWrapped = true,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		Size = UDim2.new(1, 0, 0, 80),
-		LayoutOrder = 7,
+		LayoutOrder = 8,
 		Parent = right,
 	})
 	modelHint = Kit.label("", {
@@ -1305,7 +1308,7 @@ local function buildUI()
 		TextYAlignment = Enum.TextYAlignment.Top,
 		Size = UDim2.new(1, 0, 0, 84),
 		TextColor3 = T.gold,
-		LayoutOrder = 8,
+		LayoutOrder = 9,
 		Visible = false,
 		Parent = right,
 	})

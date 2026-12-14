@@ -21,6 +21,9 @@ Game.Flight = {
 	speedCapByTier = { 55, 75, 100, 130, 165, 210 },
 	maxSpeed = 210, -- hard ceiling
 	baseTurn = 1.6, -- radians/s
+	-- handling (turning and speeding up), separate from top speed: by ship size (cells),
+	-- wings (+6% each, up to +18%) and a little by thrust vs weight
+	handling = { smallCells = 12, bigCells = 90, smallMul = 1.25, bigMul = 0.75, perWing = 0.06, maxWing = 0.18, min = 0.65, max = 1.4 }, -- modest (Ryan: nothing crazy)
 	verticalFactor = 0.6, -- vertical speed as a fraction of max speed
 }
 

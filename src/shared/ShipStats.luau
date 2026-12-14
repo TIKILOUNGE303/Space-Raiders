@@ -24,6 +24,9 @@ export type Stats = {
 	engineTier: number,
 	accel: number,
 	turnRate: number,
+	handling: number, -- turn/agility multiplier (separate from top speed)
+	handlingLevel: string, -- "heavy" | "steady" | "nimble"
+	handlingFill: number,
 	speedLevel: string, -- "none" | "slow" | "balanced" | "fast"
 	speedFill: number, -- 0..1 bar fill
 	powerLevel: string, -- "ok" | "tight" | "over" | "none"
@@ -157,7 +160,27 @@ function ShipStats.compute(design: any, cargoMass: number?): Stats
 	end
 
 	local cargoSlots = Game.Progress.cargoWidth * Game.Progress.cargoBaseRows + extraCargo
-	local turnMul = math.clamp(twr / 2, 0.6, 1.4)
+	-- Handling is its own stat, apart from top speed (Ryan, Dec 13): small ships are nimble,
+	-- big ones turn slowly; wings help; a ship barely able to lift is sluggish.
+	local cells = 0
+	local wings = 0
+	for _, p in design.parts do
+		local def = Parts.byId[p.id]
+		if def then
+			cells += def.size[1] * def.size[2] * def.size[3]
+			if def.type == "structure" and string.find(def.kind, "wing") then
+				wings += 1
+			end
+		end
+	end
+	local H = F.handling
+	local sizeMul = math.clamp(H.smallMul - (cells - H.smallCells) / (H.bigCells - H.smallCells) * (H.smallMul - H.bigMul), H.bigMul, H.smallMul)
+	local wingMul = 1 + math.min(wings * H.perWing, H.maxWing)
+	local twrMul = math.clamp(0.75 + twr * 0.1, 0.8, 1.1)
+	local handling = math.clamp(sizeMul * wingMul * twrMul, H.min, H.max)
+	local turnMul = handling
+	local handlingLevel = if handling < 0.9 then "heavy" elseif handling < 1.1 then "steady" else "nimble"
+	local handlingFill = math.clamp((handling - H.min) / (H.max - H.min), 0, 1)
 
 	return {
 		mass = mass,
@@ -174,7 +197,10 @@ function ShipStats.compute(design: any, cargoMass: number?): Stats
 		maxSpeed = maxSpeed,
 		speedCap = speedCap,
 		engineTier = engineTier,
-		accel = math.max(20, maxSpeed * 0.9),
+		accel = math.max(20, maxSpeed * 0.9) * (0.7 + 0.3 * handling), -- nimble ships also speed up a bit quicker
+		handling = handling,
+		handlingLevel = handlingLevel,
+		handlingFill = handlingFill,
 		turnRate = F.baseTurn * turnMul,
 		speedLevel = speedLevel,
 		speedFill = math.clamp(maxSpeed / F.maxSpeed, 0, 1),
