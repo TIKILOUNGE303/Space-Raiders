@@ -422,6 +422,10 @@ Items.RARE_PAINTS = {
 	"#00E5A8", "#B14DFF", "#FF2E88", "#FFD700", "#00B3FF", "#FF5E00", "#C0C8D0", "#101014", "#8CFF00", "#FF9EC7",
 	"#4A4F57", "#2E3A48", "#7CFF4F", "#FF3B3B", "#6A0DAD", "#0B6E4F", "#40E0D0", "#FF6F61", "#87CEEB", "#F4A460",
 	"#800020", "#2B2B6E", "#E6E6FA", "#B87333", "#36454F", "#FFF5CC", "#5D8AA8", "#D2691E", "#9ACD32", "#C71585",
+	-- 30 more (Ryan, Dec 14: at least 60 colors)
+	"#00FFC8", "#FF006E", "#3A86FF", "#FFBE0B", "#FB5607", "#8338EC", "#06D6A0", "#EF476F", "#118AB2", "#073B4C",
+	"#FFD6E0", "#C1FBA4", "#A0C4FF", "#BDB2FF", "#FFC6FF", "#9B2226", "#BB3E03", "#CA6702", "#EE9B00", "#005F73",
+	"#0A9396", "#94D2BD", "#E9D8A6", "#3D405B", "#81B29A", "#F2CC8F", "#E07A5F", "#5E548E", "#2D6A4F", "#FF85A1",
 }
 
 -- Names shown on paint cans (Ryan, Dec 14: a can should say what color it is).
@@ -434,6 +438,14 @@ Items.PAINT_NAMES = {
 	["#800020"] = "Cherry", ["#2B2B6E"] = "Deep Space", ["#E6E6FA"] = "Lavender", ["#B87333"] = "Copper",
 	["#36454F"] = "Charcoal", ["#FFF5CC"] = "Cream", ["#5D8AA8"] = "Steel Blue", ["#D2691E"] = "Rust",
 	["#9ACD32"] = "Leaf", ["#C71585"] = "Magenta",
+	["#00FFC8"] = "Neon Aqua", ["#FF006E"] = "Neon Rose", ["#3A86FF"] = "Electric Blue", ["#FFBE0B"] = "Sunflower",
+	["#FB5607"] = "Tangerine", ["#8338EC"] = "Ultraviolet", ["#06D6A0"] = "Jade", ["#EF476F"] = "Watermelon",
+	["#118AB2"] = "Ocean", ["#073B4C"] = "Abyss", ["#FFD6E0"] = "Cotton Candy", ["#C1FBA4"] = "Pistachio",
+	["#A0C4FF"] = "Periwinkle", ["#BDB2FF"] = "Lilac", ["#FFC6FF"] = "Orchid", ["#9B2226"] = "Crimson",
+	["#BB3E03"] = "Burnt Orange", ["#CA6702"] = "Amber", ["#EE9B00"] = "Mustard", ["#005F73"] = "Teal",
+	["#0A9396"] = "Lagoon", ["#94D2BD"] = "Seafoam", ["#E9D8A6"] = "Vanilla", ["#3D405B"] = "Storm",
+	["#81B29A"] = "Sage", ["#F2CC8F"] = "Honey", ["#E07A5F"] = "Terracotta", ["#5E548E"] = "Dusk",
+	["#2D6A4F"] = "Pine", ["#FF85A1"] = "Flamingo",
 }
 
 function Items.paintName(hex: string?): string

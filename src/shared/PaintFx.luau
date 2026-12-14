@@ -101,6 +101,29 @@ function PaintFx.apply(model: Model, colors: { [string]: string? }, mode: string
 							end
 							d.Color = if dark then b else a
 						end
+					elseif fx.kind == "nebula" then
+						-- soft space-cloud swirls: three colors blended by smooth waves through
+						-- the model, plus a few bright "star" specks
+						local p = d.CFrame.Position
+						local c = Util.color(fx.c or fx.b)
+						local w1 = (math.sin(p.X * 0.11 + p.Z * 0.07) + math.sin(p.Y * 0.13 - p.Z * 0.05 + 1.7) + 2) / 4
+						local w2 = (math.sin(p.Z * 0.09 - p.X * 0.06 + 3.1) + math.cos(p.Y * 0.1 + p.X * 0.04) + 2) / 4
+						local col = a:Lerp(b, w1):Lerp(c, w2 * 0.8)
+						local h = math.sin(math.floor(p.X) * 12.9898 + math.floor(p.Y) * 78.233 + math.floor(p.Z) * 37.719) * 43758.5453
+						if (h - math.floor(h)) < 0.06 then
+							col = col:Lerp(Color3.new(1, 1, 1), 0.7)
+						end
+						d.Color = col
+					elseif fx.kind == "matte" then
+						-- flat finish: no shine at all
+						d.Color = a
+						d.Material = Enum.Material.Plastic
+						d.Reflectance = 0
+						for _, sa in d:GetChildren() do
+							if sa:IsA("SurfaceAppearance") then
+								sa:Destroy()
+							end
+						end
 					elseif fx.kind == "metal" then
 						-- shiny metal: a soft fade plus a reflective finish
 						d.Color = a:Lerp(b, t * 0.35)

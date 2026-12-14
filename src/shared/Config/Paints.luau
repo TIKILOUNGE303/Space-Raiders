@@ -15,7 +15,8 @@ local Paints = {}
 export type Special = {
 	id: string,
 	name: string,
-	kind: string, -- "gradient", "print", "metal", "rainbow"
+	kind: string, -- "gradient", "print", "metal", "nebula", "matte", "rainbow"
+	c: string?, -- nebula: third color (swirls of a, b and c)
 	pattern: string?, -- prints: "stripes", "grain" (thin wood bands) or "spots" (`spot` = share dark)
 	spot: number?,
 	a: string,
@@ -37,9 +38,35 @@ Paints.LIST = {
 	{ id = "fx:galaxy", name = "Galaxy Fade", kind = "gradient", a = "#FF5EDB", b = "#14125A", rarity = "Ultra Rare" },
 	{ id = "fx:wood", name = "Wood Grain", kind = "print", pattern = "grain", a = "#B07A45", b = "#6E4220", rarity = "Ultra Rare" },
 	{ id = "fx:cheetah", name = "Cheetah Print", kind = "print", pattern = "spots", spot = 0.22, a = "#F0C04E", b = "#22160A", rarity = "Ultra Rare" },
-	{ id = "fx:chrome", name = "Chrome", kind = "metal", a = "#E4E9F0", b = "#FFFFFF", rarity = "Ultra Rare" },
-	{ id = "fx:silver", name = "Brushed Silver", kind = "metal", a = "#AEB5BE", b = "#D5DAE0", rarity = "Ultra Rare" },
-	{ id = "fx:goldchrome", name = "Gold Chrome", kind = "metal", a = "#FFC83D", b = "#FFE9A6", rarity = "Ultra Rare" },
+	{ id = "fx:chrome", name = "Chrome", kind = "metal", a = "#E4E9F0", b = "#FFFFFF", rarity = "Super Rare" },
+	{ id = "fx:silver", name = "Brushed Silver", kind = "metal", a = "#AEB5BE", b = "#D5DAE0", rarity = "Super Rare" },
+	{ id = "fx:goldchrome", name = "Gold Chrome", kind = "metal", a = "#FFC83D", b = "#FFE9A6", rarity = "Super Rare" },
+	-- more shiny metals (Ryan, Dec 14)
+	{ id = "fx:rosegold", name = "Rose Gold", kind = "metal", a = "#E8A08C", b = "#FFD2C4", rarity = "Super Rare" },
+	{ id = "fx:copper", name = "Copper Chrome", kind = "metal", a = "#C8743A", b = "#FFB27A", rarity = "Super Rare" },
+	{ id = "fx:bluechrome", name = "Blue Chrome", kind = "metal", a = "#3A7BFF", b = "#A8D4FF", rarity = "Super Rare" },
+	{ id = "fx:purplechrome", name = "Purple Chrome", kind = "metal", a = "#8A3CFF", b = "#D7B4FF", rarity = "Super Rare" },
+	{ id = "fx:emerald", name = "Emerald Chrome", kind = "metal", a = "#1FB86A", b = "#9CFFC8", rarity = "Super Rare" },
+	{ id = "fx:blackchrome", name = "Black Chrome", kind = "metal", a = "#1C1E24", b = "#5A606C", rarity = "Super Rare" },
+	{ id = "fx:redchrome", name = "Red Chrome", kind = "metal", a = "#D91E2E", b = "#FF9AA2", rarity = "Super Rare" },
+	-- matte finishes (Ryan, Dec 14): flat, no shine
+	{ id = "fx:matteblack", name = "Matte Black", kind = "matte", a = "#1E1F22", b = "#1E1F22", rarity = "Rare" },
+	{ id = "fx:mattewhite", name = "Matte White", kind = "matte", a = "#E6E4DE", b = "#E6E4DE", rarity = "Rare" },
+	{ id = "fx:mattegray", name = "Matte Gunmetal", kind = "matte", a = "#4A4E55", b = "#4A4E55", rarity = "Rare" },
+	{ id = "fx:mattearmy", name = "Matte Army Green", kind = "matte", a = "#4B5A34", b = "#4B5A34", rarity = "Rare" },
+	{ id = "fx:mattenavy", name = "Matte Navy", kind = "matte", a = "#1F2A44", b = "#1F2A44", rarity = "Rare" },
+	{ id = "fx:mattesand", name = "Matte Sand", kind = "matte", a = "#B9A27A", b = "#B9A27A", rarity = "Rare" },
+	{ id = "fx:mattered", name = "Matte Red", kind = "matte", a = "#8E1E22", b = "#8E1E22", rarity = "Rare" },
+	{ id = "fx:matteblue", name = "Matte Blue", kind = "matte", a = "#2C5CA8", b = "#2C5CA8", rarity = "Rare" },
+	{ id = "fx:mattepink", name = "Matte Pink", kind = "matte", a = "#D46A96", b = "#D46A96", rarity = "Rare" },
+	{ id = "fx:matteorange", name = "Matte Orange", kind = "matte", a = "#C8621E", b = "#C8621E", rarity = "Rare" },
+	-- nebula paints (Ryan, Dec 14): soft swirls of three space colors across the whole ship
+	{ id = "fx:orion", name = "Orion Nebula", kind = "nebula", a = "#FF4FB8", b = "#7A3CFF", c = "#2A7BFF", rarity = "Epic" },
+	{ id = "fx:crab", name = "Crab Nebula", kind = "nebula", a = "#FF8A2E", b = "#1FD6C4", c = "#3A1E6E", rarity = "Epic" },
+	{ id = "fx:horsehead", name = "Horsehead Nebula", kind = "nebula", a = "#E0283C", b = "#1A0A22", c = "#9B3CFF", rarity = "Epic" },
+	{ id = "fx:aurora_neb", name = "Aurora Nebula", kind = "nebula", a = "#3CFF9A", b = "#18C8FF", c = "#8A3CFF", rarity = "Epic" },
+	{ id = "fx:icecloud", name = "Ice Nebula", kind = "nebula", a = "#F2FBFF", b = "#5AD2FF", c = "#1E4AB8", rarity = "Epic" },
+	{ id = "fx:void", name = "Void Nebula", kind = "nebula", a = "#0A0814", b = "#6A1FB8", c = "#FF3DCB", rarity = "Epic" },
 	{ id = "fx:rainbow", name = "Rainbow", kind = "rainbow", a = "#FF3B3B", b = "#3B6BFF", rarity = "Mythic" },
 } :: { Special }
 
@@ -48,8 +75,11 @@ for _, p in Paints.LIST do
 	Paints.byId[p.id] = p
 end
 
--- Chance per paint can for each group (gradient, print, metal, rainbow): 1 in 2,000,000 each.
+-- Chance per paint can for each group (gradient, print, rainbow): 1 in 2,000,000 each.
 Paints.GROUP_CHANCE = 1 / 2000000
+-- Finishes you can actually find (Ryan, Dec 14: wanted chrome, matte and nebula looks):
+-- share of paint cans that hold one. Checked rarest first.
+Paints.FINISH_CHANCE = { nebula = 0.01, metal = 0.03, matte = 0.10 }
 
 function Paints.isSpecial(id: string?): boolean
 	return type(id) == "string" and string.sub(id, 1, 3) == "fx:"
@@ -69,15 +99,26 @@ end
 
 -- Rolls the special paint for one paint can, or nil (most of the time).
 function Paints.roll(rng: Random): string?
-	for _, kind in { "gradient", "print", "metal", "rainbow" } do
-		if rng:NextNumber() < Paints.GROUP_CHANCE then
-			local pool = {}
-			for _, p in Paints.LIST do
-				if p.kind == kind then
-					table.insert(pool, p.id)
-				end
+	local function from(kind: string): string
+		local pool = {}
+		for _, p in Paints.LIST do
+			if p.kind == kind then
+				table.insert(pool, p.id)
 			end
-			return pool[rng:NextInteger(1, #pool)]
+		end
+		return pool[rng:NextInteger(1, #pool)]
+	end
+	for _, kind in { "gradient", "print", "rainbow" } do
+		if rng:NextNumber() < Paints.GROUP_CHANCE then
+			return from(kind)
+		end
+	end
+	local r = rng:NextNumber()
+	local acc = 0
+	for _, kind in { "nebula", "metal", "matte" } do
+		acc += Paints.FINISH_CHANCE[kind]
+		if r < acc then
+			return from(kind)
 		end
 	end
 	return nil
