@@ -134,12 +134,12 @@ local function spray(bot: Bot, secs: number)
 	local e = Instance.new("ParticleEmitter")
 	e.Color = ColorSequence.new(Color3.fromRGB(120, 190, 255))
 	e.LightEmission = 0.3
-	e.Size = NumberSequence.new(0.25, 0.05)
+	e.Size = NumberSequence.new(0.45, 0.12)
 	e.Transparency = NumberSequence.new(0.2, 1)
 	e.Lifetime = NumberRange.new(0.6, 0.9)
-	e.Rate = 60
+	e.Rate = 140
 	e.Speed = NumberRange.new(6, 9)
-	e.SpreadAngle = Vector2.new(12, 12)
+	e.SpreadAngle = Vector2.new(22, 22)
 	e.EmissionDirection = Enum.NormalId.Bottom
 	e.Acceleration = Vector3.new(0, -20, 0)
 	e.Parent = a
@@ -155,7 +155,7 @@ end
 local function idleSpot(info: any): Vector3
 	local r = rng()
 	local ang = r:NextNumber(0, math.pi * 2)
-	local dist = r:NextNumber(10, 42)
+	local dist = r:NextNumber(20, 46) -- stay clear of the centre tower
 	local base = (info.cframe :: CFrame).Position
 	return base + Vector3.new(math.cos(ang) * dist, r:NextNumber(9, 16), math.sin(ang) * dist)
 end
@@ -443,7 +443,7 @@ local function idle(player: Player, b: Bots, bot: Bot, isFarm: boolean)
 		local i = if #growing > 0 then growing[rng():NextInteger(1, #growing)] else rng():NextInteger(1, #info.farmPlots)
 		local cf = info.farmPlots[i] :: CFrame
 		fly(bot, cf.Position + Vector3.new(0, 5, 0), 2)
-		spray(bot, 2.5)
+		spray(bot, 4.5)
 	else
 		fly(bot, idleSpot(info), rng():NextNumber(2.5, 4))
 		task.wait(rng():NextNumber(0.5, 2))
