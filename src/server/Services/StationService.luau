@@ -793,11 +793,11 @@ local function build(player: Player, data: any, slot: number): StationInfo
 		return cf * CFrame.Angles(0, -math.rad(a), 0) * CFrame.new(0, 0, -r)
 	end
 	-- station upgrades
-	local coreTerminal = console(model, ring(150, 17), accent, light)
+	local coreTerminal = console(model, ring(150, 12), accent, light)
 	prompt(coreTerminal, "OpenStation", "Upgrade Command Center", "Command Center", player)
 	hologram(coreTerminal, "UPGRADES", Color3.fromRGB(255, 205, 80))
 	-- one drone pedestal: both base drones rest on it, and it opens the Drone Bay
-	local dockCf = ring(330, 17)
+	local dockCf = ring(330, 12)
 	local pedestal = cylinder(model, dockCf * CFrame.new(0, 0.75, 0), 1.5, 7, TRIM, Enum.Material.Metal)
 	cylinder(model, dockCf * CFrame.new(0, 1.55, 0), 0.1, 6, accent, Enum.Material.SmoothPlastic, { CanCollide = false })
 	for _, sx in { -1.6, 1.6 } do
@@ -807,12 +807,12 @@ local function build(player: Player, data: any, slot: number): StationInfo
 	hologram(pedestal, "DRONES", Color3.fromRGB(255, 205, 80))
 	local droneDock = dockCf * CFrame.new(0, 3.2, 0)
 	-- Interstellar Market + Trader
-	local marketTerminal = console(model, ring(30, 17), accent, light)
+	local marketTerminal = console(model, ring(30, 12), accent, light)
 	marketTerminal:SetAttribute("MarketTerminal", true)
 	prompt(marketTerminal, "OpenMarket", "Market & Trader", "Interstellar Market", player)
 	hologram(marketTerminal, "MARKET", Color3.fromRGB(190, 120, 255))
 	-- star map table: all 6 planets, locked ones dim (Ryan, Dec 14); kept facing the spire
-	pcall(StarMap.build, model, ring(210, 19) * CFrame.Angles(0, math.pi, 0), player, tonumber(data.level) or 1)
+	pcall(StarMap.build, model, ring(210, 13.5) * CFrame.Angles(0, math.pi, 0), player, tonumber(data.level) or 1)
 
 	-- railings around the deck, open where the walkways to the build pads start
 	local openAngles = table.clone(StationConfig.PADS)
