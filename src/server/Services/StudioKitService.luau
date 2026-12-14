@@ -39,7 +39,7 @@ function StudioKit.give(S: any, player: Player): (boolean, string)
 			table.insert(data.paints, p.id)
 		end
 	end
-	-- every pattern overlay to try, plus one Pattern Can to open
+	-- every pattern overlay to try
 	data.patterns = data.patterns or {}
 	for _, p in require(Config:WaitForChild("Patterns")).LIST do
 		if not table.find(data.patterns, p.key) then
