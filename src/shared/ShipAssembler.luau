@@ -72,6 +72,106 @@ function ShipAssembler.wantsJoint(low: any, high: any, axis: number): boolean
 	return false
 end
 
+-- Keel (Ryan, Dec 13: parts mostly stack top/bottom, so give the ship a front-to-back flow):
+-- a slim trim-coloured beam along the underside of the centre line, from nose to tail,
+-- with a thin glow line under it. Only where parts sit over the centre line (no beams over gaps).
+function ShipAssembler.addKeel(ship: Model, shipRoot: BasePart, design: any, origin: CFrame)
+	-- centre line: the cockpit's middle, else the middle of everything
+	local cx: number? = nil
+	local sumX, n = 0, 0
+	local cells: { { number } } = {}
+	for _, p in design.parts do
+		local def = Parts.byId[p.id]
+		if def and def.type ~= "weapon" and not (def.type == "structure" and string.find(def.kind, "wing")) then
+			local sx = GridMath.rotatedSize(def.size, p.r)
+			if def.type == "cockpit" and not cx then
+				cx = p.x + sx / 2
+			end
+			sumX += p.x + sx / 2
+			n += 1
+			GridMath.eachCell(def.size, p, function(x, y, z)
+				table.insert(cells, { x, y, z })
+			end)
+		end
+	end
+	if n == 0 then
+		return
+	end
+	local centre = cx or sumX / n
+	-- lowest occupied cell per z along the centre line
+	local low: { [number]: number } = {}
+	for _, c in cells do
+		if math.abs(c[1] + 0.5 - centre) <= 1 then
+			low[c[3]] = math.min(low[c[3]] or math.huge, c[2])
+		end
+	end
+	local zs = {}
+	for z in low do
+		table.insert(zs, z)
+	end
+	table.sort(zs)
+	if #zs < 2 then
+		return
+	end
+	local colors = design.colors or {}
+	local trim = Color3.fromRGB(40, 44, 52)
+	local glow = Color3.fromRGB(61, 224, 255)
+	pcall(function()
+		if type(colors.trim) == "string" then
+			trim = Color3.fromHex(colors.trim)
+		end
+		if type(colors.accent) == "string" then
+			glow = Color3.fromHex(colors.accent)
+		end
+	end)
+	local folder: Instance = ship:FindFirstChild("Joints") or Instance.new("Folder")
+	folder.Name = "Joints"
+	folder.Parent = ship
+	local function beam(z0: number, z1: number, y: number)
+		local len = (z1 - z0 + 1) * CELL - 0.6
+		local cz = (z0 + z1 + 1) / 2 * CELL
+		type Piece = { size: Vector3, pos: Vector3, color: Color3, mat: Enum.Material }
+		local pieces: { Piece } = {
+			{ size = Vector3.new(1.4, 0.7, len), pos = Vector3.new(centre * CELL, y * CELL + 0.15, cz), color = trim, mat = Enum.Material.Metal },
+			{ size = Vector3.new(0.3, 0.12, len - 0.8), pos = Vector3.new(centre * CELL, y * CELL - 0.24, cz), color = glow, mat = Enum.Material.Neon },
+		}
+		for _, pc in pieces do
+			local b = Instance.new("Part")
+			b.Name = "Keel"
+			b.Size = pc.size
+			b.CFrame = origin * CFrame.new(pc.pos)
+			b.Color = pc.color
+			b.Material = pc.mat
+			b.CanCollide = false
+			b.CanQuery = false
+			b.CanTouch = false
+			b.Massless = true
+			b.CastShadow = false
+			b.TopSurface = Enum.SurfaceType.Smooth
+			b.BottomSurface = Enum.SurfaceType.Smooth
+			local w = Instance.new("WeldConstraint")
+			w.Part0 = shipRoot
+			w.Part1 = b
+			w.Parent = b
+			b.Parent = folder
+		end
+	end
+	-- runs of neighbouring z cells at the same bottom height
+	local start, prev = zs[1], zs[1]
+	for i = 2, #zs + 1 do
+		local z = zs[i]
+		if z == nil or z ~= prev + 1 or low[z] ~= low[start] then
+			if prev > start then
+				beam(start, prev, low[start])
+			end
+			start = z
+		end
+		if z then
+			prev = z
+		end
+	end
+end
+
 -- A part model's visible box in grid space (min, max), from its mesh pieces (not the
 -- invisible bounds), so collars only cover where the models really meet.
 local function visibleBox(m: Model, origin: CFrame): (Vector3?, Vector3?)
@@ -259,6 +359,7 @@ function ShipAssembler.assemble(design: any, origin: CFrame): (Model, Seat?)
 	end
 
 	pcall(ShipAssembler.addJoints, ship, shipRoot, design, origin, models)
+	pcall(ShipAssembler.addKeel, ship, shipRoot, design, origin)
 
 	-- Flight controllers live on the root. The pilot's client drives them.
 	local att = Instance.new("Attachment")
