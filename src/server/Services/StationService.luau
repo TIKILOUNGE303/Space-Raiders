@@ -118,14 +118,36 @@ local function hologram(parent: BasePart, text: string, color: Color3)
 	label.Parent = bb
 end
 
-local function orbitCFrame(slot: number): CFrame
-	local angle = (slot - 1) / W.orbitSlots * math.pi * 2
-	local dir = Vector3.new(math.cos(angle), 0, math.sin(angle))
-	local pos = dir * W.orbitRadius + Vector3.new(0, W.orbitHeight, 0)
-	-- -Z (the hangar pad side) faces away from the planet
-	return CFrame.lookAt(pos, pos + dir)
+-- Every station spot in the server (Game.StationRings): position, the planet it circles,
+-- which ring, and the level needed to be placed there. Slot numbers index this list.
+type Spot = { cf: CFrame, ring: number, minLevel: number }
+local SPOTS: { Spot } = {}
+do
+	for ri, ring in Game.StationRings do
+		local centre = Vector3.new(0, 0, 0)
+		if ring.around ~= "mars" then
+			for _, p in Game.Planets do
+				if p.key == ring.around then
+					centre = Game.planetPos(p)
+				end
+			end
+		end
+		local offset = (ri * 0.37) % 1 -- rings don't line up with each other
+		for i = 1, ring.count do
+			local angle = ((i - 1) / ring.count + offset / ring.count) * math.pi * 2
+			local dir = Vector3.new(math.cos(angle), 0, math.sin(angle))
+			local pos = Vector3.new(centre.X, ring.y + (if ring.around == "mars" then 0 else centre.Y), centre.Z) + dir * ring.radius
+			-- -Z (the hangar pad side) faces away from the planet it circles
+			table.insert(SPOTS, { cf = CFrame.lookAt(pos, pos + dir), ring = ri, minLevel = ring.minLevel })
+		end
+	end
 end
+StationService.SPOTS = SPOTS
 
+local function orbitCFrame(slot: number): CFrame
+	local s = SPOTS[slot] or SPOTS[1]
+	return s.cf
+end
 
 ----------------------------------------------------------------------------------------
 -- Module buildings: the look follows the module's design line (Star Patrol, Rocket Age,
@@ -987,23 +1009,55 @@ end
 StationService.onRebuilt = nil :: ((Player) -> ())?
 
 function StationService.spawn(player: Player, data: any)
-	-- fill slots far apart first (opposite sides, then the gaps) so players start spread out
-	local slot = 0
-	local order: { number } = if W.orbitSlots == 8 then { 1, 5, 3, 7, 2, 6, 4, 8 } else {}
-	for i = 1, W.orbitSlots do
-		if not table.find(order, i) then
-			table.insert(order, i)
+	-- pick a ring you're allowed in (by level) that is the emptiest, then the free spot in it
+	-- farthest from everyone else, so players start spread out (Ryan: 50-player servers)
+	local level = tonumber(data and data.level) or 1
+	local fill: { [number]: { used: number, total: number } } = {}
+	for i, sp in SPOTS do
+		local f = fill[sp.ring] or { used = 0, total = 0 }
+		f.total += 1
+		if slotOwner[i] then
+			f.used += 1
 		end
+		fill[sp.ring] = f
 	end
-	for _, i in order do
-		if not slotOwner[i] then
-			slot = i
-			break
+	local function pick(allowLocked: boolean): number
+		local bestRing, bestFrac = 0, math.huge
+		for ri, ring in Game.StationRings do
+			local f = fill[ri]
+			if f and f.used < f.total and (allowLocked or level >= ring.minLevel) then
+				local frac = f.used / f.total
+				if frac < bestFrac then
+					bestRing, bestFrac = ri, frac
+				end
+			end
 		end
+		if bestRing == 0 then
+			return 0
+		end
+		local best, bestDist = 0, -1
+		for i, sp in SPOTS do
+			if sp.ring == bestRing and not slotOwner[i] then
+				local near = math.huge
+				for j, owner in slotOwner do
+					if owner and SPOTS[j] then
+						near = math.min(near, (SPOTS[j].cf.Position - sp.cf.Position).Magnitude)
+					end
+				end
+				if near > bestDist then
+					best, bestDist = i, near
+				end
+			end
+		end
+		return best
+	end
+	local slot = pick(false)
+	if slot == 0 then
+		slot = pick(true) -- every ring you can use is full: take any free spot
 	end
 	if slot == 0 then
 		warn("[Station] no free orbit slot for " .. player.Name)
-		slot = W.orbitSlots
+		slot = #SPOTS
 	end
 	slotOwner[slot] = player
 	stations[player] = build(player, data, slot)

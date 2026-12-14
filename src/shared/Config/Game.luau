@@ -56,7 +56,7 @@ Game.Jetpack = {
 Game.World = {
 	orbitRadius = 820, -- stations ~630 studs apart (Ryan: spread players out); was 520
 	orbitHeight = 360,
-	orbitSlots = 8,
+	orbitSlots = 8, -- old; station spots now come from Game.StationRings
 	planetSize = 2048,
 	planetCenterY = -900,
 	asteroidInner = 1150,
@@ -95,6 +95,16 @@ Game.Events = {
 Game.BaseDrones = {
 	cargo = { squares = { 15, 25, 40, 60, 90, 140 }, cost = { 0, 1000, 2500, 5000, 10000, 20000 }, flySeconds = 2.2 },
 	farm = { plants = { 1, 2, 3, 4, 6, 6 }, every = { 60, 50, 40, 32, 25, 20 }, cost = { 1500, 3000, 6000, 10000, 16000, 25000 }, autoSellLevel = 6 },
+}
+
+-- Station spots for a 50-player server (Ryan, Dec 14): rings round Mars plus rings round the
+-- level 5 planet (Ember) and the level 10 planet (Frostara), so bases are spread out and a
+-- raid is a trip, not 15 seconds away. `minLevel` = the level you need to be placed there.
+Game.StationRings = {
+	{ around = "mars", count = 12, radius = 820, y = 360, minLevel = 1 },
+	{ around = "mars", count = 10, radius = 1900, y = 360, minLevel = 1 },
+	{ around = "ember", count = 14, radius = 1200, y = 300, minLevel = 5 },
+	{ around = "frostara", count = 14, radius = 1480, y = 300, minLevel = 10 },
 }
 
 -- How much each extra ship shield adds (strongest first): 1, 1.5, 1.75 ... 2x at 6 (Ryan).
