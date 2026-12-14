@@ -684,12 +684,20 @@ function LootService.init(services: any)
 	end)
 	-- loose crates: the belt and the far field each keep their own number of crates
 	task.spawn(function()
-		local caps: { [string]: number } = { belt = Game.World.maxCrates, far = Game.World.farCrates or 0 }
 		while true do
 			-- read fresh each time: the world is built in the background after players join
 			local spots = S.World.lootSpots or {}
 			local fields = S.World.lootField or {}
+			local rollAt = S.World.lootRollPos or {}
+			local caps: { [string]: number } = { belt = Game.World.maxCrates, far = Game.World.farCrates or 0 }
 			local active: { [string]: number }, free: { [string]: { number } } = { belt = 0, far = 0 }, { belt = {}, far = {} }
+			for _, f in fields do
+				if caps[f] == nil then
+					-- planet halos (halo_mars, ...) each keep their own number
+					caps[f] = Game.World.haloCrates or 0
+					active[f], free[f] = 0, {}
+				end
+			end
 			for i = 1, #spots do
 				local f = fields[i] or "belt"
 				if spotTaken[i] then
@@ -702,7 +710,7 @@ function LootService.init(services: any)
 			for f, cap in caps do
 				if active[f] < cap and #free[f] > 0 then
 					local i = free[f][rng:NextInteger(1, #free[f])]
-					LootService.spawnCrate(spots[i] * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0), rollContents(nil, spots[i].Position), i, { tractor = true })
+					LootService.spawnCrate(spots[i] * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0), rollContents(nil, rollAt[i] or spots[i].Position), i, { tractor = true })
 					spawned = true
 				end
 			end

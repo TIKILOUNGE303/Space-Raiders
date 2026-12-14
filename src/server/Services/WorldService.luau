@@ -13,6 +13,8 @@ local WorldService = {}
 WorldService.lootSpots = {} :: { CFrame }
 -- which field each loot spot is in ("belt" or "far"), same index as lootSpots
 WorldService.lootField = {} :: { string }
+-- where a loot spot's crate rolls its loot from (halo asteroids roll one planet lower), or nil
+WorldService.lootRollPos = {} :: { [number]: Vector3 }
 WorldService.folder = nil :: Folder?
 
 local W = Game.World
@@ -166,15 +168,17 @@ end
 -- Low-poly asteroids: a few overlapping rotated blocks plus glowing crystals.
 -- `field`: the asteroid belt, or the far field out past the moons (Ryan, Dec 13: nothing
 -- spawned 3-4k studs out; far loot is the best loot, so there has to be some out there).
-local function buildAsteroids(folder: Folder, field: string?)
+-- Halo: `halo` = { key, centre, radius (planet), inner, outer, rollPos, avoid } puts rocks
+-- in every direction round that planet (not over its top, where the cities are).
+local function buildAsteroids(folder: Folder, field: string?, halo: any?)
 	local far = field == "far"
 	local belt = Instance.new("Folder")
-	belt.Name = if far then "FarField" else "AsteroidBelt"
+	belt.Name = if halo then "Halo_" .. halo.key elseif far then "FarField" else "AsteroidBelt"
 	belt.Parent = folder
-	local rng = Random.new(if far then Random.new():NextInteger(1, 2 ^ 30) else 42)
+	local rng = Random.new(if far or halo then Random.new():NextInteger(1, 2 ^ 30) else 42)
 	local inner = if far then W.farInner else W.asteroidInner
 	local outer = if far then W.farOuter else W.asteroidOuter
-	local count = if far then W.farCount else W.asteroidCount
+	local count = if halo then W.haloCount elseif far then W.farCount else W.asteroidCount
 	-- keep clear of the moons and Ember (their places are built by POIService)
 	local bodies = {}
 	if far then
@@ -198,6 +202,19 @@ local function buildAsteroids(folder: Folder, field: string?)
 		local height = W.orbitHeight + (if far then rng:NextNumber(-250, 450) else rng:NextNumber(-120, 160))
 		local center = Vector3.new(math.cos(angle) * radius, height, math.sin(angle) * radius)
 		local blocked = false
+		if halo then
+			-- a random direction (any height, but not over the top) at a random distance
+			local dir
+			repeat
+				dir = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(-1, 1), rng:NextNumber(-1, 1))
+			until dir.Magnitude > 0.2 and dir.Magnitude <= 1 and dir.Unit.Y < 0.55
+			center = halo.centre + dir.Unit * rng:NextNumber(halo.inner, halo.outer)
+			for _, a in halo.avoid do
+				if (center - a).Magnitude < 160 then
+					blocked = true
+				end
+			end
+		end
 		for _, b in bodies do
 			if (center - b.pos).Magnitude < b.size / 2 + 90 then
 				blocked = true
@@ -266,7 +283,10 @@ local function buildAsteroids(folder: Folder, field: string?)
 			local hit = workspace:Raycast(from, Vector3.new(0, -size * 4, 0), params)
 			if hit then
 				table.insert(WorldService.lootSpots, CFrame.new(hit.Position + Vector3.new(0, 1.3, 0)))
-				table.insert(WorldService.lootField, if far then "far" else "belt")
+				table.insert(WorldService.lootField, if halo then "halo_" .. halo.key elseif far then "far" else "belt")
+				if halo and halo.rollPos then
+					WorldService.lootRollPos[#WorldService.lootSpots] = halo.rollPos
+				end
 			end
 		end
 	end
@@ -321,6 +341,53 @@ function WorldService.init()
 	end)
 	try("far field", function()
 		buildAsteroids(folder, "far")
+	end)
+	try("planet halos", function()
+		-- station spots, so no rock lands in a base
+		local avoid: { Vector3 } = {}
+		local centres: { [string]: Vector3 } = { mars = Vector3.new(0, W.planetCenterY, 0) }
+		local sizes: { [string]: number } = { mars = W.planetSize }
+		local levels: { any } = {}
+		for _, p in Game.Planets do
+			centres[p.key] = Game.planetPos(p)
+			sizes[p.key] = p.size
+			table.insert(levels, p)
+		end
+		table.sort(levels, function(a, b)
+			return a.level < b.level
+		end)
+		local done: { [string]: boolean } = {}
+		for _, ring in Game.StationRings do
+			local c = if ring.around == "mars" then Vector3.zero else centres[ring.around]
+			for i = 1, ring.count do
+				local a = (i - 1) / ring.count * math.pi * 2
+				for _, y in ring.ys do
+					table.insert(avoid, Vector3.new(c.X + math.cos(a) * ring.radius, y + (if ring.around == "mars" then 0 else c.Y), c.Z + math.sin(a) * ring.radius))
+				end
+			end
+		end
+		for _, ring in Game.StationRings do
+			local key = ring.around
+			if not done[key] and centres[key] then
+				done[key] = true
+				local R = sizes[key] / 2
+				-- loot one planet lower: Mars and Ember halos roll like Mars (open space at home)
+				local rollPos = Vector3.new(0, 0, 0)
+				for idx, p in levels do
+					if p.key == key and idx > 1 then
+						rollPos = Game.planetPos(levels[idx - 1])
+					end
+				end
+				buildAsteroids(folder, "halo", {
+					key = key,
+					centre = centres[key],
+					inner = R + 220,
+					outer = R + (if key == "mars" then 1350 else 1000),
+					rollPos = rollPos,
+					avoid = avoid,
+				})
+			end
+		end
 	end)
 end
 

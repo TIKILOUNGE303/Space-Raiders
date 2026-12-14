@@ -24,7 +24,7 @@ Game.Flight = {
 	-- handling (turning and speeding up), separate from top speed: by ship size (cells),
 	-- wings (+6% each, up to +18%) and a little by thrust vs weight
 	handling = { smallCells = 12, bigCells = 90, smallMul = 1.25, bigMul = 0.75, perWing = 0.06, maxWing = 0.18, min = 0.65, max = 1.4 }, -- modest (Ryan: nothing crazy)
-	verticalFactor = 0.72, -- (+20%, Ryan Dec 14) -- vertical speed as a fraction of max speed
+	verticalFactor = 0.86, -- (+20% twice, Ryan Dec 14) -- vertical speed as a fraction of max speed
 }
 
 -- Ship weapons: pilot-fired, with aim assist toward the nearest target in front.
@@ -70,6 +70,11 @@ Game.World = {
 	farOuter = 3900,
 	farCount = 40,
 	farCrates = 18,
+	-- asteroids all the way round each planet with bases (Mars, Ember, Frostara), above,
+	-- beside and below, so bases under Mars have loot close by (Ryan, Dec 14). Their loot is
+	-- one planet below that planet ("easy loot"): Mars and Ember halos like Mars, Frostara like Ember.
+	haloCount = 44, -- asteroids per planet
+	haloCrates = 14, -- loose crates per planet at once
 	crateRespawn = 15,
 }
 
