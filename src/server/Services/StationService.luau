@@ -36,6 +36,7 @@ type StationInfo = {
 }
 local stations: { [Player]: StationInfo } = {}
 local slotOwner: { [number]: Player } = {}
+local StarMap = require(script.Parent:WaitForChild("StarMap"))
 local S: any -- other services
 
 local W = Game.World
@@ -775,6 +776,8 @@ local function build(player: Player, data: any, slot: number): StationInfo
 	marketTerminal:SetAttribute("MarketTerminal", true)
 	prompt(marketTerminal, "OpenMarket", "Market & Trader", "Interstellar Market", player)
 	hologram(marketTerminal, "MARKET", Color3.fromRGB(190, 120, 255))
+	-- star map table in front of the spawn: all 6 planets, locked ones dim (Ryan, Dec 14)
+	pcall(StarMap.build, model, cf * CFrame.new(0, 0, 22), player, tonumber(data.level) or 1)
 
 	-- railings around the deck, open where the walkways to the build pads start
 	local openAngles = table.clone(StationConfig.PADS)
@@ -1379,6 +1382,10 @@ function StationService.isAtStorage(player: Player, distance: number?): boolean
 end
 
 function StationService.init(services: any)
+	StarMap.start(function(p: Player): number?
+		local d = services.Data and services.Data.get(p)
+		return d and tonumber(d.level) or nil
+	end)
 	S = services
 	Remotes.func("StationAction").OnServerInvoke = function(player: Player, action: any, id: any, extra: any)
 		local ok, msg = stationAction(player, action, id, extra)
