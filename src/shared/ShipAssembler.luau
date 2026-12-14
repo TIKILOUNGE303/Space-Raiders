@@ -40,6 +40,38 @@ end
 -- Joint collars (Ryan, Dec 13: parts looked like separate blocks): wherever two parts touch,
 -- a dark metal collar covers the seam so the ship reads as one connected body. One collar per
 -- touching face, about 70% of the shared area, straddling the seam.
+-- Which touching pairs get a collar (Ryan, Dec 13: "not all parts need to connect on all
+-- sides"; reactor-to-cockpit killed the vibe, reactor-bottom-to-hull makes sense).
+-- Only a feature part meeting the body (hull/cargo/armor/plain structure) on its mounting
+-- side: cockpits and engines front/back or above/below, wings on their inner side, everything
+-- else (reactor, guns, shields, gadgets) sitting on top, guns also on the sides.
+-- `low` is the part on the lower-coordinate side of the seam, `high` the other; axis 1 = x,
+-- 2 = y (up), 3 = z (nose to tail).
+local BODY = { hull = true, cargo = true, armor = true }
+local function isBody(def: any): boolean
+	return BODY[def.type] == true or (def.type == "structure" and not string.find(def.kind, "wing") and def.kind ~= "fin" and def.kind ~= "nose")
+end
+function ShipAssembler.wantsJoint(low: any, high: any, axis: number): boolean
+	local lowBody, highBody = isBody(low), isBody(high)
+	if lowBody == highBody then
+		return false -- body-body meets flush; feature-feature never gets a collar
+	end
+	local feature = if lowBody then high else low
+	local featureAbove = lowBody -- on axis 2, the feature is the upper one
+	local t = feature.type
+	local wing = t == "structure" and string.find(feature.kind, "wing") ~= nil
+	if wing then
+		return axis == 1
+	elseif t == "cockpit" or t == "engine" then
+		return axis == 3 or axis == 2
+	elseif t == "weapon" then
+		return (axis == 2 and featureAbove) or axis == 1
+	elseif t == "reactor" or t == "utility" or t == "shield" then
+		return axis == 2 and featureAbove
+	end
+	return false
+end
+
 -- A part model's visible box in grid space (min, max), from its mesh pieces (not the
 -- invisible bounds), so collars only cover where the models really meet.
 local function visibleBox(m: Model, origin: CFrame): (Vector3?, Vector3?)
@@ -81,9 +113,7 @@ function ShipAssembler.addJoints(ship: Model, shipRoot: BasePart, design: any, o
 				for axis, d in { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } } do
 					local j = owner[GridMath.key(x + d[1], y + d[2], z + d[3])]
 					local dj = j and Parts.byId[design.parts[j].id]
-					-- two box parts (hull/cargo/armor) stretch to meet flush: no collar needed
-					local boxy = { hull = true, cargo = true, armor = true }
-					if j and j ~= i and not (boxy[def.type] and dj and boxy[dj.type]) then
+					if j and j ~= i and dj and ShipAssembler.wantsJoint(def, dj, axis) then
 						local plane = if axis == 1 then x + 1 elseif axis == 2 then y + 1 else z + 1
 						local u = if axis == 1 then y else x
 						local v = if axis == 3 then y else z
