@@ -36,6 +36,7 @@ local GearUI = require(Controllers:WaitForChild("GearUI"))
 local MarketUI = require(Controllers:WaitForChild("MarketUI"))
 local PromptFilter = require(Controllers:WaitForChild("PromptFilter"))
 local PaintFxClient = require(Controllers:WaitForChild("PaintFxClient"))
+local HealthBars = require(Controllers:WaitForChild("HealthBars"))
 
 State.init()
 Toast.init()
@@ -64,6 +65,7 @@ GearUI.init()
 PartyUI.init()
 pcall(PromptFilter.init)
 pcall(PaintFxClient.init)
+pcall(HealthBars.init)
 
 HUD.onCargo = function()
 	if not Builder.isOpen() then

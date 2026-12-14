@@ -758,6 +758,10 @@ local function build(player: Player, data: any, slot: number): StationInfo
 		local droneConsole = console(model, hcf * CFrame.new(plateW / 2 + 1.5, 0, -(PAD_DIST + 13)) * CFrame.Angles(0, math.rad(90), 0), accent, light)
 		prompt(droneConsole, "UnloadShip", "Unload Ship", "Cargo Drone", player)
 		hologram(droneConsole, "CARGO DRONE", Color3.fromRGB(255, 205, 80))
+		-- repair bay: fixes the parked ship for coins, or metal when coins run short (Ryan)
+		local repairConsole = console(model, hcf * CFrame.new(-(plateW / 2 + 1.5), 0, -(PAD_DIST + 13)) * CFrame.Angles(0, math.rad(-90), 0), accent, light)
+		prompt(repairConsole, "RepairShip", "Repair Ship", "Repair Bay", player)
+		hologram(repairConsole, "REPAIR", Color3.fromRGB(110, 255, 140))
 	end
 
 	-- station upgrades console at the foot of the command spire
@@ -1010,6 +1014,69 @@ end
 -- Cargo drone (Ryan, Dec 12): at the hangar, send everything in the parked ship's hold
 -- (not its safe slots) to the vault. Needs Storage Bay Tier 2. Returns ok, message.
 StationService.UNLOAD_TIER = 2
+-- Repair the parked ship (Ryan, Dec 13): coins first (Game.Repair.coinsPerHp), then metal
+-- from the vault or bag (1 metal per Game.Repair.hpPerMetal). Repairs as much as you can pay for.
+function StationService.repairShip(player: Player): (boolean, string)
+	local data = S.Data.get(player)
+	local info = stations[player]
+	if not data or not info then
+		return false, "Still loading..."
+	end
+	local ship = S.Ship and S.Ship.get(player)
+	if not ship or not ship.root or not info.plate or (ship.root.Position - info.plate.Position).Magnitude > 70 then
+		return false, "Park your ship on your hangar pad first."
+	end
+	local hp = ship.model:GetAttribute("Health") :: number? or 0
+	local maxHp = ship.model:GetAttribute("MaxHealth") :: number? or 0
+	local missing = math.floor(maxHp - hp)
+	if missing <= 0 then
+		return false, "Your ship is already fully repaired."
+	end
+	local R = Game.Repair
+	local fixed = 0
+	-- coins
+	local canPay = math.floor((data.coins or 0) / R.coinsPerHp)
+	local byCoins = math.min(missing, canPay)
+	local coins = math.ceil(byCoins * R.coinsPerHp)
+	data.coins -= coins
+	fixed += byCoins
+	-- metal for the rest
+	local metal = 0
+	for _, hold in { data.vault, data.backpack } do
+		local i = 1
+		while fixed < missing and i <= #hold.items do
+			local e = hold.items[i]
+			if e.id == "metal_1" or e.id == "metal_2" or e.id == "metal_3" then
+				local per = R.hpPerMetal * (tonumber(string.sub(e.id, -1)) or 1)
+				local need = math.ceil((missing - fixed) / per)
+				local use = math.min(need, e.n)
+				e.n -= use
+				metal += use
+				fixed = math.min(missing, fixed + use * per)
+				if e.n <= 0 then
+					table.remove(hold.items, i)
+					continue
+				end
+			end
+			i += 1
+		end
+	end
+	if fixed <= 0 then
+		return false, "You need coins or Metal Parts to repair your ship."
+	end
+	ship.model:SetAttribute("Health", math.min(maxHp, hp + fixed))
+	S.Data.push(player)
+	local paid = {}
+	if coins > 0 then
+		table.insert(paid, coins .. " coins")
+	end
+	if metal > 0 then
+		table.insert(paid, metal .. " Metal Parts")
+	end
+	local done = if fixed >= missing then "Ship fully repaired" else "Repaired " .. fixed .. " of " .. missing .. " damage"
+	return true, done .. " for " .. table.concat(paid, " and ") .. "."
+end
+
 function StationService.unloadShip(player: Player): (boolean, string)
 	local data = S.Data.get(player)
 	local info = stations[player]
@@ -1380,6 +1447,9 @@ function StationService.init(services: any)
 			end
 		elseif action == "OpenCrate" then
 			Remotes.event("OpenUI"):FireClient(player, "crate")
+		elseif action == "RepairShip" then
+			local ok, msg = StationService.repairShip(player)
+			Remotes.event("Notify"):FireClient(player, msg, if ok then "good" else "bad")
 		elseif action == "UnloadShip" then
 			local ok, msg = StationService.unloadShip(player)
 			Remotes.event("Notify"):FireClient(player, msg, if ok then "good" else "bad")

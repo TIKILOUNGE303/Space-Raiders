@@ -223,7 +223,16 @@ end
 
 function DataService.vaultRows(data: any): number
 	local bonus = StationConfig.EFFECTS.vaultBonusRows[math.max(1, StationConfig.tier(data.station, "storage"))] or 0
-	return math.ceil(DataService.vaultCapacity(data) / Game.Progress.vaultWidth) + bonus
+	local rows = math.ceil(DataService.vaultCapacity(data) / Game.Progress.vaultWidth) + bonus
+	-- never smaller than what's already stored (vault sizes were cut on Dec 13)
+	for _, e in (data.vault and data.vault.items) or {} do
+		local def = Items.byId[e.id]
+		if def then
+			local _, h = CargoGrid.size(def, e.r)
+			rows = math.max(rows, e.y + h)
+		end
+	end
+	return rows
 end
 
 -- Bag size comes from the jetpack tier (Ryan, Dec 13). Never smaller than what's already in

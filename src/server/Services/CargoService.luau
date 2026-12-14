@@ -146,6 +146,21 @@ actions.transfer = function(player, data, fromName, index, toName, pos)
 	return ok, if ok then "" else err :: string
 end
 
+-- Combine stacks and tidy one container (bag, ship, vault or crate).
+actions.stack = function(player, data, name)
+	if type(name) ~= "string" or name == "loot" then
+		return false, "Bad request"
+	end
+	local hold, rows, why = container(player, data, name)
+	if not hold then
+		return false, why :: string
+	end
+	if not CargoGrid.compact(hold, rows) then
+		return false, "Couldn't tidy it up: it's too full."
+	end
+	return true, "Stacked and tidied."
+end
+
 -- Take everything from the open loot box.
 actions.takeAll = function(player, _data)
 	return S.Loot.takeAll(player)

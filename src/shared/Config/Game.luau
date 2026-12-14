@@ -117,6 +117,10 @@ Game.Deposits = {
 	[3] = { hits = 4, shards = 2, bonus = 0.25, respawn = 480, colors = { "#4C7DFF", "#9AF0FF" } },
 	[4] = { hits = 5, shards = 3, bonus = 0.25, respawn = 600, colors = { "#FFC94A", "#FF7A3C" } },
 }
+-- Ship repair at the hangar's Repair Bay (Ryan, Dec 13): coins per point of damage, then
+-- Metal Parts (each fixes hpPerMetal, more for refined tiers).
+Game.Repair = { coinsPerHp = 0.5, hpPerMetal = 25 }
+
 -- Jackpot (Ryan, Dec 13): a small chance that a deposit bursts and gives 5x the shards.
 Game.DepositJackpot = { chance = 0.03, mult = 5 }
 -- Which deposit tier spawns at a spot: Mars and moons mostly T2, planets level 10+ mostly T3,

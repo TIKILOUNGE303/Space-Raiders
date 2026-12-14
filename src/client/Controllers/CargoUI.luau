@@ -718,7 +718,13 @@ end
 
 local function makeColumn(name: string): Column
 	local root = Kit.new("Frame", { Size = UDim2.new(0, GRID_W, 1, 0), BackgroundTransparency = 1, Parent = body })
-	local title = Kit.label(TITLES[name], { Font = T.bold, TextColor3 = T.edge, TextSize = 14, Size = UDim2.new(1, 0, 0, 20), Parent = root })
+	local title = Kit.label(TITLES[name], { Font = T.bold, TextColor3 = T.edge, TextSize = 14, Size = UDim2.new(1, if name == "loot" then 0 else -74, 0, 20), Parent = root })
+	if name ~= "loot" then
+		-- combine partial stacks and tidy the grid (Ryan, Dec 13)
+		Kit.button("Stack", { Position = UDim2.new(1, -72, 0, -6), Size = UDim2.new(0, 66, 0, 28), TextSize = 14, BackgroundColor3 = Color3.fromRGB(30, 60, 100), Parent = root }, function()
+			act("stack", name)
+		end)
+	end
 	local grid = Kit.new("ScrollingFrame", {
 		Position = UDim2.new(0, 0, 0, 24),
 		Size = UDim2.new(0, GRID_W, 0, VISIBLE_ROWS * CELL + 4),

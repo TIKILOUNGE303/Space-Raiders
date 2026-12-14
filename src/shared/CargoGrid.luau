@@ -285,6 +285,53 @@ function CargoGrid.repack(hold: Hold, rows: number): { Entry }
 	return overflow
 end
 
+-- Combine partial stacks of the same thing and pack everything neatly (Ryan, Dec 13: a
+-- "Stack" button). If the tidy layout wouldn't fit, nothing changes. Returns true if it did.
+function CargoGrid.compact(hold: Hold, rows: number): boolean
+	local merged: { Entry } = {}
+	for _, e in hold.items do
+		local def = Items.byId[e.id]
+		local left = e.n
+		if def and def.stack > 1 then
+			for _, m in merged do
+				if left <= 0 then
+					break
+				end
+				if m.id == e.id and m.data == e.data and m.n < def.stack then
+					local add = math.min(def.stack - m.n, left)
+					m.n += add
+					left -= add
+				end
+			end
+		end
+		if left > 0 then
+			local copy = table.clone(e)
+			copy.n = left
+			table.insert(merged, copy)
+		end
+	end
+	table.sort(merged, function(a, b)
+		local da, db = Items.byId[a.id], Items.byId[b.id]
+		local sa = if da then da.w * da.h else 0
+		local sb = if db then db.w * db.h else 0
+		if sa ~= sb then
+			return sa > sb
+		end
+		return a.id < b.id
+	end)
+	local trial: Hold = { items = {}, safe = hold.safe, width = hold.width }
+	for _, e in merged do
+		local x, y, r = CargoGrid.findSpot(trial, rows, e.id)
+		if not x then
+			return false
+		end
+		e.x, e.y, e.r = x :: number, y :: number, r :: number
+		table.insert(trial.items, e)
+	end
+	hold.items = trial.items
+	return true
+end
+
 -- Make sure the safe list has exactly `count` slots (keeps contents).
 function CargoGrid.setSafeSlots(hold: Hold, count: number)
 	for i = 1, count do

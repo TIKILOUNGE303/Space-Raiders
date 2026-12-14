@@ -1,0 +1,169 @@
+--!strict
+-- Health bars (Ryan, Dec 13): a bar over every ship (its "Health"/"MaxHealth" attributes) and
+-- over other players, plus your own health and your ship's health at the bottom of the screen.
+local Players = game:GetService("Players")
+
+local HealthBars = {}
+
+local player = Players.LocalPlayer
+
+local function barColor(f: number): Color3
+	if f > 0.6 then
+		return Color3.fromRGB(80, 220, 110)
+	elseif f > 0.3 then
+		return Color3.fromRGB(255, 200, 60)
+	end
+	return Color3.fromRGB(255, 80, 70)
+end
+
+-- a bar frame: dark back, coloured fill, text on top
+local function makeBar(parent: Instance, size: UDim2, pos: UDim2?): (Frame, Frame, TextLabel)
+	local back = Instance.new("Frame")
+	back.Size = size
+	back.Position = pos or UDim2.new()
+	back.BackgroundColor3 = Color3.fromRGB(20, 24, 32)
+	back.BackgroundTransparency = 0.25
+	back.BorderSizePixel = 0
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 4)
+	corner.Parent = back
+	local fill = Instance.new("Frame")
+	fill.Size = UDim2.fromScale(1, 1)
+	fill.BackgroundColor3 = barColor(1)
+	fill.BorderSizePixel = 0
+	fill.Parent = back
+	local c2 = Instance.new("UICorner")
+	c2.CornerRadius = UDim.new(0, 4)
+	c2.Parent = fill
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundTransparency = 1
+	text.Font = Enum.Font.GothamBold
+	text.TextScaled = true
+	text.TextColor3 = Color3.new(1, 1, 1)
+	text.TextStrokeTransparency = 0.4
+	text.ZIndex = 2
+	text.Parent = back
+	back.Parent = parent
+	return back, fill, text
+end
+
+local function setBar(fill: Frame, text: TextLabel, hp: number, maxHp: number, label: string)
+	local f = if maxHp > 0 then math.clamp(hp / maxHp, 0, 1) else 0
+	fill.Size = UDim2.fromScale(f, 1)
+	fill.BackgroundColor3 = barColor(f)
+	text.Text = label .. "  " .. math.max(0, math.ceil(hp)) .. " / " .. math.ceil(maxHp)
+end
+
+type Tag = { gui: BillboardGui, fill: Frame, text: TextLabel }
+local shipTags: { [Instance]: Tag } = {}
+local playerTags: { [Instance]: Tag } = {}
+
+local function tag(adornee: BasePart, offset: number, width: number, maxDist: number): Tag
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "HealthBar"
+	gui.Adornee = adornee
+	gui.Size = UDim2.fromOffset(width, 16)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, offset, 0)
+	gui.AlwaysOnTop = true
+	gui.MaxDistance = maxDist
+	gui.LightInfluence = 0
+	local _, fill, text = makeBar(gui, UDim2.fromScale(1, 1))
+	gui.Parent = player:WaitForChild("PlayerGui")
+	return { gui = gui, fill = fill, text = text }
+end
+
+local function update(ui: { you: { Frame }, ship: { Frame }, youFill: Frame, youText: TextLabel, shipFill: Frame, shipText: TextLabel, shipBack: Frame })
+	-- ships
+	local ships = workspace:FindFirstChild("Ships")
+	local seen: { [Instance]: boolean } = {}
+	local mine: Model? = nil
+	if ships then
+		for _, m in ships:GetChildren() do
+			local hp = m:GetAttribute("Health") :: number?
+			local maxHp = m:GetAttribute("MaxHealth") :: number?
+			local root = m:IsA("Model") and (m :: Model).PrimaryPart
+			if hp and maxHp and root then
+				seen[m] = true
+				if m:GetAttribute("OwnerId") == player.UserId then
+					mine = m :: Model
+				end
+				local t = shipTags[m]
+				if not t then
+					local size = (m :: Model):GetExtentsSize()
+					t = tag(root, size.Y / 2 + 4, 140, 450)
+					shipTags[m] = t
+				end
+				setBar(t.fill, t.text, hp, maxHp, "Ship")
+			end
+		end
+	end
+	for m, t in shipTags do
+		if not seen[m] then
+			t.gui:Destroy()
+			shipTags[m] = nil
+		end
+	end
+	-- other players
+	local seenP: { [Instance]: boolean } = {}
+	for _, plr in Players:GetPlayers() do
+		local char = plr.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		local head = char and char:FindFirstChild("Head") :: BasePart?
+		if plr ~= player and hum and head and hum.Health > 0 and not hum.SeatPart then
+			seenP[char :: Instance] = true
+			local t = playerTags[char :: Instance]
+			if not t then
+				t = tag(head, 2.6, 100, 120)
+				playerTags[char :: Instance] = t
+				pcall(function()
+					hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+				end)
+			end
+			setBar(t.fill, t.text, hum.Health, hum.MaxHealth, plr.DisplayName)
+		end
+	end
+	for c, t in playerTags do
+		if not seenP[c] then
+			t.gui:Destroy()
+			playerTags[c] = nil
+		end
+	end
+	-- your own bars
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum then
+		setBar(ui.youFill, ui.youText, hum.Health, hum.MaxHealth, "You")
+	end
+	local seated = hum and hum.SeatPart ~= nil
+	ui.shipBack.Visible = mine ~= nil and seated == true
+	if mine and seated then
+		setBar(ui.shipFill, ui.shipText, mine:GetAttribute("Health") :: number? or 0, mine:GetAttribute("MaxHealth") :: number? or 1, "Ship")
+		local t = shipTags[mine]
+		if t then
+			t.gui.Enabled = false -- your own ship shows at the bottom instead
+		end
+	elseif mine and shipTags[mine] then
+		shipTags[mine].gui.Enabled = true
+	end
+end
+
+function HealthBars.init()
+	local sg = Instance.new("ScreenGui")
+	sg.Name = "HealthBars"
+	sg.ResetOnSpawn = false
+	sg.IgnoreGuiInset = false
+	sg.Parent = player:WaitForChild("PlayerGui")
+	local youBack, youFill, youText = makeBar(sg, UDim2.fromOffset(220, 22), UDim2.new(0.5, -110, 1, -92))
+	local shipBack, shipFill, shipText = makeBar(sg, UDim2.fromOffset(220, 22), UDim2.new(0.5, -110, 1, -120))
+	shipBack.Visible = false
+	local ui = { you = { youBack }, ship = { shipBack }, youFill = youFill, youText = youText, shipFill = shipFill, shipText = shipText, shipBack = shipBack }
+	task.spawn(function()
+		while true do
+			pcall(update, ui)
+			task.wait(0.25)
+		end
+	end)
+end
+
+return HealthBars
