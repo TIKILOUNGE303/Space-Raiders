@@ -344,8 +344,17 @@ actions.drop = function(player, data, cname, index)
 	if not hrp then
 		return false, "No character"
 	end
+	local at = hrp.Position + hrp.CFrame.LookVector * 6
+	-- flying: drop it just behind the ship, not inside it
+	local ship = S.Ship.get(player)
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if ship and ship.seat and hum and ship.seat.Occupant == hum then
+		local size = ship.model:GetExtentsSize()
+		local cf = ship.root.CFrame
+		at = cf.Position - cf.LookVector * (size.Z / 2 + 5)
+	end
 	table.remove(hold.items, index)
-	S.Loot.drop(hrp.Position + hrp.CFrame.LookVector * 6, { { id = e.id, n = e.n, data = e.data } })
+	S.Loot.drop(at, { { id = e.id, n = e.n, data = e.data } })
 	return true, "Dropped. Anyone can grab it now!"
 end
 
