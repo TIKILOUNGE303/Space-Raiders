@@ -6,6 +6,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Paints = require(script.Parent:WaitForChild("Config"):WaitForChild("Paints"))
+local Patterns = require(script.Parent:WaitForChild("Config"):WaitForChild("Patterns"))
 local Util = require(script.Parent:WaitForChild("Util"))
 
 local PaintFx = {}
@@ -117,6 +118,72 @@ function PaintFx.apply(model: Model, colors: { [string]: string? }, mode: string
 	if rainbow then
 		model:SetAttribute("RainbowMode", mode)
 		model:AddTag("RainbowPaint")
+	end
+	return changed
+end
+
+-- The image for a pattern overlay: a Decal or Texture named Pattern_<key> anywhere in
+-- ReplicatedStorage.PaintTextures (or ItemIcons, where bulk imports land).
+local patternImages: { [string]: string } = {}
+local function patternImage(key: string): string?
+	if patternImages[key] then
+		return patternImages[key]
+	end
+	for _, folderName in { "PaintTextures", "ItemIcons" } do
+		local folder = ReplicatedStorage:FindFirstChild(folderName)
+		local found = folder and folder:FindFirstChild("Pattern_" .. key, true)
+		if found and (found:IsA("Decal") or found:IsA("Texture")) and (found :: Decal).Texture ~= "" then
+			patternImages[key] = (found :: Decal).Texture
+			return patternImages[key]
+		end
+	end
+	return nil
+end
+
+PaintFx.patternImage = patternImage
+
+local FACES = { Enum.NormalId.Top, Enum.NormalId.Bottom, Enum.NormalId.Left, Enum.NormalId.Right, Enum.NormalId.Front, Enum.NormalId.Back }
+
+-- Pattern overlay (Ryan, Dec 14): shades a pattern over every part painted `mainHex`, so any
+-- color works with any pattern (pink Zebra, green Tiger, blue Multicam...). Plain colors
+-- only; special paints keep their own look. Returns how many parts changed.
+function PaintFx.pattern(model: Model, mainHex: string?, key: string?): number
+	local p = if type(key) == "string" then Patterns.byKey[key] else nil
+	if not p or type(mainHex) ~= "string" or Paints.byId[mainHex] then
+		return 0
+	end
+	local base = Util.color(mainHex)
+	local dark = base:Lerp(Color3.new(0, 0, 0), 1 - Patterns.SHADE)
+	local img = patternImage(p.key)
+	local tile = Patterns.TILE[p.group] or 10
+	local changed = 0
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 1 and d.Material ~= Enum.Material.Neon and close(d.Color, base) then
+			changed += 1
+			if img then
+				for _, face in FACES do
+					local t = Instance.new("Texture")
+					t.Name = "PatternOverlay"
+					t.Texture = img
+					t.Color3 = dark
+					t.Face = face
+					t.StudsPerTileU = tile
+					t.StudsPerTileV = tile
+					-- different parts start the pattern at different spots so it doesn't line up
+					local q = d.CFrame.Position
+					t.OffsetStudsU = (q.X + q.Z) % tile
+					t.OffsetStudsV = (q.Y + q.Z) % tile
+					t.Parent = d
+				end
+			else
+				-- no image yet: a simple light/dark mix part by part
+				local q = d.CFrame.Position
+				local h = math.sin(math.floor(q.X) * 12.9898 + math.floor(q.Y) * 78.233 + math.floor(q.Z) * 37.719) * 43758.5453
+				if (h - math.floor(h)) < 0.4 then
+					d.Color = base:Lerp(dark, 0.7)
+				end
+			end
+		end
 	end
 	return changed
 end

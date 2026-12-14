@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Items = require(Config:WaitForChild("Items"))
+local Patterns = require(Config:WaitForChild("Patterns"))
 local Parts = require(Config:WaitForChild("Parts"))
 local CargoGrid = require(Shared:WaitForChild("CargoGrid"))
 local ShipCost = require(Shared:WaitForChild("ShipCost"))
@@ -304,6 +305,25 @@ actions.usePaint = function(player, data, cname, index)
 	table.remove(hold.items, index)
 	table.insert(data.paints, e.data)
 	return true, "New paint unlocked! Open Paint Station to use it."
+end
+
+-- Use a pattern can: unlocks its pattern overlay for your ships (permanent).
+actions.usePattern = function(player, data, cname, index)
+	local hold, _, why = container(player, data, cname)
+	if not hold then
+		return false, why :: string
+	end
+	local e = type(index) == "number" and hold.items[index]
+	if not e or e.id ~= "pattern_can" or type(e.data) ~= "string" or not Patterns.byKey[e.data] then
+		return false, "That's not a pattern can"
+	end
+	data.patterns = data.patterns or {}
+	if Patterns.owns(data.patterns, e.data) then
+		return false, "You already have this pattern. Sell the can instead."
+	end
+	table.remove(hold.items, index)
+	table.insert(data.patterns, e.data)
+	return true, "New pattern: " .. Patterns.byKey[e.data].name .. "! Pick it in the Ship Builder."
 end
 
 actions.drop = function(player, data, cname, index)

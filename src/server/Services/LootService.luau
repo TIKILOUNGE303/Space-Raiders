@@ -8,6 +8,7 @@ local Config = Shared:WaitForChild("Config")
 local Game = require(Config:WaitForChild("Game"))
 local Items = require(Config:WaitForChild("Items"))
 local Paints = require(Config:WaitForChild("Paints"))
+local Patterns = require(Config:WaitForChild("Patterns"))
 local Parts = require(Config:WaitForChild("Parts"))
 local Tiers = require(Config:WaitForChild("Tiers"))
 local CargoGrid = require(Shared:WaitForChild("CargoGrid"))
@@ -117,6 +118,9 @@ local function rollContents(tableName: string?, pos: Vector3?): { Content }
 						gotBlueprint = true
 						table.insert(out, { id = "bp_copy", n = 1, data = rollBlueprint(Game.tierBoost(pos), Game.t6Odds(pos)) })
 					end
+				elseif l.id == "paint_can" and rng:NextNumber() < Patterns.CAN_CHANCE then
+					-- some cans hold a pattern overlay instead of a color (Ryan, Dec 14)
+					table.insert(out, { id = "pattern_can", n = 1, data = Patterns.roll(rng) })
 				elseif l.id == "paint_can" then
 					-- about 1 in 2 million cans holds a special paint (each of gradient, print, rainbow)
 					local color = Paints.roll(rng) or Items.RARE_PAINTS[rng:NextInteger(1, #Items.RARE_PAINTS)]

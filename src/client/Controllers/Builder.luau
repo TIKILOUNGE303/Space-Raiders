@@ -21,6 +21,8 @@ local ShipStats = require(Shared:WaitForChild("ShipStats"))
 local ShipValidate = require(Shared:WaitForChild("ShipValidate"))
 local ShipCost = require(Shared:WaitForChild("ShipCost"))
 local ShipAssembler = require(Shared:WaitForChild("ShipAssembler"))
+local PaintFx = require(Shared:WaitForChild("PaintFx"))
+local Patterns = require(Config:WaitForChild("Patterns"))
 local GridMath = require(Shared:WaitForChild("GridMath"))
 local PartVisuals = require(Shared:WaitForChild("PartVisuals"))
 local Util = require(Shared:WaitForChild("Util"))
@@ -87,6 +89,9 @@ local nameBox: TextBox
 local deleteBtn: TextButton
 local statusLabel: TextLabel
 local mainRow: Frame
+local patternBtn: TextButton
+local patternWin: Frame
+local patternGrid: ScrollingFrame
 local accentRow: Frame
 local addSwatch: ((row: Instance, key: string, hex: string) -> ())? = nil
 
@@ -184,6 +189,9 @@ local function makeModel(p: any): Model?
 	end
 	local m = PartVisuals.create(def, design.colors, { noSeat = true })
 	m:PivotTo(ShipAssembler.cellCFrame(origin, def, p))
+	if design.colors.pattern then
+		pcall(PaintFx.pattern, m, design.colors.main, design.colors.pattern)
+	end
 	anchorAll(m)
 	m.Parent = folder
 	return m
@@ -457,6 +465,49 @@ local function refreshSlots()
 	end
 end
 
+local function refreshPatternButton()
+	if patternBtn then
+		local p = design and design.colors and design.colors.pattern
+		patternBtn.Text = "Pattern: " .. (if p and Patterns.byKey[p] then Patterns.byKey[p].name else "None")
+	end
+end
+
+-- Pattern picker (Ryan, Dec 14): your patterns shown over your Main color.
+local function drawPatternPicker()
+	for _, c in patternGrid:GetChildren() do
+		if c:IsA("GuiObject") then
+			c:Destroy()
+		end
+	end
+	local d = State.profile and State.profile.data
+	local mainHex = (design and design.colors.main) or "#3B4654"
+	local base = Util.color(Paints.baseHex(mainHex))
+	local function tile(order: number, key: string?, name: string)
+		local b = Kit.button("", { BackgroundColor3 = base, LayoutOrder = order, Parent = patternGrid }, function()
+			design.colors.pattern = key
+			rebuildAll()
+			clearGhost()
+			refreshPatternButton()
+			patternWin.Visible = false
+		end)
+		local img = key and PaintFx.patternImage(key)
+		if img then
+			Kit.new("ImageLabel", { Image = img, ImageColor3 = base:Lerp(Color3.new(0, 0, 0), 1 - Patterns.SHADE), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.new(0, 96, 0, 96), Size = UDim2.new(1, 0, 1, -22), Parent = b })
+		end
+		local current = (design and design.colors.pattern) == key
+		Kit.label(name, { Size = UDim2.new(1, -4, 0, 20), Position = UDim2.new(0, 2, 1, -21), TextSize = 12, Font = T.bold, BackgroundTransparency = 0.3, BackgroundColor3 = Color3.new(0, 0, 0), TextColor3 = if current then T.gold else T.text, Parent = b })
+	end
+	tile(0, nil, "None")
+	local have = 0
+	for i, p in Patterns.LIST do
+		if Patterns.owns(d and d.patterns, p.key) then
+			have += 1
+			tile(i, p.key, p.name)
+		end
+	end
+	Kit.label("You have " .. have .. " of " .. #Patterns.LIST .. " patterns. Find Pattern Cans in loot for more.", { Size = UDim2.new(0, 220, 0, 60), TextWrapped = true, TextSize = 12, TextColor3 = T.dim, LayoutOrder = 999, Parent = patternGrid })
+end
+
 local function refreshPaintRows()
 	for _, row in { mainRow, accentRow } do
 		local key = row:GetAttribute("Key") :: string
@@ -498,6 +549,7 @@ function Builder.loadSlot(i: number)
 	design.colors = design.colors or { main = "#3B4654", accent = "#E3E8EE" }
 	design.name = design.name or "New Ship"
 	nameBox.Text = design.name
+	refreshPatternButton()
 	if #design.parts == 0 then
 		selectedId = "cockpit_t1"
 		currentType = "cockpit"
@@ -1449,6 +1501,14 @@ local function buildUI()
 		end
 		return row
 	end
+	patternBtn = Kit.button("Pattern: None", { Position = UDim2.new(0, 14, 0, 82), Size = UDim2.new(0, 220, 0, 34), TextSize = 14, BackgroundColor3 = Color3.fromRGB(30, 50, 70), Parent = bottom }, function()
+		patternWin.Visible = true
+		drawPatternPicker()
+	end)
+	local pinner
+	patternWin, pinner = Kit.window(gui, "Pick a Pattern", UDim2.new(0, 560, 0, 420))
+	patternGrid = Kit.new("ScrollingFrame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 8, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = pinner }) :: any
+	Kit.new("UIGridLayout", { CellSize = UDim2.new(0, 120, 0, 96), CellPadding = UDim2.new(0, 8, 0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = patternGrid })
 	mainRow = paintRow("main", "Main", 44, StationConfig.PAINTS.main)
 	accentRow = paintRow("accent", "Accent", 80, StationConfig.PAINTS.accent)
 

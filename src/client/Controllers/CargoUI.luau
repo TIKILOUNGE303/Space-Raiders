@@ -31,11 +31,12 @@ local CELL = 44
 local COLS = 5
 local GRID_W = COLS * CELL + 10
 local VISIBLE_ROWS = 6
-local ICONS = { material = "⚙", seed = "🌱", crystal = "💎", blueprint = "📘", plant = "🌿", part = "🔧", paint = "🎨", coin = "🪙" }
+local ICONS = { material = "⚙", seed = "🌱", crystal = "💎", blueprint = "📘", plant = "🌿", part = "🔧", paint = "🎨", pattern = "🦓", coin = "🪙" }
 local TITLES = { bag = "Bag (on you)", ship = "Ship Hold", vault = "Vault (safe)", crate = "Storage Crate", loot = "Loot Box" }
 local COLUMN_ORDER = { "loot", "bag", "ship", "vault", "crate" }
 local StationConfig = require(Config:WaitForChild("Station"))
 local Paints = require(Config:WaitForChild("Paints"))
+local Patterns = require(Config:WaitForChild("Patterns"))
 
 type Sel = { kind: string, index: number } -- kind: bag / ship / vault / safe
 type Column = { name: string, root: Frame, title: TextLabel, grid: ScrollingFrame, safe: Frame? }
@@ -569,6 +570,8 @@ local function drawInfo(d: any, visible: { [string]: boolean })
 		title = (if def.category == "blueprint" then "Blueprint: " else "") .. shown.name
 	elseif def.category == "paint" and type(e.data) == "string" and not Paints.byId[e.data] then
 		title = "Paint Can: " .. Items.paintName(e.data)
+	elseif def.category == "pattern" and type(e.data) == "string" and Patterns.byKey[e.data] then
+		title = "Pattern Can: " .. Patterns.byKey[e.data].name
 	end
 	Kit.label(title, { Font = T.bold, TextSize = 17, TextWrapped = true, Size = UDim2.new(1, 0, 0, 40), LayoutOrder = 0, Parent = infoFrame })
 	if shown then
@@ -663,6 +666,19 @@ local function drawInfo(d: any, visible: { [string]: boolean })
 		btn("Use Paint (unlock color)", 6, function()
 			act("usePaint", s.kind, s.index)
 		end, Color3.fromRGB(80, 40, 14))
+	end
+	if def.category == "pattern" and type(e.data) == "string" and Patterns.byKey[e.data] then
+		local owned = Patterns.owns(d.patterns, e.data)
+		hint("Pattern: " .. Patterns.byKey[e.data].name .. ". It shades over any Main color.", 4, T.gold)
+		if owned then
+			if not storageMode then
+				hint("You have this pattern. Sell the can at your storage.", 6, T.gold)
+			end
+		elseif not safeOwner(s.kind) then
+			btn("Use Pattern (unlock it)", 6, function()
+				act("usePattern", s.kind, s.index)
+			end, Color3.fromRGB(20, 70, 90))
+		end
 	end
 	if def.category == "part" and type(e.data) == "string" and Parts.byId[e.data] then
 		-- found ship parts are learned on the spot, like a Blueprint (Ryan, Dec 12)

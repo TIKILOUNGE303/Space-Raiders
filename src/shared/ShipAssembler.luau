@@ -391,6 +391,10 @@ function ShipAssembler.assemble(design: any, origin: CFrame): (Model, Seat?)
 
 	-- special paints (gradients, prints, rainbow hull shimmer)
 	pcall(PaintFx.apply, ship, { main = colors.main, accent = colors.accent }, "ship")
+	-- pattern overlay shading over the Main color (Ryan, Dec 14)
+	if colors.pattern then
+		pcall(PaintFx.pattern, ship, colors.main, colors.pattern)
+	end
 
 	return ship, seat
 end

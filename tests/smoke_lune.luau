@@ -769,5 +769,21 @@ do
 	print("crates: bought, filled, broken open ok; cap", StationCfg.crateCap(st))
 end
 
+-- pattern overlays shade parts painted the Main color
+do
+	local PaintFx = req(Shared.PaintFx)
+	local m = roblox.Instance.new("Model")
+	local a = roblox.Instance.new("Part")
+	a.Color = roblox.Color3.fromRGB(255, 46, 136)
+	a.Parent = m
+	local b = roblox.Instance.new("Part")
+	b.Color = roblox.Color3.fromRGB(10, 10, 10)
+	b.Parent = m
+	local n = PaintFx.pattern(m, "#FF2E88", "Zebra")
+	print("pattern overlay parts:", n)
+	assert(n == 1, "only the Main-colored part gets the pattern")
+	assert(PaintFx.pattern(m, "#FF2E88", "NotAPattern") == 0, "unknown pattern does nothing")
+end
+
 print("smoke OK")
 process.exit(0)

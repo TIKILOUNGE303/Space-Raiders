@@ -248,6 +248,23 @@ add({
 	vaultable = true,
 })
 
+-- A can of pattern (entry.data = pattern key, Config/Patterns). Unlocks a pattern overlay
+-- that shades over any Main color (Ryan, Dec 14).
+add({
+	id = "pattern_can",
+	name = "Pattern Can",
+	category = "pattern",
+	tier = 3,
+	w = 1,
+	h = 1,
+	stack = 1,
+	value = 40,
+	crystals = 0,
+	weight = 0.1,
+	color = "#7CE0FF",
+	vaultable = true,
+})
+
 -- Coins found in loot boxes (Ryan, Dec 14): a gold stack you can see in the box.
 -- Moving it into your bag, ship or vault turns it into real coins.
 add({

@@ -16,6 +16,7 @@ local CargoGrid = require(Shared:WaitForChild("CargoGrid"))
 local ShipCost = require(Shared:WaitForChild("ShipCost"))
 local Items = require(Config:WaitForChild("Items"))
 local Paints = require(Config:WaitForChild("Paints"))
+local Patterns = require(Config:WaitForChild("Patterns"))
 local StationConfig = require(Config:WaitForChild("Station"))
 local Util = require(Shared:WaitForChild("Util"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
@@ -74,6 +75,10 @@ local function sanitize(design: any): any?
 			if type(c) == "string" and (string.match(c, "^#%x%x%x%x%x%x$") or Paints.byId[c]) then
 				out.colors[k] = c
 			end
+		end
+		local pt = design.colors.pattern
+		if type(pt) == "string" and Patterns.byKey[pt] then
+			out.colors.pattern = pt
 		end
 	end
 	for i, p in design.parts do
@@ -604,7 +609,13 @@ function ShipService.init(services: any)
 			return false, "Bad design"
 		end
 		-- free colors, or ones you found in paint cans
+		if design.colors.pattern and not Patterns.owns(data.patterns, design.colors.pattern) then
+			design.colors.pattern = nil
+		end
 		for k, c in design.colors do
+			if k == "pattern" then
+				continue
+			end
 			if not StationConfig.ownsPaint(data.paints, if k == "accent" then "accent" else "main", c) then
 				design.colors[k] = if k == "main" then "#3B4654" else "#E3E8EE"
 			end
