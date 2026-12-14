@@ -113,6 +113,57 @@ function DataService.migrateChips(data: any): number
 	return n
 end
 
+DataService.restored = {} :: { [Player]: number }
+
+-- Looks through the save's older versions (newest first, a handful of reads) for one with a
+-- higher level (or the same level and more XP) than now. Returns it, its level and its date.
+function DataService.bestOldVersion(key: string, curLevel: number, curXp: number): (any?, number, any)
+	local pages = (store :: any):ListVersionsAsync(key, Enum.SortDirection.Descending, nil, nil, 100)
+	local infos = {}
+	while true do
+		for _, info in pages:GetCurrentPage() do
+			if not info.IsDeleted then
+				table.insert(infos, info)
+			end
+		end
+		if pages.IsFinished or #infos >= 400 then
+			break
+		end
+		pages:AdvanceToNextPageAsync()
+	end
+	-- read up to 8: the newest few, then spread back through the rest
+	local pick: { number } = {}
+	local seen: { [number]: boolean } = {}
+	local function add(i: number)
+		if i >= 1 and i <= #infos and not seen[i] then
+			seen[i] = true
+			table.insert(pick, i)
+		end
+	end
+	for i = 1, 3 do
+		add(i)
+	end
+	for k = 1, 5 do
+		add(math.floor(#infos * k / 5))
+	end
+	local best, bestLevel, bestXp, when = nil, curLevel, curXp, nil
+	for _, i in pick do
+		local ok, value = pcall(function()
+			return (store :: any):GetVersionAsync(key, infos[i].Version)
+		end)
+		if ok and type(value) == "table" then
+			local lv, xp = tonumber(value.level) or 0, tonumber(value.xp) or 0
+			if lv > bestLevel or (lv == bestLevel and best ~= nil and xp > bestXp) then
+				best, bestLevel, bestXp, when = value, lv, xp, infos[i].CreatedTime
+			end
+		end
+	end
+	if best and bestLevel > curLevel then
+		return best, bestLevel, when
+	end
+	return nil, curLevel, nil
+end
+
 function DataService.load(player: Player): any
 	local data: any = nil
 	local canSave = true
@@ -139,6 +190,22 @@ function DataService.load(player: Player): any
 		end
 	else
 		canSave = false
+	end
+	-- Safety net (Ryan, Dec 14: "my progress was wiped"): levels never go down, so if an older
+	-- copy of this save (Roblox keeps 30 days of versions) has a higher level, bring it back.
+	if store and canSave and not game:GetService("RunService"):IsStudio() then
+		local cur = if type(data) == "table" then data else nil
+		local curLevel = (cur and tonumber(cur.level)) or 0
+		if curLevel <= 5 then
+			local ok, best, bestLevel, when = pcall(DataService.bestOldVersion, "player_" .. player.UserId, curLevel, (cur and tonumber(cur.xp)) or 0)
+			if ok and best then
+				warn(string.format("[Data] %s: save was level %d, restoring older copy at level %d (%s)", player.Name, curLevel, bestLevel, tostring(when)))
+				data = best
+				DataService.restored[player] = bestLevel
+			elseif not ok then
+				warn("[Data] version check failed:", best)
+			end
+		end
 	end
 	local template = DataService.defaults()
 	if type(data) ~= "table" then
@@ -277,6 +344,7 @@ function DataService.release(player: Player)
 	DataService.save(player)
 	profiles[player] = nil
 	DataService.loadError[player] = nil
+	DataService.restored[player] = nil
 end
 
 -- Derived numbers the client needs alongside the raw save.

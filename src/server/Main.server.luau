@@ -192,6 +192,13 @@ local function onPlayerAdded(player: Player)
 	end
 	spawnCharacter(player)
 	pcall(S.Data.push, player)
+	if S.Data.restored and S.Data.restored[player] then
+		task.delay(4, function()
+			pcall(function()
+				Remotes.event("Notify"):FireClient(player, "We found your older save (level " .. S.Data.restored[player] .. ") and brought it back!", "good")
+			end)
+		end)
+	end
 end
 
 -- Rescue drone: if you fall off your station (a long, fast fall) or end up inside the
