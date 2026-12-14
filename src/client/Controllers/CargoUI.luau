@@ -37,6 +37,7 @@ local COLUMN_ORDER = { "loot", "bag", "ship", "vault", "crate" }
 local StationConfig = require(Config:WaitForChild("Station"))
 local Paints = require(Config:WaitForChild("Paints"))
 local Patterns = require(Config:WaitForChild("Patterns"))
+local PaintFx = require(Shared:WaitForChild("PaintFx"))
 
 type Sel = { kind: string, index: number } -- kind: bag / ship / vault / safe
 type Column = { name: string, root: Frame, title: TextLabel, grid: ScrollingFrame, safe: Frame? }
@@ -404,6 +405,19 @@ local function itemTile(parent: Instance, e: any, pos: UDim2, size: UDim2, isSel
 		end
 	end
 	local icon = ItemIcons.get(e.id)
+	-- a paint can shows a little swatch of its color (all colors for fades, nebulas...)
+	if def.category == "paint" and type(e.data) == "string" then
+		local sw = Kit.new("Frame", {
+			Name = "PaintSwatch",
+			Size = UDim2.new(0.45, 0, 0.45, 0),
+			Position = UDim2.new(0.05, 0, 0.5, 0),
+			BackgroundColor3 = Util.color(Paints.baseHex(e.data)),
+			BorderSizePixel = 0,
+			ZIndex = 3,
+			Parent = tile,
+		}, { Kit.corner(4), Kit.stroke(Color3.new(1, 1, 1), 1, 0.3) })
+		PaintFx.swatch(sw, e.data)
+	end
 	-- a found ship part shows the same 3D picture as that part in the ship builder
 	if def.category == "part" and e.data and Parts.byId[e.data] then
 		if partPicture(Parts.byId[e.data] :: Parts.PartDef, tile) then

@@ -28,6 +28,7 @@ local function paintButton(slot: string, hex: string, row: Frame)
 		Toast.show(msg, if ok then "good" else "bad")
 	end)
 	b:SetAttribute("Hex", hex)
+	PaintFx.swatch(b, hex)
 	return b
 end
 

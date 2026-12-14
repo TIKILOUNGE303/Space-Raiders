@@ -217,6 +217,60 @@ function PaintFx.pattern(model: Model, mainHex: string?, key: string?): number
 	return changed
 end
 
+-- Make a small swatch (button or tile) show every color of a special paint (Ryan, Dec 14):
+-- fades show the fade, nebulas their three colors, prints their stripes or spots, metals a
+-- shiny streak, rainbow the rainbow. Plain colors are left alone.
+function PaintFx.swatch(g: GuiObject, id: string)
+	local fx = Paints.byId[id]
+	if not fx then
+		return
+	end
+	local a, b = Util.color(fx.a), Util.color(fx.b)
+	local c = if fx.c then Util.color(fx.c) else nil
+	local seq: ColorSequence
+	local rot = 0
+	if fx.kind == "gradient" then
+		seq = if c then ColorSequence.new({ ColorSequenceKeypoint.new(0, a), ColorSequenceKeypoint.new(0.5, b), ColorSequenceKeypoint.new(1, c) }) else ColorSequence.new(a, b)
+	elseif fx.kind == "nebula" then
+		local cc = c or b
+		seq = ColorSequence.new({ ColorSequenceKeypoint.new(0, a), ColorSequenceKeypoint.new(0.35, b), ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 1):Lerp(b, 0.5)), ColorSequenceKeypoint.new(0.65, b), ColorSequenceKeypoint.new(1, cc) })
+		rot = 35
+	elseif fx.kind == "metal" then
+		seq = ColorSequence.new({ ColorSequenceKeypoint.new(0, a), ColorSequenceKeypoint.new(0.42, b), ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 1)), ColorSequenceKeypoint.new(0.58, b), ColorSequenceKeypoint.new(1, a) })
+		rot = 45
+	elseif fx.kind == "print" then
+		-- hard stripes of the two colors (spots read as fine bands at this size)
+		local kps = {}
+		local n = if fx.pattern == "spots" then 9 else 6
+		for i = 0, n - 1 do
+			local col = if i % 2 == 0 then a else b
+			table.insert(kps, ColorSequenceKeypoint.new(i / n, col))
+			table.insert(kps, ColorSequenceKeypoint.new(math.min(1, (i + 1) / n - 0.001), col))
+		end
+		kps[#kps] = ColorSequenceKeypoint.new(1, (kps[#kps] :: any).Value)
+		seq = ColorSequence.new(kps)
+		rot = if fx.pattern == "spots" then 60 else 20
+	elseif fx.kind == "rainbow" then
+		local kps = {}
+		for i = 0, 6 do
+			table.insert(kps, ColorSequenceKeypoint.new(i / 6, Color3.fromHSV(i / 6, 0.85, 1)))
+		end
+		seq = ColorSequence.new(kps)
+	else
+		return
+	end
+	local old = g:FindFirstChild("SwatchGradient")
+	if old then
+		old:Destroy()
+	end
+	g.BackgroundColor3 = Color3.new(1, 1, 1)
+	local grad = Instance.new("UIGradient")
+	grad.Name = "SwatchGradient"
+	grad.Color = seq
+	grad.Rotation = rot
+	grad.Parent = g
+end
+
 -- Rainbow color for a part at time `now`.
 function PaintFx.rainbowColor(now: number, phase: number, mode: string): Color3
 	if mode == "ship" then

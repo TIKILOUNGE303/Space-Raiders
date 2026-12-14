@@ -1479,6 +1479,7 @@ local function buildUI()
 			refreshPaintRows()
 		end)
 		b:SetAttribute("Hex", hex)
+		PaintFx.swatch(b, hex)
 	end
 	local function paintRow(key: string, title: string, y: number, colors: { string }): Frame
 		Kit.label(title, { Position = UDim2.new(0, 250, 0, y + 4), Size = UDim2.new(0, 60, 0, 20), TextSize = 13, TextColor3 = T.dim, Parent = bottom })
