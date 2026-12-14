@@ -58,7 +58,10 @@ function ShipAssembler.addJoints(ship: Model, shipRoot: BasePart, design: any, o
 			GridMath.eachCell(def.size, p, function(x, y, z)
 				for axis, d in { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } } do
 					local j = owner[GridMath.key(x + d[1], y + d[2], z + d[3])]
-					if j and j ~= i then
+					local dj = j and Parts.byId[design.parts[j].id]
+					-- two box parts (hull/cargo/armor) stretch to meet flush: no collar needed
+					local boxy = { hull = true, cargo = true, armor = true }
+					if j and j ~= i and not (boxy[def.type] and dj and boxy[dj.type]) then
 						local plane = if axis == 1 then x + 1 elseif axis == 2 then y + 1 else z + 1
 						local u = if axis == 1 then y else x
 						local v = if axis == 3 then y else z

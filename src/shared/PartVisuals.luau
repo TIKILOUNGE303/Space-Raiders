@@ -532,7 +532,36 @@ local function slotOf(name: string): string?
 	return nil
 end
 
-local function useMesh(k: Kit, template: Instance)
+-- Box-shaped parts get stretched a little to fill their grid box, so neighbours meet flush
+-- (Ryan, Dec 13: "the mix"). Capped so nothing looks warped. Cockpits, engines, weapons keep
+-- their true shape (joint collars cover their seams).
+local STRETCH_TYPES = { hull = true, cargo = true, armor = true }
+local STRETCH_MAX = 1.15
+
+local function stretchTo(m: Model, boxCF: CFrame, boxSize: Vector3, target: Vector3)
+	local f = Vector3.new(
+		math.clamp(target.X / boxSize.X, 1, STRETCH_MAX),
+		math.clamp(target.Y / boxSize.Y, 1, STRETCH_MAX),
+		math.clamp(target.Z / boxSize.Z, 1, STRETCH_MAX)
+	)
+	if (f - Vector3.one).Magnitude < 0.01 then
+		return
+	end
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			local rel = boxCF:ToObjectSpace(d.CFrame)
+			local pos = rel.Position * f
+			-- how much each of the part's own axes lines up with the box axes
+			local function along(v: Vector3): number
+				return math.abs(v.X) * f.X + math.abs(v.Y) * f.Y + math.abs(v.Z) * f.Z
+			end
+			d.Size = Vector3.new(d.Size.X * along(rel.RightVector), d.Size.Y * along(rel.UpVector), d.Size.Z * along(-rel.LookVector))
+			d.CFrame = boxCF * (CFrame.new(pos) * rel.Rotation)
+		end
+	end
+end
+
+local function useMesh(k: Kit, template: Instance, stretch: boolean?)
 	local m: Model
 	if template:IsA("Model") then
 		m = template:Clone()
@@ -565,6 +594,13 @@ local function useMesh(k: Kit, template: Instance)
 			boxCF = bounds.CFrame
 		else
 			boxCF = m:GetBoundingBox()
+		end
+		boxSize = boxSize * fit
+	end
+	if stretch then
+		pcall(stretchTo, m, boxCF, boxSize, k.S)
+		if bounds then
+			boxCF = bounds.CFrame
 		end
 	end
 	local offset = boxCF:ToObjectSpace(m:GetPivot())
@@ -716,7 +752,7 @@ function PartVisuals.create(def: Parts.PartDef, colors: Colors, opts: Options?):
 	local kit = makeKit(model, root, S, colors, def, ghost)
 	local mesh = findMesh(def)
 	if mesh then
-		useMesh(kit, mesh)
+		useMesh(kit, mesh, STRETCH_TYPES[def.type] == true)
 	else
 		local build = builders[def.kind] or (def.look and builders[def.look :: string]) or builders[def.type] or builders.hull
 		build(kit, def, o)
