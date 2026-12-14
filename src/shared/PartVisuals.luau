@@ -536,7 +536,7 @@ end
 -- (Ryan, Dec 13: "the mix"). Capped so nothing looks warped. Cockpits, engines, weapons keep
 -- their true shape (joint collars cover their seams).
 local STRETCH_TYPES = { hull = true, cargo = true, armor = true }
-local STRETCH_MAX = 1.15
+local STRETCH_MAX = 1.1 -- toned down (Ryan: reduce a bit)
 
 local function stretchTo(m: Model, boxCF: CFrame, boxSize: Vector3, target: Vector3)
 	local f = Vector3.new(

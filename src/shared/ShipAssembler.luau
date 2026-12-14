@@ -89,18 +89,18 @@ function ShipAssembler.addJoints(ship: Model, shipRoot: BasePart, design: any, o
 	folder.Name = "Joints"
 	folder.Parent = ship
 	for _, c in contacts do
-		local du = (c.u1 - c.u0 + 1) * CELL * 0.7
-		local dv = (c.v1 - c.v0 + 1) * CELL * 0.7
+		local du = (c.u1 - c.u0 + 1) * CELL * 0.55
+		local dv = (c.v1 - c.v0 + 1) * CELL * 0.55
 		local cu = (c.u0 + c.u1 + 1) / 2 * CELL
 		local cv = (c.v0 + c.v1 + 1) / 2 * CELL
 		local pl = c.plane * CELL
 		local pos, size
 		if c.axis == 1 then
-			pos, size = Vector3.new(pl, cu, cv), Vector3.new(1.4, du, dv)
+			pos, size = Vector3.new(pl, cu, cv), Vector3.new(1, du, dv)
 		elseif c.axis == 2 then
-			pos, size = Vector3.new(cu, pl, cv), Vector3.new(du, 1.4, dv)
+			pos, size = Vector3.new(cu, pl, cv), Vector3.new(du, 1, dv)
 		else
-			pos, size = Vector3.new(cu, cv, pl), Vector3.new(du, dv, 1.4)
+			pos, size = Vector3.new(cu, cv, pl), Vector3.new(du, dv, 1)
 		end
 		local j = Instance.new("Part")
 		j.Name = "Joint"
