@@ -9,6 +9,7 @@ local Config = Shared:WaitForChild("Config")
 local Game = require(Config:WaitForChild("Game"))
 local StationConfig = require(Config:WaitForChild("Station"))
 local Paints = require(Config:WaitForChild("Paints"))
+local Patterns = require(Config:WaitForChild("Patterns"))
 local Items = require(Config:WaitForChild("Items"))
 local Util = require(Shared:WaitForChild("Util"))
 local CargoGrid = require(Shared:WaitForChild("CargoGrid"))
@@ -944,6 +945,15 @@ local function build(player: Player, data: any, slot: number): StationInfo
 			pcall(PaintFx.apply, model, { main = m.paint.main, accent = m.paint.accent, light = m.paint.light }, "station")
 		end
 	end
+	-- pattern overlays (modules painted on their own first, then the deck's)
+	for _, m in st.modules do
+		if type(m.paint) == "table" and m.paint.pattern then
+			pcall(PaintFx.pattern, model, m.paint.main or st.main, m.paint.pattern)
+		end
+	end
+	if st.pattern then
+		pcall(PaintFx.pattern, model, st.main, st.pattern)
+	end
 	model.Parent = workspace:WaitForChild("Stations")
 	for _, pad in buildPads do
 		pcall(function()
@@ -1381,6 +1391,26 @@ function StationService.init(services: any)
 	local PAINT_SLOTS = { main = true, accent = true, light = true }
 	Remotes.func("SetStationPaint").OnServerInvoke = function(player: Player, slot: any, hex: any, moduleId: any)
 		local data = S.Data.get(player)
+		-- pattern overlays on the base too (Ryan, Dec 14): hex = pattern key, or "none"
+		if data and slot == "pattern" and type(hex) == "string" then
+			if hex ~= "none" and not (Patterns.byKey[hex] and Patterns.owns(data.patterns, hex)) then
+				return false, "You don't have that pattern yet"
+			end
+			if not StationService.isAtPaintSpot(player) then
+				return false, "Go to the UPGRADES console or your workshop terminal to paint."
+			end
+			local pm = if type(moduleId) == "string" and moduleId ~= "command" then StationConfig.module(data.station, moduleId) else nil
+			local value = if hex == "none" then nil else hex
+			if pm then
+				pm.paint = if type(pm.paint) == "table" then pm.paint else {}
+				pm.paint.pattern = value
+			else
+				data.station.pattern = value
+			end
+			StationService.rebuild(player)
+			S.Data.push(player)
+			return true, if value then Patterns.byKey[value].name .. " pattern on!" else "Pattern removed."
+		end
 		if not data or type(slot) ~= "string" or not PAINT_SLOTS[slot] or type(hex) ~= "string" then
 			return false, "Bad paint"
 		end

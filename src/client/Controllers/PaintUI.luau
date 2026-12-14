@@ -5,6 +5,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local StationConfig = require(Shared:WaitForChild("Config"):WaitForChild("Station"))
 local Paints = require(Shared:WaitForChild("Config"):WaitForChild("Paints"))
+local Patterns = require(Shared:WaitForChild("Config"):WaitForChild("Patterns"))
+local PaintFx = require(Shared:WaitForChild("PaintFx"))
 local Util = require(Shared:WaitForChild("Util"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Kit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Kit"))
@@ -16,6 +18,7 @@ local win: Frame
 local titleLabel: TextLabel? = nil
 local target: string = "command" -- the module being painted ("command" = the centre deck)
 local rows: { [string]: Frame } = {}
+local patternRow: ScrollingFrame
 local T = Kit.Theme
 
 local function paintButton(slot: string, hex: string, row: Frame)
@@ -26,6 +29,35 @@ local function paintButton(slot: string, hex: string, row: Frame)
 	end)
 	b:SetAttribute("Hex", hex)
 	return b
+end
+
+-- Pattern overlays (Ryan, Dec 14): your patterns, shown over the Main color being worn.
+local function drawPatterns(d: any, own: any)
+	for _, c in patternRow:GetChildren() do
+		if c:IsA("GuiObject") then
+			c:Destroy()
+		end
+	end
+	local mainHex = (own and own.main) or d.station.main or "#3B4654"
+	local base = Util.color(Paints.baseHex(mainHex))
+	local wearing = (own and own.pattern) or d.station.pattern
+	local function tile(order: number, key: string?, name: string)
+		local b = Kit.button("", { Size = UDim2.new(0, 84, 0, 52), BackgroundColor3 = base, LayoutOrder = order, Parent = patternRow }, function()
+			local ok, msg = Remotes.func("SetStationPaint"):InvokeServer("pattern", key or "none", target)
+			Toast.show(msg, if ok then "good" else "bad")
+		end)
+		local img = key and PaintFx.patternImage(key)
+		if img then
+			Kit.new("ImageLabel", { Image = img, ImageColor3 = base:Lerp(Color3.new(0, 0, 0), 1 - Patterns.SHADE), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.new(0, 64, 0, 64), Size = UDim2.new(1, 0, 1, -16), Parent = b })
+		end
+		Kit.label(name, { Size = UDim2.new(1, -2, 0, 16), Position = UDim2.new(0, 1, 1, -16), TextSize = 10, Font = T.bold, BackgroundTransparency = 0.3, BackgroundColor3 = Color3.new(0, 0, 0), TextColor3 = if wearing == key then T.gold else T.text, Parent = b })
+	end
+	tile(0, nil, "None")
+	for i, p in Patterns.LIST do
+		if Patterns.owns(d.patterns, p.key) then
+			tile(i, p.key, p.name)
+		end
+	end
 end
 
 local function refresh()
@@ -59,6 +91,9 @@ local function refresh()
 		if m.id == target and type(m.paint) == "table" then
 			own = m.paint
 		end
+	end
+	if patternRow then
+		drawPatterns(d, own)
 	end
 	for slot, row in rows do
 		for _, b in row:GetChildren() do
@@ -124,7 +159,7 @@ function PaintUI.init()
 	pcall(watchDistance)
 	local gui = Kit.screen("Paint", 10)
 	local content
-	win, content = Kit.window(gui, "Paint Your Station", UDim2.new(0, 440, 0, 370))
+	win, content = Kit.window(gui, "Paint Your Station", UDim2.new(0, 440, 0, 460))
 	for _, c in win:GetChildren() do
 		if c:IsA("TextLabel") then
 			titleLabel = c
@@ -154,6 +189,20 @@ function PaintUI.init()
 			paintButton(slot, hex, row)
 		end
 	end
+	Kit.label("Pattern (shades over the Main color)", { Font = T.bold, TextColor3 = T.dim, LayoutOrder = 7, Parent = content })
+	patternRow = Kit.new("ScrollingFrame", {
+		Size = UDim2.new(1, 0, 0, 62),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 4,
+		AutomaticCanvasSize = Enum.AutomaticSize.X,
+		CanvasSize = UDim2.new(0, 0, 0, 0),
+		ScrollingDirection = Enum.ScrollingDirection.X,
+		LayoutOrder = 8,
+		Parent = content,
+	}, {
+		Kit.list(Enum.FillDirection.Horizontal, 8),
+	}) :: any
 	State.changed:Connect(refresh)
 end
 

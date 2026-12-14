@@ -158,7 +158,7 @@ function PaintFx.pattern(model: Model, mainHex: string?, key: string?): number
 	local tile = Patterns.TILE[p.group] or 10
 	local changed = 0
 	for _, d in model:GetDescendants() do
-		if d:IsA("BasePart") and d.Transparency < 1 and d.Material ~= Enum.Material.Neon and close(d.Color, base) then
+		if d:IsA("BasePart") and d.Transparency < 1 and d.Material ~= Enum.Material.Neon and close(d.Color, base) and not d:FindFirstChild("PatternOverlay") then
 			changed += 1
 			if img then
 				for _, face in FACES do
