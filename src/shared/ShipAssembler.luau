@@ -37,6 +37,89 @@ function ShipAssembler.worldToCell(origin: CFrame, pos: Vector3): (number, numbe
 	return math.floor(l.X / CELL), math.floor(l.Y / CELL), math.floor(l.Z / CELL)
 end
 
+-- Joint collars (Ryan, Dec 13: parts looked like separate blocks): wherever two parts touch,
+-- a dark metal collar covers the seam so the ship reads as one connected body. One collar per
+-- touching face, about 70% of the shared area, straddling the seam.
+function ShipAssembler.addJoints(ship: Model, shipRoot: BasePart, design: any, origin: CFrame)
+	local owner: { [number]: number } = {}
+	for i, p in design.parts do
+		local def = Parts.byId[p.id]
+		if def then
+			GridMath.eachCell(def.size, p, function(x, y, z)
+				owner[GridMath.key(x, y, z)] = i
+			end)
+		end
+	end
+	-- contacts[key] = { a, b, axis, plane, min/max of the two other axes }
+	local contacts: { [string]: any } = {}
+	for i, p in design.parts do
+		local def = Parts.byId[p.id]
+		if def then
+			GridMath.eachCell(def.size, p, function(x, y, z)
+				for axis, d in { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } } do
+					local j = owner[GridMath.key(x + d[1], y + d[2], z + d[3])]
+					if j and j ~= i then
+						local plane = if axis == 1 then x + 1 elseif axis == 2 then y + 1 else z + 1
+						local u = if axis == 1 then y else x
+						local v = if axis == 3 then y else z
+						local k = math.min(i, j) .. ":" .. math.max(i, j) .. ":" .. axis .. ":" .. plane
+						local c = contacts[k]
+						if not c then
+							c = { axis = axis, plane = plane, u0 = u, u1 = u, v0 = v, v1 = v }
+							contacts[k] = c
+						end
+						c.u0, c.u1 = math.min(c.u0, u), math.max(c.u1, u)
+						c.v0, c.v1 = math.min(c.v0, v), math.max(c.v1, v)
+					end
+				end
+			end)
+		end
+	end
+	local colors = design.colors or {}
+	local trim = Color3.fromRGB(40, 44, 52)
+	pcall(function()
+		if type(colors.trim) == "string" then
+			trim = Color3.fromHex(colors.trim)
+		end
+	end)
+	local folder = Instance.new("Folder")
+	folder.Name = "Joints"
+	folder.Parent = ship
+	for _, c in contacts do
+		local du = (c.u1 - c.u0 + 1) * CELL * 0.7
+		local dv = (c.v1 - c.v0 + 1) * CELL * 0.7
+		local cu = (c.u0 + c.u1 + 1) / 2 * CELL
+		local cv = (c.v0 + c.v1 + 1) / 2 * CELL
+		local pl = c.plane * CELL
+		local pos, size
+		if c.axis == 1 then
+			pos, size = Vector3.new(pl, cu, cv), Vector3.new(1.4, du, dv)
+		elseif c.axis == 2 then
+			pos, size = Vector3.new(cu, pl, cv), Vector3.new(du, 1.4, dv)
+		else
+			pos, size = Vector3.new(cu, cv, pl), Vector3.new(du, dv, 1.4)
+		end
+		local j = Instance.new("Part")
+		j.Name = "Joint"
+		j.Size = size
+		j.CFrame = origin * CFrame.new(pos)
+		j.Color = trim
+		j.Material = Enum.Material.DiamondPlate
+		j.CanCollide = false
+		j.CanQuery = false
+		j.CanTouch = false
+		j.Massless = true
+		j.Anchored = false
+		j.TopSurface = Enum.SurfaceType.Smooth
+		j.BottomSurface = Enum.SurfaceType.Smooth
+		local w = Instance.new("WeldConstraint")
+		w.Part0 = shipRoot
+		w.Part1 = j
+		w.Parent = j
+		j.Parent = folder
+	end
+end
+
 -- Builds the full ship: a Model with an invisible "ShipRoot" at the grid center
 -- (identity orientation, nose = -Z) and every part welded to it.
 function ShipAssembler.assemble(design: any, origin: CFrame): (Model, Seat?)
@@ -76,6 +159,8 @@ function ShipAssembler.assemble(design: any, origin: CFrame): (Model, Seat?)
 			end
 		end
 	end
+
+	pcall(ShipAssembler.addJoints, ship, shipRoot, design, origin)
 
 	-- Flight controllers live on the root. The pilot's client drives them.
 	local att = Instance.new("Attachment")
