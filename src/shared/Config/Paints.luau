@@ -108,11 +108,13 @@ for _, p in Paints.LIST do
 	Paints.byId[p.id] = p
 end
 
--- Chance per paint can for each group (print, rainbow): 1 in 2,000,000 each.
+-- Chance per paint can for an animal print: 1 in 2,000,000.
 Paints.GROUP_CHANCE = 1 / 2000000
 -- Finishes you can actually find (Ryan, Dec 14: wanted chrome, matte and nebula looks):
 -- share of paint cans that hold one. Checked rarest first.
-Paints.FINISH_CHANCE = { nebula = 0.01, metal = 0.03, gradient = 0.04, matte = 0.10 }
+Paints.FINISH_CHANCE = { nebula = 0.002, metal = 0.005, gradient = 0.01, matte = 0.03 } -- rarer (Ryan)
+-- Rainbow is less rare than prints (Ryan, Dec 14): 1 in 200,000 cans.
+Paints.RAINBOW_CHANCE = 1 / 200000
 
 function Paints.isSpecial(id: string?): boolean
 	return type(id) == "string" and string.sub(id, 1, 3) == "fx:"
@@ -141,10 +143,11 @@ function Paints.roll(rng: Random): string?
 		end
 		return pool[rng:NextInteger(1, #pool)]
 	end
-	for _, kind in { "print", "rainbow" } do
-		if rng:NextNumber() < Paints.GROUP_CHANCE then
-			return from(kind)
-		end
+	if rng:NextNumber() < Paints.GROUP_CHANCE then
+		return from("print")
+	end
+	if rng:NextNumber() < Paints.RAINBOW_CHANCE then
+		return from("rainbow")
 	end
 	local r = rng:NextNumber()
 	local acc = 0
