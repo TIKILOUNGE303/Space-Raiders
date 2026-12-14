@@ -31,7 +31,7 @@ local CELL = 44
 local COLS = 5
 local GRID_W = COLS * CELL + 10
 local VISIBLE_ROWS = 6
-local ICONS = { material = "⚙", seed = "🌱", crystal = "💎", blueprint = "📘", plant = "🌿", part = "🔧", paint = "🎨" }
+local ICONS = { material = "⚙", seed = "🌱", crystal = "💎", blueprint = "📘", plant = "🌿", part = "🔧", paint = "🎨", coin = "🪙" }
 local TITLES = { bag = "Bag (on you)", ship = "Ship Hold", vault = "Vault (safe)", crate = "Storage Crate", loot = "Loot Box" }
 local COLUMN_ORDER = { "loot", "bag", "ship", "vault", "crate" }
 local StationConfig = require(Config:WaitForChild("Station"))
@@ -393,7 +393,13 @@ local function itemTile(parent: Instance, e: any, pos: UDim2, size: UDim2, isSel
 		name = p.name
 		local stroke = tile:FindFirstChildOfClass("UIStroke")
 		if stroke and not isSelected then
-			stroke.Color = Util.color(Tiers.get(p.tier).glow)
+			if def.category == "blueprint" then
+				-- Blueprints stand out with a thick gold frame (Ryan, Dec 14)
+				stroke.Color = Color3.fromRGB(255, 200, 40)
+				stroke.Thickness = 3
+			else
+				stroke.Color = Util.color(Tiers.get(p.tier).glow)
+			end
 		end
 	end
 	local icon = ItemIcons.get(e.id)
@@ -558,10 +564,26 @@ local function drawInfo(d: any, visible: { [string]: boolean })
 	local s = selected :: Sel
 	local def = Items.byId[e.id] :: Items.ItemDef
 	local title = def.name
-	if e.data and Parts.byId[e.data] then
-		title = "Blueprint: " .. (Parts.byId[e.data] :: Parts.PartDef).name
+	local shown = e.data and Parts.byId[e.data] :: Parts.PartDef?
+	if shown then
+		title = (if def.category == "blueprint" then "Blueprint: " else "") .. shown.name
+	elseif def.category == "paint" and type(e.data) == "string" and not Paints.byId[e.data] then
+		title = "Paint Can: " .. Items.paintName(e.data)
 	end
-	Kit.label(title, { Font = T.bold, TextSize = 17, TextWrapped = true, Size = UDim2.new(1, 0, 0, 40), LayoutOrder = 1, Parent = infoFrame })
+	Kit.label(title, { Font = T.bold, TextSize = 17, TextWrapped = true, Size = UDim2.new(1, 0, 0, 40), LayoutOrder = 0, Parent = infoFrame })
+	if shown then
+		-- tap a Blueprint or found part: show the part itself (Ryan, Dec 14)
+		local pic = Kit.new("Frame", {
+			Size = UDim2.new(1, 0, 0, 110),
+			BackgroundColor3 = T.panel2,
+			BorderSizePixel = 0,
+			LayoutOrder = 1,
+			Parent = infoFrame,
+		}, { Kit.corner(8) })
+		if not partPicture(shown, pic) then
+			pic:Destroy()
+		end
+	end
 	local details = string.format("%dx%d  ·  stack %d", def.w, def.h, def.stack)
 	if def.value > 0 then
 		details ..= "  ·  " .. Items.sellPrice(def) .. " coins each"
@@ -622,11 +644,22 @@ local function drawInfo(d: any, visible: { [string]: boolean })
 			end, Color3.fromRGB(60, 24, 34))
 		end
 	end
-	if def.category == "paint" and type(e.data) == "string" and Paints.byId[e.data] then
-		local fx = Paints.byId[e.data]
-		hint(fx.rarity .. " paint: " .. fx.name .. "!", 4, T.gold)
+	local paintOwned = false
+	if def.category == "paint" and type(e.data) == "string" then
+		paintOwned = table.find(d.paints or {}, e.data) ~= nil
+		if Paints.byId[e.data] then
+			local fx = Paints.byId[e.data]
+			hint(fx.rarity .. " paint: " .. fx.name .. "!", 4, T.gold)
+		else
+			hint("Color: " .. Items.paintName(e.data), 4, T.gold)
+		end
 	end
-	if def.category == "paint" and not safeOwner(s.kind) then
+	if def.category == "paint" and paintOwned then
+		-- already unlocked: the can is only worth selling (like a known part)
+		if not storageMode then
+			hint("You have this color. Sell the can at your storage.", 6, T.gold)
+		end
+	elseif def.category == "paint" and not safeOwner(s.kind) then
 		btn("Use Paint (unlock color)", 6, function()
 			act("usePaint", s.kind, s.index)
 		end, Color3.fromRGB(80, 40, 14))

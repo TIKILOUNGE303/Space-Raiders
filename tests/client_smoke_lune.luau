@@ -459,7 +459,7 @@ do
 		if f:IsA("TextButton") and f.Text == "Upgrade" then ups += 1 end
 	end
 	print("gear locker: buy", buys, "upgrade", ups)
-	assert(buys == 4 and ups == 2, "4 to buy (scatter, sword, shield, scanner), 2 owned (blaster, booster)")
+	assert(buys == 4 and ups == 3, "4 to buy (scatter, sword, shield, scanner), 3 owned (blaster, booster, boots)")
 end
 
 -- missing materials window: lists what to buy and offers Buy and Launch

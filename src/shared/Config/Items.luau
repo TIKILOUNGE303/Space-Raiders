@@ -248,6 +248,23 @@ add({
 	vaultable = true,
 })
 
+-- Coins found in loot boxes (Ryan, Dec 14): a gold stack you can see in the box.
+-- Moving it into your bag, ship or vault turns it into real coins.
+add({
+	id = "coins",
+	name = "Coins",
+	category = "coin",
+	tier = 1,
+	w = 1,
+	h = 1,
+	stack = 9999,
+	value = 0,
+	crystals = 0,
+	weight = 0,
+	color = "#FFC83D",
+	vaultable = true,
+})
+
 function Items.get(id: string): ItemDef?
 	return Items.byId[id]
 end
@@ -389,5 +406,24 @@ Items.RARE_PAINTS = {
 	"#4A4F57", "#2E3A48", "#7CFF4F", "#FF3B3B", "#6A0DAD", "#0B6E4F", "#40E0D0", "#FF6F61", "#87CEEB", "#F4A460",
 	"#800020", "#2B2B6E", "#E6E6FA", "#B87333", "#36454F", "#FFF5CC", "#5D8AA8", "#D2691E", "#9ACD32", "#C71585",
 }
+
+-- Names shown on paint cans (Ryan, Dec 14: a can should say what color it is).
+Items.PAINT_NAMES = {
+	["#00E5A8"] = "Mint", ["#B14DFF"] = "Grape", ["#FF2E88"] = "Hot Pink", ["#FFD700"] = "Gold",
+	["#00B3FF"] = "Sky Blue", ["#FF5E00"] = "Blaze Orange", ["#C0C8D0"] = "Silver", ["#101014"] = "Midnight",
+	["#8CFF00"] = "Lime", ["#FF9EC7"] = "Bubblegum", ["#4A4F57"] = "Gunmetal", ["#2E3A48"] = "Slate",
+	["#7CFF4F"] = "Alien Green", ["#FF3B3B"] = "Red", ["#6A0DAD"] = "Royal Purple", ["#0B6E4F"] = "Jungle",
+	["#40E0D0"] = "Turquoise", ["#FF6F61"] = "Coral", ["#87CEEB"] = "Cloud Blue", ["#F4A460"] = "Sand",
+	["#800020"] = "Cherry", ["#2B2B6E"] = "Deep Space", ["#E6E6FA"] = "Lavender", ["#B87333"] = "Copper",
+	["#36454F"] = "Charcoal", ["#FFF5CC"] = "Cream", ["#5D8AA8"] = "Steel Blue", ["#D2691E"] = "Rust",
+	["#9ACD32"] = "Leaf", ["#C71585"] = "Magenta",
+}
+
+function Items.paintName(hex: string?): string
+	if type(hex) ~= "string" then
+		return "Paint"
+	end
+	return Items.PAINT_NAMES[string.upper(hex)] or hex
+end
 
 return Items

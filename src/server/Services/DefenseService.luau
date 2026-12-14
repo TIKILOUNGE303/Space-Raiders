@@ -131,8 +131,14 @@ local function fireStation(owner: Player)
 	end
 	local head = bestHead :: BasePart
 	head.CFrame = CFrame.lookAt(head.Position, Vector3.new(target.X, head.Position.Y, target.Z))
-	bolt(head.Position, target, Color3.fromRGB(255, 70, 70))
 	nextFire[owner] = os.clock() + Game.Raid.turretInterval[tier]
+	-- some shots miss (Ryan, Dec 14)
+	if math.random() < (Game.Raid.turretMiss or 0) then
+		local wide = Vector3.new(math.random() * 2 - 1, math.random() - 0.5, math.random() * 2 - 1).Unit * (4 + math.random() * 5)
+		bolt(head.Position, target + wide, Color3.fromRGB(255, 70, 70))
+		return
+	end
+	bolt(head.Position, target, Color3.fromRGB(255, 70, 70))
 	hit()
 end
 

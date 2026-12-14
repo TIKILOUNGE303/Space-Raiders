@@ -22,6 +22,7 @@ Gear.LIST = {
 	{ id = "shield", name = "Shield Bubble", kind = "gadget", desc = "Blocks all damage for a few seconds.", art = "Gadget_Shield", unlockCoins = 1200, unlockMaterial = "glass_1", unlockCount = 6 },
 	{ id = "scanner", name = "Scanner Pulse", kind = "gadget", desc = "Shows loot, players and drones through walls for a while.", art = "Gadget_Scanner", unlockCoins = 800, unlockMaterial = "wires_1", unlockCount = 4 },
 	{ id = "jetpack", name = "Booster Pack", kind = "pack", desc = "More fuel, faster climb and faster flying each tier.", art = "Jetpack", unlockCoins = 0 },
+	{ id = "boots", name = "Sprint Boots", kind = "pack", desc = "Hold Shift (or tap SPRINT) to run faster. Faster every tier.", unlockCoins = 0 },
 } :: { GearDef }
 
 Gear.byId = {} :: { [string]: GearDef }
@@ -47,6 +48,8 @@ Gear.STATS = {
 		air = { 32, 36, 40, 44, 48, 54 },
 		regen = { 30, 34, 38, 42, 46, 52 },
 	},
+	-- sprint speed x walk speed (Ryan, Dec 14: 1.1, 1.2, 1.3 ... 2x at max)
+	boots = { sprint = { 1.1, 1.2, 1.3, 1.45, 1.65, 2.0 } },
 }
 
 Gear.TIER_GLOW = {
@@ -60,7 +63,7 @@ Gear.TIER_GLOW = {
 
 -- Default saved gear for a new player.
 function Gear.defaultData()
-	return { tiers = { blaster = 1, jetpack = 1 }, loadout = { "blaster", "", "" } }
+	return { tiers = { blaster = 1, jetpack = 1, boots = 1 }, loadout = { "blaster", "", "" } }
 end
 
 -- Fill in anything missing from an older save. `oldBlaster` = the old blasterTier field.
@@ -72,6 +75,7 @@ function Gear.migrate(g: any, oldBlaster: number?): any
 	g.tiers.blaster = math.max(g.tiers.blaster or 1, oldBlaster or 1)
 	g.tiers.dash = nil -- Dash Boots were removed from the game
 	g.tiers.jetpack = g.tiers.jetpack or 1
+	g.tiers.boots = g.tiers.boots or 1
 	if type(g.loadout) ~= "table" then
 		g.loadout = { "blaster", "", "" }
 	end

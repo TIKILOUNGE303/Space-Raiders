@@ -510,6 +510,44 @@ actions.disassemble = function(player, data, cname, index)
 	return true, "Took apart " .. part.name .. ": got " .. ShipCost.describe(cost) .. "."
 end
 
+-- Coins found in loot show as a gold stack; once it lands in one of your own holds
+-- it becomes real coins (Ryan, Dec 14: "I feel like I found them").
+local function claimCoins(player: Player, data: any): number
+	local got = 0
+	local function sweep(hold: any)
+		if type(hold) ~= "table" or type(hold.items) ~= "table" then
+			return
+		end
+		for i = #hold.items, 1, -1 do
+			local e = hold.items[i]
+			if e.id == "coins" then
+				got += e.n
+				table.remove(hold.items, i)
+			end
+		end
+		for i, e in hold.safe or {} do
+			if e and e.id == "coins" then
+				got += e.n
+				hold.safe[i] = false
+			end
+		end
+	end
+	sweep(data.backpack)
+	sweep(data.cargo)
+	sweep(data.vault)
+	for _, c in data.crates or {} do
+		sweep(c.hold)
+	end
+	if got > 0 then
+		data.coins += got
+		pcall(function()
+			Remotes.event("Notify"):FireClient(player, "+" .. got .. " coins!", "good")
+		end)
+	end
+	return got
+end
+CargoService.claimCoins = claimCoins
+
 function CargoService.init(services: any)
 	S = services
 	Remotes.func("CargoAction").OnServerInvoke = function(player: Player, action: any, a: any, b: any, c: any, d: any)
@@ -520,6 +558,7 @@ function CargoService.init(services: any)
 		local fn = actions[action]
 		local ok, msg = fn(player, data, a, b, c, d)
 		if ok then
+			claimCoins(player, data)
 			if type(data.tut) == "table" and data.vault and #data.vault.items > 0 then
 				data.tut.stored = true
 				if data.tut.launched and data.tut.looted then

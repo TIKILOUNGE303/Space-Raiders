@@ -50,6 +50,8 @@ local function statLine(id: string, tier: number): string
 		return "Scans " .. st.radius[t] .. " studs, every " .. st.cooldown[t] .. " s"
 	elseif id == "jetpack" then
 		return "Fuel " .. st.fuel[t] .. ", climb " .. st.lift[t] .. ", fly " .. st.air[t]
+	elseif id == "boots" then
+		return "Sprint " .. st.sprint[t] .. "x walking speed"
 	end
 	return ""
 end
@@ -96,7 +98,7 @@ local function refresh()
 		local tier = Gear.tier(g, def.id)
 		local row = Kit.panel({ Size = UDim2.new(1, -8, 0, 92), LayoutOrder = order, BackgroundColor3 = T.panel2, Parent = list })
 		Kit.corner(8).Parent = row
-		local kindText = if def.kind == "weapon" then "Weapon" elseif def.kind == "gadget" then "Gadget" else "Booster pack (always worn)"
+		local kindText = if def.kind == "weapon" then "Weapon" elseif def.kind == "gadget" then "Gadget" elseif def.id == "boots" then "Always worn" else "Booster pack (always worn)"
 		Kit.label(def.name .. (if tier > 0 then "  T" .. tier else "") .. "   " .. kindText, { Position = UDim2.new(0, 10, 0, 4), Size = UDim2.new(1, -250, 0, 24), Font = T.bold, TextSize = 15, TextWrapped = true, Parent = row })
 		Kit.label(def.desc .. "  " .. statLine(def.id, math.max(1, tier)), { Position = UDim2.new(0, 10, 0, 28), Size = UDim2.new(1, -250, 0, 58), TextSize = 12, TextWrapped = true, TextColor3 = T.dim, TextYAlignment = Enum.TextYAlignment.Top, Parent = row })
 		local bx = 0

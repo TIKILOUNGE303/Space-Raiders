@@ -346,9 +346,13 @@ local function deposit(parent: Instance, cf: CFrame)
 	pp.MaxActivationDistance = 12
 	pp.RequiresLineOfSight = false
 	pp.Parent = base
-	local hits, lastHit = 0, 0
+	-- how many cracks it takes is rolled fresh each time (Ryan, Dec 14): usual -1 to +2
+	local function rollNeed(): number
+		return math.max(2, T.hits + rng:NextInteger(-1, 2))
+	end
+	local hits, lastHit, need = 0, 0, rollNeed()
 	local function setText()
-		pp.ObjectText = if hits > 0 then title .. " (" .. (T.hits - hits) .. " more)" else title
+		pp.ObjectText = if hits > 0 then title .. " (cracked " .. hits .. "x)" else title
 	end
 	pp.Triggered:Connect(function(player: Player)
 		local data = S.Data.get(player)
@@ -367,15 +371,17 @@ local function deposit(parent: Instance, cf: CFrame)
 		end
 		if os.clock() - lastHit > A.depositForget then
 			hits = 0
+			need = rollNeed()
 		end
 		hits += 1
 		lastHit = os.clock()
-		if hits < T.hits then
+		if hits < need then
 			setText()
-			Remotes.event("Notify"):FireClient(player, "Crack! Mine it " .. (T.hits - hits) .. " more time" .. (if T.hits - hits == 1 then "" else "s") .. ".", "info")
+			Remotes.event("Notify"):FireClient(player, if need - hits == 1 then "Crack! It's about to break..." else "Crack! Keep mining.", "info")
 			return
 		end
 		hits = 0
+		need = rollNeed()
 		setText()
 		local n = T.shards + (if rng:NextNumber() < T.bonus then 1 else 0)
 		local jackpot = rng:NextNumber() < Game.DepositJackpot.chance

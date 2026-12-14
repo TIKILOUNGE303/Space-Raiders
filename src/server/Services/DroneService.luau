@@ -429,8 +429,18 @@ local function shoot(d: Drone, t: BasePart | Model, at: Vector3): boolean
 		return false
 	end
 	local eye = d.pos + (at - d.pos).Unit * 2
-	bolt(eye, at, TIER_COLOR[d.tier])
 	pcall(Sfx.playAt, "Drone_Shot", eye, 1.2 - d.tier * 0.1)
+	-- some shots miss: the bolt flies wide and does nothing (Ryan, Dec 14)
+	if math.random() < (D.missChance or 0) then
+		local side = (at - d.pos).Unit:Cross(Vector3.yAxis)
+		if side.Magnitude < 0.1 then
+			side = Vector3.xAxis
+		end
+		local wide = side.Unit * (if math.random() < 0.5 then -1 else 1) * (4 + math.random() * 5) + Vector3.new(0, math.random() * 4 - 2, 0)
+		bolt(eye, at + wide, TIER_COLOR[d.tier])
+		return true
+	end
+	bolt(eye, at, TIER_COLOR[d.tier])
 	if t:IsA("BasePart") then
 		local hum = t.Parent and t.Parent:FindFirstChildOfClass("Humanoid")
 		if hum then

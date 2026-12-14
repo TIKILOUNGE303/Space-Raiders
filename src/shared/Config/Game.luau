@@ -251,6 +251,7 @@ Game.Raid = {
 	turretRange = { 90, 105, 120, 135, 150 }, -- studs: shoot raiders on foot this close
 	turretShipRange = { 150, 175, 200, 225, 250 }, -- and enemy ships this close
 	turretInterval = { 1.0, 0.9, 0.8, 0.7, 0.6 }, -- seconds between shots
+	turretMiss = 0.25, -- share of shots that miss (Ryan, Dec 14)
 	turretFootDamage = { 6, 8, 10, 13, 16 }, -- per shot to raiders on foot
 }
 
@@ -266,6 +267,7 @@ Game.Drones = {
 	-- city defense cannons (Ryan, Dec 13): sit still and shoot piloted ships coming in
 	cannonHealth = { 200, 400, 650 },
 	cannonDamage = { 8, 14, 20 },
+	missChance = 0.25, -- drone and cannon shots that miss (Ryan, Dec 14)
 	cannonRange = { 300, 400, 500 },
 	cannonInterval = 1.6,
 	cannonRespawn = 900, -- 15-20 min (Ryan) -- only drones this tier and up shoot ships (lower tiers: players on foot only)

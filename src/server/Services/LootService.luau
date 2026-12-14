@@ -263,9 +263,6 @@ local function crateHold(crate: Crate): (any, number)
 		local hold = CargoGrid.new(0)
 		local ok = true
 		for _, c in crate.contents do
-			if c.id == "coins" then
-				continue -- paid out when opened, never in the grid
-			end
 			if CargoGrid.add(hold, rows, c.id, c.n, c.data) < c.n then
 				ok = false
 				break
@@ -319,15 +316,6 @@ local function onGrab(crate: Crate, player: Player)
 		local box = crate.model.PrimaryPart
 		if box then
 			pcall(S.Drones.alert, box.Position, player)
-		end
-	end
-	-- coins in the box go straight into your coins
-	for i = #crate.contents, 1, -1 do
-		local c = crate.contents[i]
-		if c.id == "coins" then
-			table.remove(crate.contents, i)
-			data.coins += c.n
-			Remotes.event("Notify"):FireClient(player, "+" .. c.n .. " coins!", "good")
 		end
 	end
 	crateHold(crate)
