@@ -108,8 +108,8 @@ for _, p in Paints.LIST do
 	Paints.byId[p.id] = p
 end
 
--- Chance per paint can for an animal print: 1 in 2,000,000.
-Paints.GROUP_CHANCE = 1 / 2000000
+-- Chance per paint can for an animal print: 1 in 500,000 (the rarest).
+Paints.GROUP_CHANCE = 1 / 500000 -- rarest tier (Ryan, Dec 14: 1 in 500k)
 -- Finishes you can actually find (Ryan, Dec 14: wanted chrome, matte and nebula looks):
 -- share of paint cans that hold one. Checked rarest first.
 Paints.FINISH_CHANCE = { nebula = 1 / 200000, metal = 0.005, gradient = 0.01, matte = 0.03 } -- rarer (Ryan)
