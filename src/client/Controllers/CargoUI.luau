@@ -138,6 +138,16 @@ local function nearCrate(): number?
 end
 local crateIndex: number? = nil
 
+-- the loot column only shows while you stand at the open box
+local function nearLootBox(l: any): boolean
+	local char = game:GetService("Players").LocalPlayer.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not hrp or typeof(l.pos) ~= "Vector3" then
+		return hrp ~= nil
+	end
+	return (hrp.Position - l.pos).Magnitude <= 30
+end
+
 local function holdOf(d: any, name: string): any
 	if name == "loot" then
 		local l = State.profile and State.profile.loot
@@ -662,7 +672,7 @@ function CargoUI.refresh()
 	local here = atStorage()
 	storageMode = here
 	crateIndex = nearCrate()
-	local visible = { bag = true, ship = nearShip(), vault = here, crate = crateIndex ~= nil, loot = p.loot ~= nil and #(p.loot.items or {}) > 0 }
+	local visible = { bag = true, ship = nearShip(), vault = here, crate = crateIndex ~= nil, loot = p.loot ~= nil and #(p.loot.items or {}) > 0 and nearLootBox(p.loot) }
 	local order = 0
 	local gridsWidth = 0
 	for _, name in COLUMN_ORDER do

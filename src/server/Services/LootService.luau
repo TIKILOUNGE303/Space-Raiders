@@ -376,8 +376,16 @@ function LootService.view(player: Player): any?
 	if not crate or not crates[crate.model] then
 		return nil
 	end
+	-- only while you're at the box (Ryan, Dec 14: it showed up at the storage bay)
+	local box = crate.model.PrimaryPart
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not box or (hrp and (hrp.CFrame.Position - box.CFrame.Position).Magnitude > 30) then
+		openFor[player] = nil
+		return nil
+	end
 	local hold, rows = crateHold(crate)
-	return { items = hold.items, rows = rows, label = (crate.opts and crate.opts.label) or "Loot Box" }
+	return { items = hold.items, rows = rows, label = (crate.opts and crate.opts.label) or "Loot Box", pos = (box :: BasePart).CFrame.Position }
 end
 
 -- After items move: an emptied box disappears (and refills later if it's an area crate).
