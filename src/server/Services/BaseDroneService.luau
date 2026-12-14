@@ -160,13 +160,39 @@ local function stationInfo(player: Player): any
 	return S.Station and S.Station.get(player)
 end
 
--- Somewhere in the air over the base to drift to.
+-- Somewhere to drift to (Ryan): over the deck, high above, below the station, or circling
+-- out past the edge.
 local function idleSpot(info: any): Vector3
 	local r = rng()
 	local ang = r:NextNumber(0, math.pi * 2)
-	local dist = r:NextNumber(20, 46) -- stay clear of the centre tower
 	local base = (info.cframe :: CFrame).Position
-	return base + Vector3.new(math.cos(ang) * dist, r:NextNumber(9, 16), math.sin(ang) * dist)
+	local zone = r:NextNumber()
+	local dist, y
+	if zone < 0.35 then
+		dist, y = r:NextNumber(20, 46), r:NextNumber(9, 16) -- over the deck
+	elseif zone < 0.55 then
+		dist, y = r:NextNumber(0, 60), r:NextNumber(26, 42) -- high above
+	elseif zone < 0.8 then
+		dist, y = r:NextNumber(8, 45), r:NextNumber(-30, -12) -- underneath
+	else
+		dist, y = r:NextNumber(60, 85), r:NextNumber(-8, 18) -- around the outside
+	end
+	return base + Vector3.new(math.cos(ang) * dist, y, math.sin(ang) * dist)
+end
+
+-- Fly to an idle spot; going between above and below the deck, loop out round the edge
+-- first instead of flying through the station.
+local function roam(bot: Bot, info: any, to: Vector3, secs: number?)
+	local base = (info.cframe :: CFrame).Position
+	local from = bot.model:GetPivot().Position
+	local fy, ty = from.Y - base.Y, to.Y - base.Y
+	if (fy > 3 and ty < -3) or (fy < -3 and ty > 3) then
+		local flat = Vector3.new(from.X - base.X, 0, from.Z - base.Z) + Vector3.new(to.X - base.X, 0, to.Z - base.Z)
+		local dir = if flat.Magnitude > 1 then flat.Unit else Vector3.new(1, 0, 0)
+		fly(bot, base + dir * 80 + Vector3.new(0, fy * 0.3, 0), rng():NextNumber(3, 4.5))
+		fly(bot, base + dir * 80 + Vector3.new(0, ty * 0.3, 0), 2)
+	end
+	fly(bot, to, secs or rng():NextNumber(3, 5))
 end
 
 -- Make sure the player's drones exist (they vanish when the station is rebuilt).
@@ -324,7 +350,7 @@ function BaseDroneService.unload(player: Player): (boolean, string)
 				if not s or not s.root or (s.root.Position - info.plate.Position).Magnitude > 70 then
 					break
 				end
-				fly(bot, s.root.Position + Vector3.new(0, 7, 0), B.cargo.flySeconds)
+				roam(bot, info, s.root.Position + Vector3.new(0, 7, 0), B.cargo.flySeconds)
 				local moved, left, toCrates, big = cargoTrip(player, data, squares)
 				noRoom, tooBig = left, big
 				if moved == 0 then
@@ -390,7 +416,7 @@ local function farmRun(player: Player, b: Bots, bot: Bot)
 	for i = 1, math.min(want, #ripe) do
 		local key = ripe[i]
 		local cf = info.farmPlots[tonumber(key) :: number] :: CFrame
-		fly(bot, cf.Position + Vector3.new(0, 6, 0), 1.6)
+		roam(bot, info, cf.Position + Vector3.new(0, 6, 0), 1.6)
 		local e = data.farm[key]
 		local seed = e and (Game.Farm.seeds :: any)[e.seed]
 		if seed and S.Farm.growth(e) >= 1 then
@@ -451,10 +477,10 @@ local function idle(player: Player, b: Bots, bot: Bot, isFarm: boolean)
 		end
 		local i = if #growing > 0 then growing[rng():NextInteger(1, #growing)] else rng():NextInteger(1, #info.farmPlots)
 		local cf = info.farmPlots[i] :: CFrame
-		fly(bot, cf.Position + Vector3.new(0, 5, 0), 2)
+		roam(bot, info, cf.Position + Vector3.new(0, 5, 0))
 		spray(bot, 4.5)
 	else
-		fly(bot, idleSpot(info), rng():NextNumber(2.5, 4))
+		roam(bot, info, idleSpot(info))
 		task.wait(rng():NextNumber(0.5, 2))
 	end
 	bot.busy = false
