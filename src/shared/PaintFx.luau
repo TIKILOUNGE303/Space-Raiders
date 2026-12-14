@@ -86,12 +86,25 @@ function PaintFx.apply(model: Model, colors: { [string]: string? }, mode: string
 							local dark
 							if fx.pattern == "stripes" then
 								dark = math.floor(t * 9) % 2 == 1
+							elseif fx.pattern == "grain" then
+								-- thin wavy wood bands in three shades
+								local band = math.floor(t * 26 + math.sin(p.Y * 0.7) * 1.5) % 3
+								dark = band == 0
+								if band == 1 then
+									d.Color = a:Lerp(b, 0.4)
+									continue
+								end
 							else
 								local h = math.sin(math.floor(p.X) * 12.9898 + math.floor(p.Y) * 78.233 + math.floor(p.Z) * 37.719) * 43758.5453
-								dark = (h - math.floor(h)) < 0.35
+								dark = (h - math.floor(h)) < (fx.spot or 0.35)
 							end
 							d.Color = if dark then b else a
 						end
+					elseif fx.kind == "metal" then
+						-- shiny metal: a soft fade plus a reflective finish
+						d.Color = a:Lerp(b, t * 0.35)
+						d.Material = Enum.Material.Foil
+						d.Reflectance = 0.35
 					elseif fx.kind == "rainbow" then
 						-- ships roll the colors along the hull; stations cycle the lights together
 						d:SetAttribute("FxRainbow", if mode == "ship" then t else 0)
