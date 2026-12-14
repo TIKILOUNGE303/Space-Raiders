@@ -40,7 +40,29 @@ end
 -- Joint collars (Ryan, Dec 13: parts looked like separate blocks): wherever two parts touch,
 -- a dark metal collar covers the seam so the ship reads as one connected body. One collar per
 -- touching face, about 70% of the shared area, straddling the seam.
-function ShipAssembler.addJoints(ship: Model, shipRoot: BasePart, design: any, origin: CFrame)
+-- A part model's visible box in grid space (min, max), from its mesh pieces (not the
+-- invisible bounds), so collars only cover where the models really meet.
+local function visibleBox(m: Model, origin: CFrame): (Vector3?, Vector3?)
+	local lo, hi = nil :: Vector3?, nil :: Vector3?
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 0.95 and d.Name ~= "PilotSeat" then
+			local cf = origin:ToObjectSpace(d.CFrame)
+			local h = d.Size / 2
+			for _, sx in { -1, 1 } do
+				for _, sy in { -1, 1 } do
+					for _, sz in { -1, 1 } do
+						local c = cf * Vector3.new(sx * h.X, sy * h.Y, sz * h.Z)
+						lo = if lo then lo:Min(c) else c
+						hi = if hi then hi:Max(c) else c
+					end
+				end
+			end
+		end
+	end
+	return lo, hi
+end
+
+function ShipAssembler.addJoints(ship: Model, shipRoot: BasePart, design: any, origin: CFrame, models: { [number]: Model }?)
 	local owner: { [number]: number } = {}
 	for i, p in design.parts do
 		local def = Parts.byId[p.id]
@@ -68,7 +90,7 @@ function ShipAssembler.addJoints(ship: Model, shipRoot: BasePart, design: any, o
 						local k = math.min(i, j) .. ":" .. math.max(i, j) .. ":" .. axis .. ":" .. plane
 						local c = contacts[k]
 						if not c then
-							c = { axis = axis, plane = plane, u0 = u, u1 = u, v0 = v, v1 = v }
+							c = { a = i, b = j, axis = axis, plane = plane, u0 = u, u1 = u, v0 = v, v1 = v }
 							contacts[k] = c
 						end
 						c.u0, c.u1 = math.min(c.u0, u), math.max(c.u1, u)
@@ -88,11 +110,52 @@ function ShipAssembler.addJoints(ship: Model, shipRoot: BasePart, design: any, o
 	local folder = Instance.new("Folder")
 	folder.Name = "Joints"
 	folder.Parent = ship
+	local boxes: { [number]: { Vector3 } } = {}
+	local function boxOf(i: number): { Vector3 }?
+		if boxes[i] then
+			return boxes[i]
+		end
+		local m = models and models[i]
+		if not m then
+			return nil
+		end
+		local lo, hi = visibleBox(m, origin)
+		if not lo or not hi then
+			return nil
+		end
+		boxes[i] = { lo, hi }
+		return boxes[i]
+	end
+	-- the two in-plane axes of a contact, as vector components
+	local function comps(axis: number, v: Vector3): (number, number)
+		if axis == 1 then
+			return v.Y, v.Z
+		elseif axis == 2 then
+			return v.X, v.Z
+		end
+		return v.X, v.Y
+	end
 	for _, c in contacts do
-		local du = (c.u1 - c.u0 + 1) * CELL * 0.55
-		local dv = (c.v1 - c.v0 + 1) * CELL * 0.55
-		local cu = (c.u0 + c.u1 + 1) / 2 * CELL
-		local cv = (c.v0 + c.v1 + 1) / 2 * CELL
+		-- start from the shared cells, then shrink to where both models really are (Ryan:
+		-- collars spanned more than needed), and inset a little more
+		local u0, u1 = c.u0 * CELL, (c.u1 + 1) * CELL
+		local v0, v1 = c.v0 * CELL, (c.v1 + 1) * CELL
+		for _, idx in { c.a, c.b } do
+			local bx = boxOf(idx)
+			if bx then
+				local lu, lv = comps(c.axis, bx[1])
+				local hu, hv = comps(c.axis, bx[2])
+				u0, u1 = math.max(u0, lu), math.min(u1, hu)
+				v0, v1 = math.max(v0, lv), math.min(v1, hv)
+			end
+		end
+		if u1 - u0 < 0.6 or v1 - v0 < 0.6 then
+			continue -- the models barely meet here: no collar
+		end
+		local du = (u1 - u0) * 0.8
+		local dv = (v1 - v0) * 0.8
+		local cu = (u0 + u1) / 2
+		local cv = (v0 + v1) / 2
 		local pl = c.plane * CELL
 		local pos, size
 		if c.axis == 1 then
@@ -144,6 +207,7 @@ function ShipAssembler.assemble(design: any, origin: CFrame): (Model, Seat?)
 
 	local seat: Seat? = nil
 	local colors = design.colors or {}
+	local models: { [number]: Model } = {}
 	for i, p in design.parts do
 		local def = Parts.byId[p.id]
 		if def then
@@ -156,6 +220,7 @@ function ShipAssembler.assemble(design: any, origin: CFrame): (Model, Seat?)
 			w.Part1 = root
 			w.Parent = root
 			m.Parent = ship
+			models[i] = m
 			local s = m:FindFirstChild("PilotSeat")
 			if s and s:IsA("Seat") then
 				seat = s
@@ -163,7 +228,7 @@ function ShipAssembler.assemble(design: any, origin: CFrame): (Model, Seat?)
 		end
 	end
 
-	pcall(ShipAssembler.addJoints, ship, shipRoot, design, origin)
+	pcall(ShipAssembler.addJoints, ship, shipRoot, design, origin, models)
 
 	-- Flight controllers live on the root. The pilot's client drives them.
 	local att = Instance.new("Attachment")
