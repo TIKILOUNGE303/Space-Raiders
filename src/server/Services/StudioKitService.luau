@@ -40,6 +40,12 @@ function StudioKit.give(S: any, player: Player): (boolean, string)
 		end
 	end
 	-- every pattern overlay to try
+	-- plain paint-can colors too, so a pink Zebra ship can be tested
+	for _, hex in Items.RARE_PAINTS do
+		if not table.find(data.paints, hex) then
+			table.insert(data.paints, hex)
+		end
+	end
 	data.patterns = data.patterns or {}
 	for _, p in require(Config:WaitForChild("Patterns")).LIST do
 		if not table.find(data.patterns, p.key) then
@@ -51,7 +57,7 @@ function StudioKit.give(S: any, player: Player): (boolean, string)
 		data.gear.tiers.blaster = math.max(data.gear.tiers.blaster or 1, 2)
 	end
 	S.Data.push(player)
-	return true, "Test kit: +5000 coins, +300 crystals, level 5, materials, seeds, a found part, Blueprints, all special paints and a Tier 2 blaster."
+	return true, "Test kit: +5000 coins, +300 crystals, level 5, materials, seeds, a found part, Blueprints, all can colors, special paints and a Tier 2 blaster."
 end
 
 function StudioKit.init(S: any)
