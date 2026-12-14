@@ -33,6 +33,38 @@ test("small safe vault (5 wide) and a bigger Storage Bay (8 wide)", function()
 	assert(bayMax >= 80 and bayMax <= 120, "bay is bigger but not huge (got " .. bayMax .. ")")
 end)
 
+test("a huge old vault repacks fast (Ryan's save stalled loading, Dec 14)", function()
+	local ids = {}
+	for id, def in Items.byId do
+		if def.w and def.h and def.stack then
+			table.insert(ids, id)
+		end
+	end
+	table.sort(ids)
+	local v = CargoGrid.new(0, 10)
+	local i = 0
+	while CargoGrid.usedCells(v) < 600 and i < 2000 do
+		i += 1
+		CargoGrid.add(v, 80, ids[(i * 7) % #ids + 1], 1)
+	end
+	local t = os.clock()
+	local old = v.items
+	local nv = CargoGrid.new(0, 5)
+	local bay = CargoGrid.new(0, 8)
+	for _, e in old do
+		local n = e.n - CargoGrid.add(nv, 4, e.id, e.n, e.data)
+		if n > 0 then
+			n -= CargoGrid.add(bay, 10, e.id, n, e.data)
+		end
+		if n > 0 then
+			n -= CargoGrid.add(nv, 404, e.id, n, e.data)
+		end
+		assert(n == 0, "nothing lost: " .. e.id)
+	end
+	local secs = os.clock() - t
+	assert(secs < 3, "repack took " .. secs .. " s for " .. #old .. " items")
+end)
+
 test("part catalog", function()
 	assert(#Parts.list >= 60, "expected many parts")
 	local t1, t6 = Parts.byId.single_t1, Parts.byId.single_t6

@@ -77,11 +77,7 @@ function HUD.init()
 			(HUD.onCargo :: () -> ())()
 		end
 	end)
-	Kit.button("Ship Builder  [B]", { Size = UDim2.new(0, 170, 0, 40), LayoutOrder = 2, Parent = menu }, function()
-		if HUD.onBuilder then
-			(HUD.onBuilder :: () -> ())()
-		end
-	end)
+	-- no Ship Builder button or B key: it opens only from the hangar's builder console (Ryan, Dec 14)
 	Kit.button("Gear", { Size = UDim2.new(0, 170, 0, 40), LayoutOrder = 3, Parent = menu }, function()
 		if HUD.onGear then
 			(HUD.onGear :: () -> ())()
@@ -179,8 +175,6 @@ function HUD.init()
 		end
 		if input.KeyCode == Enum.KeyCode.C and HUD.onCargo then
 			(HUD.onCargo :: () -> ())()
-		elseif input.KeyCode == Enum.KeyCode.B and HUD.onBuilder then
-			(HUD.onBuilder :: () -> ())()
 		end
 	end)
 end

@@ -48,16 +48,11 @@ local function cellsUsed(hold: Hold, rows: number, ignore: number?): { [number]:
 	return used
 end
 
-function CargoGrid.fits(hold: Hold, rows: number, id: string, x: number, y: number, r: number, ignore: number?): boolean
-	local def = Items.byId[id]
-	if not def then
-		return false
-	end
+local function fitsUsed(hold: Hold, rows: number, def: Items.ItemDef, x: number, y: number, r: number, used: { [number]: boolean }): boolean
 	local w, h = CargoGrid.size(def, r)
 	if x < 0 or y < 0 or x + w > CargoGrid.width(hold) or y + h > rows then
 		return false
 	end
-	local used = cellsUsed(hold, rows, ignore)
 	for dx = 0, w - 1 do
 		for dy = 0, h - 1 do
 			if used[(x + dx) + (y + dy) * 100] then
@@ -68,17 +63,28 @@ function CargoGrid.fits(hold: Hold, rows: number, id: string, x: number, y: numb
 	return true
 end
 
+function CargoGrid.fits(hold: Hold, rows: number, id: string, x: number, y: number, r: number, ignore: number?): boolean
+	local def = Items.byId[id]
+	if not def then
+		return false
+	end
+	return fitsUsed(hold, rows, def, x, y, r, cellsUsed(hold, rows, ignore))
+end
+
 -- First free spot, scanning rows top to bottom. Tries both rotations.
+-- (Works out the used cells once: big vaults used to take so long to repack that the
+-- server gave up loading the save, Ryan, Dec 14.)
 function CargoGrid.findSpot(hold: Hold, rows: number, id: string): (number?, number?, number?)
 	local def = Items.byId[id]
 	if not def then
 		return nil, nil, nil
 	end
+	local used = cellsUsed(hold, rows)
 	local maxR = if def.w == def.h then 0 else 1
 	for y = 0, rows - 1 do
 		for x = 0, CargoGrid.width(hold) - 1 do
 			for r = 0, maxR do
-				if CargoGrid.fits(hold, rows, id, x, y, r) then
+				if fitsUsed(hold, rows, def, x, y, r, used) then
 					return x, y, r
 				end
 			end

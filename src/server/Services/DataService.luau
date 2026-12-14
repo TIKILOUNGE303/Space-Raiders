@@ -200,8 +200,9 @@ function DataService.load(player: Player): any
 				if n > 0 then
 					n -= CargoGrid.add(data.bay, brows, e.id, n, e.data)
 				end
-				while n > 0 and extraRows < 200 do
-					extraRows += 1
+				if n > 0 then
+					-- nothing is ever lost: it goes in a taller vault (it shrinks back once emptied)
+					extraRows = 400
 					n -= CargoGrid.add(data.vault, vrows + extraRows, e.id, n, e.data)
 				end
 			end
