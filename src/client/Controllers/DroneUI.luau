@@ -10,6 +10,7 @@ local Game = require(Config:WaitForChild("Game"))
 local Kit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Kit"))
 local State = require(script.Parent:WaitForChild("State"))
 local Toast = require(script.Parent:WaitForChild("Toast"))
+local Picture = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Picture"))
 
 local DroneUI = {}
 local T = Kit.Theme
@@ -29,9 +30,12 @@ local function act(action: string)
 	task.delay(0.3, DroneUI.refresh)
 end
 
-local function card(order: number, title: string, lines: { string }, buttons: { Btn })
+local function card(order: number, title: string, lines: { string }, buttons: { Btn }, pic: { names: { string }, glow: Color3, label: string }?)
 	local c = Kit.panel({ Size = UDim2.new(1, 0, 0, 150), LayoutOrder = order, Parent = body })
 	Kit.padding(10).Parent = c
+	if pic then
+		Picture.tile(pic.names, c, { size = 96, position = UDim2.new(1, -96, 0, 4), glow = pic.glow, label = pic.label, yaw = math.pi })
+	end
 	Kit.label(title, { Size = UDim2.new(1, 0, 0, 26), Font = T.bold, TextSize = 20, TextScaled = false, TextXAlignment = Enum.TextXAlignment.Left, Parent = c })
 	for i, l in lines do
 		Kit.label(l, {
@@ -77,7 +81,7 @@ function DroneUI.refresh()
 	card(1, "Cargo Drone   Level " .. cargo, {
 		"Carries " .. B.cargo.squares[cargo] .. " squares per trip from your parked ship.",
 		if nextCost then "Next level: " .. B.cargo.squares[cargo + 1] .. " squares per trip." else "Fastest drone there is!",
-	}, cBtns)
+	}, cBtns, { names = { "Drone_Cargo_T" .. cargo, "Drone_Guardian_T1" }, glow = Color3.fromRGB(255, 205, 80), label = "Cargo Drone" })
 	-- Farm Drone
 	local fBtns: { Btn } = {}
 	local fCost = B.farm.cost[farm + 1]
@@ -86,7 +90,7 @@ function DroneUI.refresh()
 		card(2, "Farm Drone   Not built", {
 			"Picks ripe plants on its own and takes them to your Storage Bay.",
 			"Needs a Farm. Waters your plants too!",
-		}, fBtns)
+		}, fBtns, { names = { "Drone_Farm_T1", "Drone_Guardian_T1" }, glow = Color3.fromRGB(120, 230, 120), label = "Farm Drone" })
 	else
 		table.insert(fBtns, { text = if fCost then "Upgrade (" .. fCost .. " coins)" else "Max level", action = "upgradeFarm" })
 		if farm >= B.farm.autoSellLevel then
@@ -95,7 +99,7 @@ function DroneUI.refresh()
 		card(2, "Farm Drone   Level " .. farm, {
 			"Picks up to " .. B.farm.plants[farm] .. " ripe plants every " .. B.farm.every[farm] .. " seconds.",
 			if farm >= B.farm.autoSellLevel then "Can sell plants for you (auto-sell)." else "Level " .. B.farm.autoSellLevel .. " can sell plants for you.",
-		}, fBtns)
+		}, fBtns, { names = { "Drone_Farm_T" .. farm, "Drone_Guardian_T1" }, glow = Color3.fromRGB(120, 230, 120), label = "Farm Drone" })
 	end
 end
 

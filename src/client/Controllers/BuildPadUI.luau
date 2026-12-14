@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local StationConfig = require(Shared:WaitForChild("Config"):WaitForChild("Station"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Kit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Kit"))
+local Picture = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Picture"))
 local State = require(script.Parent:WaitForChild("State"))
 local Toast = require(script.Parent:WaitForChild("Toast"))
 
@@ -54,11 +55,12 @@ local function refresh()
 			LayoutOrder = if c.ok then i else 100 + i,
 			Parent = list,
 		}, { Kit.corner(8) })
-		Kit.label(def.name, { Position = UDim2.new(0, 12, 0, 6), Size = UDim2.new(0.6, 0, 0, 24), Font = T.bold, TextSize = 18, TextColor3 = if c.ok then T.text else T.dim, Parent = row })
-		Kit.label(def.desc[1], { Position = UDim2.new(0, 12, 0, 32), Size = UDim2.new(0.6, 0, 0, 18), TextSize = 13, TextColor3 = T.dim, Parent = row })
+		Picture.tile(Picture.moduleNames(c.id, "SP", 1), row, { size = 62, position = UDim2.new(0, 6, 0, 6), glow = if c.ok then Color3.fromRGB(120, 230, 140) else T.dim, label = def.name })
+		Kit.label(def.name, { Position = UDim2.new(0, 78, 0, 6), Size = UDim2.new(0.6, -70, 0, 24), Font = T.bold, TextSize = 18, TextColor3 = if c.ok then T.text else T.dim, Parent = row })
+		Kit.label(def.desc[1], { Position = UDim2.new(0, 78, 0, 32), Size = UDim2.new(0.6, -70, 0, 18), TextSize = 13, TextColor3 = T.dim, Parent = row })
 		Kit.label(if c.ok then (if c.cost > 0 then c.cost .. " coins" else "Free") else c.reason, {
-			Position = UDim2.new(0, 12, 0, 52),
-			Size = UDim2.new(0.6, 0, 0, 18),
+			Position = UDim2.new(0, 78, 0, 52),
+			Size = UDim2.new(0.6, -70, 0, 18),
 			TextSize = 13,
 			TextColor3 = if c.ok then T.gold else Color3.fromRGB(255, 140, 140),
 			Parent = row,

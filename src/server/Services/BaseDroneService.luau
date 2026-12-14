@@ -114,7 +114,11 @@ local function makeModel(kind: string, level: number, parent: Instance, at: CFra
 end
 
 -- Fly a drone to `to` over `secs` (it turns to face where it's going) and wait for it.
+-- every flight takes 25% longer = 20% slower (Ryan, Dec 14)
+local SLOW = 1.25
+
 local function fly(bot: Bot, to: Vector3, secs: number)
+	secs *= SLOW
 	local from = bot.model:GetPivot()
 	local look = to - from.Position
 	local target = if Vector3.new(look.X, 0, look.Z).Magnitude > 0.5 then CFrame.lookAt(to, to + Vector3.new(look.X, 0, look.Z)) else CFrame.new(to) * from.Rotation

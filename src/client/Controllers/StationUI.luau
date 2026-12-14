@@ -10,6 +10,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Kit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Kit"))
 local State = require(script.Parent:WaitForChild("State"))
 local Toast = require(script.Parent:WaitForChild("Toast"))
+local Picture = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Picture"))
 
 local StationUI = {}
 StationUI.onPaint = nil :: ((moduleId: string?) -> ())?
@@ -56,7 +57,9 @@ local function refresh()
 		local tier = StationConfig.tier(d.station, id)
 		local row = Kit.panel({ Size = UDim2.new(1, -8, 0, 96), LayoutOrder = i, BackgroundColor3 = T.panel2, Parent = list })
 		Kit.corner(10).Parent = row
-		Kit.label(def.name, { Position = UDim2.new(0, 12, 0, 8), Size = UDim2.new(0.5, 0, 0, 22), Font = T.bold, TextSize = 18, TextColor3 = T.edge, Parent = row })
+		local line = if tier > 0 then StationConfig.lineOf(StationConfig.module(d.station, id)).code else "SP"
+		Picture.tile(Picture.moduleNames(id, line, tier), row, { size = 80, position = UDim2.new(0, 8, 0, 8), glow = if tier == 0 then T.dim else T.gold, label = def.name })
+		Kit.label(def.name, { Position = UDim2.new(0, 100, 0, 8), Size = UDim2.new(0.5, -90, 0, 22), Font = T.bold, TextSize = 18, TextColor3 = T.edge, Parent = row })
 		Kit.label(if tier == 0 then "Not built" else "Tier " .. tier .. " / " .. def.maxTier, {
 			Position = UDim2.new(0.5, 0, 0, 8),
 			Size = UDim2.new(0.5, -12, 0, 22),
@@ -67,8 +70,8 @@ local function refresh()
 		})
 		local now = if tier > 0 then "Now: " .. def.desc[tier] else "Not built yet"
 		local nextText = if tier < def.maxTier then "   Next: " .. def.desc[tier + 1] else "   (max)"
-		Kit.label(now .. nextText, { Position = UDim2.new(0, 12, 0, 32), Size = UDim2.new(1, -24, 0, 18), TextSize = 13, TextColor3 = T.dim, TextWrapped = true, Parent = row })
-		local buttons = Kit.new("Frame", { Position = UDim2.new(0, 12, 0, 54), Size = UDim2.new(1, -24, 0, 36), BackgroundTransparency = 1, Parent = row }, {
+		Kit.label(now .. nextText, { Position = UDim2.new(0, 100, 0, 32), Size = UDim2.new(1, -112, 0, 18), TextSize = 13, TextColor3 = T.dim, TextWrapped = true, Parent = row })
+		local buttons = Kit.new("Frame", { Position = UDim2.new(0, 100, 0, 54), Size = UDim2.new(1, -112, 0, 36), BackgroundTransparency = 1, Parent = row }, {
 			Kit.list(Enum.FillDirection.Horizontal, 8),
 		})
 		local ok, cost, why = StationConfig.nextStep(d.station, id, d.level)
