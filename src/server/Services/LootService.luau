@@ -560,10 +560,11 @@ function LootService.init(services: any)
 	end)
 	-- loose crates: the belt and the far field each keep their own number of crates
 	task.spawn(function()
-		local spots = S.World.lootSpots
-		local fields = S.World.lootField or {}
 		local caps: { [string]: number } = { belt = Game.World.maxCrates, far = Game.World.farCrates or 0 }
 		while true do
+			-- read fresh each time: the world is built in the background after players join
+			local spots = S.World.lootSpots or {}
+			local fields = S.World.lootField or {}
 			local active: { [string]: number }, free: { [string]: { number } } = { belt = 0, far = 0 }, { belt = {}, far = {} }
 			for i = 1, #spots do
 				local f = fields[i] or "belt"
