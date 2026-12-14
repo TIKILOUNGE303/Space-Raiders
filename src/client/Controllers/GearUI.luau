@@ -13,6 +13,8 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Kit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Kit"))
 local State = require(script.Parent:WaitForChild("State"))
 local Toast = require(script.Parent:WaitForChild("Toast"))
+local WorldArt = require(Shared:WaitForChild("WorldArt"))
+local ItemIcons = require(Shared:WaitForChild("ItemIcons"))
 
 local GearUI = {}
 local T = Kit.Theme
@@ -32,6 +34,49 @@ local function clear(f: Instance)
 		if c:IsA("GuiObject") then
 			c:Destroy()
 		end
+	end
+end
+
+-- A picture of the gear at a tier, like the Market's part pictures (Ryan, Dec 14): the
+-- imported 3D model when there is one, else its icon, else a colored tile with its name.
+local function gearPicture(def: Gear.GearDef, tier: number, parent: GuiObject)
+	local glow = Util.color(Gear.TIER_GLOW[math.clamp(tier, 1, 6)])
+	local tile = Kit.new("Frame", {
+		Size = UDim2.new(0, 80, 0, 80),
+		Position = UDim2.new(0, 6, 0, 6),
+		BackgroundColor3 = glow:Lerp(Color3.new(0, 0, 0), 0.75),
+		BorderSizePixel = 0,
+		Parent = parent,
+	}, { Kit.corner(8), Kit.stroke(glow, 2, 0) })
+	local art = def.art and WorldArt.clone(def.art .. "_T" .. math.clamp(tier, 1, 6))
+	if art then
+		local ok = pcall(function()
+			WorldArt.paint(art, { main = Color3.fromRGB(225, 230, 238), accent = glow, trim = Color3.fromRGB(38, 42, 50) })
+			local vp = Instance.new("ViewportFrame")
+			vp.Size = UDim2.new(1, -4, 1, -4)
+			vp.Position = UDim2.new(0, 2, 0, 2)
+			vp.BackgroundTransparency = 1
+			vp.Ambient = Color3.fromRGB(170, 175, 190)
+			vp.LightDirection = Vector3.new(-1, -2, -1)
+			vp.Parent = tile
+			art:PivotTo(CFrame.new())
+			art.Parent = vp
+			local cf, size = art:GetBoundingBox()
+			local cam = Instance.new("Camera")
+			cam.FieldOfView = 40
+			cam.CFrame = CFrame.lookAt(cf.Position + Vector3.new(1, 0.6, -1).Unit * (math.max(size.X, size.Y, size.Z) * 1.6 + 0.5), cf.Position)
+			cam.Parent = vp
+			vp.CurrentCamera = cam
+		end)
+		if ok then
+			return
+		end
+	end
+	local icon = ItemIcons.get(def.id)
+	if icon then
+		Kit.new("ImageLabel", { Image = icon, BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit, Size = UDim2.new(1, -8, 1, -8), Position = UDim2.new(0, 4, 0, 4), Parent = tile })
+	else
+		Kit.label(def.name, { Size = UDim2.new(1, -6, 1, -6), Position = UDim2.new(0, 3, 0, 3), TextWrapped = true, TextSize = 13, Font = T.bold, TextColor3 = glow, Parent = tile })
 	end
 end
 
@@ -99,8 +144,9 @@ local function refresh()
 		local row = Kit.panel({ Size = UDim2.new(1, -8, 0, 92), LayoutOrder = order, BackgroundColor3 = T.panel2, Parent = list })
 		Kit.corner(8).Parent = row
 		local kindText = if def.kind == "weapon" then "Weapon" elseif def.kind == "gadget" then "Gadget" elseif def.id == "boots" then "Always worn" else "Booster pack (always worn)"
-		Kit.label(def.name .. (if tier > 0 then "  T" .. tier else "") .. "   " .. kindText, { Position = UDim2.new(0, 10, 0, 4), Size = UDim2.new(1, -250, 0, 24), Font = T.bold, TextSize = 15, TextWrapped = true, Parent = row })
-		Kit.label(def.desc .. "  " .. statLine(def.id, math.max(1, tier)), { Position = UDim2.new(0, 10, 0, 28), Size = UDim2.new(1, -250, 0, 58), TextSize = 12, TextWrapped = true, TextColor3 = T.dim, TextYAlignment = Enum.TextYAlignment.Top, Parent = row })
+		gearPicture(def, math.max(1, tier), row)
+		Kit.label(def.name .. (if tier > 0 then "  T" .. tier else "") .. "   " .. kindText, { Position = UDim2.new(0, 96, 0, 4), Size = UDim2.new(1, -336, 0, 24), Font = T.bold, TextSize = 15, TextWrapped = true, Parent = row })
+		Kit.label(def.desc .. "  " .. statLine(def.id, math.max(1, tier)), { Position = UDim2.new(0, 96, 0, 28), Size = UDim2.new(1, -336, 0, 58), TextSize = 12, TextWrapped = true, TextColor3 = T.dim, TextYAlignment = Enum.TextYAlignment.Top, Parent = row })
 		local bx = 0
 		local function btn(text: string, color: Color3, fn: () -> ())
 			Kit.button(text, { Position = UDim2.new(1, -118 - bx, 0, 6), Size = UDim2.new(0, 112, 0, 38), TextSize = 13, TextWrapped = true, BackgroundColor3 = color, Parent = row }, fn)

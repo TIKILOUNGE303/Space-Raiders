@@ -13,6 +13,8 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Kit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Kit"))
 local State = require(script.Parent:WaitForChild("State"))
 local Toast = require(script.Parent:WaitForChild("Toast"))
+local ItemIcons = require(Shared:WaitForChild("ItemIcons"))
+local Util = require(Shared:WaitForChild("Util"))
 
 local WorkshopUI = {}
 local T = Kit.Theme
@@ -67,19 +69,33 @@ local function refresh()
 	local c = counts(d)
 	clear(craftList)
 	for i, key in Items.MATERIAL_KEYS do
-		local row = Kit.new("Frame", { Size = UDim2.new(1, -8, 0, 44), BackgroundTransparency = 1, LayoutOrder = i, Parent = craftList })
+		local row = Kit.new("Frame", { Size = UDim2.new(1, -8, 0, 60), BackgroundTransparency = 1, LayoutOrder = i, Parent = craftList })
 		local base = Items.byId[key .. "_1"] :: Items.ItemDef
-		Kit.label(string.format("%s   %d / %d / %d", base.name, c[key .. "_1"] or 0, c[key .. "_2"] or 0, c[key .. "_3"] or 0), {
-			Size = UDim2.new(0.42, 0, 1, 0),
-			TextSize = 14,
-			TextWrapped = true,
-			Parent = row,
-		})
+		Kit.label(base.name, { Size = UDim2.new(0.42, 0, 0, 16), TextSize = 13, Font = T.bold, TextXAlignment = Enum.TextXAlignment.Left, Parent = row })
+		-- a picture of each tier with how many you have, like the Market (Ryan, Dec 14)
+		for t = 1, 3 do
+			local def = Items.byId[key .. "_" .. t]
+			local color = if def then Util.color(def.color) else T.dim
+			local tile = Kit.new("Frame", {
+				Size = UDim2.new(0, 40, 0, 40),
+				Position = UDim2.new(0, (t - 1) * 46, 0, 18),
+				BackgroundColor3 = color:Lerp(Color3.new(0, 0, 0), 0.6),
+				BorderSizePixel = 0,
+				Parent = row,
+			}, { Kit.corner(6), Kit.stroke(color, 1.5, 0) })
+			local icon = ItemIcons.get(key .. "_" .. t)
+			if icon then
+				Kit.new("ImageLabel", { Image = icon, BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit, Size = UDim2.new(1, -4, 1, -4), Position = UDim2.new(0, 2, 0, 2), Parent = tile })
+			else
+				Kit.label("T" .. t, { Size = UDim2.fromScale(1, 0.6), TextSize = 12, Font = T.bold, Parent = tile })
+			end
+			Kit.label("x" .. (c[key .. "_" .. t] or 0), { Size = UDim2.new(1, -3, 0, 14), Position = UDim2.new(0, 0, 1, -15), TextXAlignment = Enum.TextXAlignment.Right, TextSize = 12, Font = T.bold, Parent = tile })
+		end
 		for t = 1, 2 do
 			local can = (c[key .. "_" .. t] or 0) >= ratio
 			Kit.button(string.format("%d into 1 %s", ratio, if t == 1 then "Refined" else "Advanced"), {
-				Size = UDim2.new(0.28, -6, 0, 40),
-				Position = UDim2.new(0.42 + (t - 1) * 0.29, 0, 0, 2),
+				Size = UDim2.new(0.28, -6, 0, 44),
+				Position = UDim2.new(0.42 + (t - 1) * 0.29, 0, 0, 14),
 				TextSize = 13,
 				BackgroundColor3 = if can then Color3.fromRGB(20, 60, 90) else Color3.fromRGB(40, 40, 46),
 				Parent = row,
