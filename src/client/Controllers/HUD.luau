@@ -162,8 +162,12 @@ function HUD.init()
 		local total = (p.backpackRows or p.cargoRows or 4) * 5
 		cargoBtn.Text = string.format("Bag %d/%d  [C]", used, total)
 		cargoBtn.TextColor3 = if used >= total then T.bad elseif used >= total * 0.75 then T.warn else T.text
-		if p.canSave == false then
-			level.Text ..= "  (not saving)"
+		if p.loadError then
+			level.Text = "Your save couldn't load (it is safe, not saving now): " .. tostring(p.loadError)
+			level.TextWrapped = true
+		elseif p.canSave == false then
+			level.Text ..= if p.upgradeError then "  (not saving: " .. tostring(p.upgradeError) .. ")" else "  (not saving)"
+			level.TextWrapped = p.upgradeError ~= nil
 		end
 	end
 	State.changed:Connect(refresh)

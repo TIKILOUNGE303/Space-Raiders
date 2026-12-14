@@ -161,6 +161,8 @@ function DataService.load(player: Player): any
 		local ok, err = pcall(fn)
 		if not ok then
 			migrateOk = false
+			DataService.upgradeError = DataService.upgradeError or {}
+			DataService.upgradeError[player] = name .. ": " .. string.sub(tostring(err), 1, 140)
 			warn("[Data] upgrade step '" .. name .. "' failed for " .. player.Name .. ": " .. tostring(err))
 		end
 	end
@@ -241,6 +243,17 @@ function DataService.load(player: Player): any
 	return data
 end
 
+-- Loading the real save failed outright: play this session on a fresh copy that never
+-- saves, so the player isn't stuck and the stored save stays untouched. `why` is shown.
+DataService.loadError = {} :: { [Player]: string }
+DataService.upgradeError = {} :: { [Player]: string }
+function DataService.fallback(player: Player, why: string): any
+	local data = DataService.defaults()
+	profiles[player] = { data = data, canSave = false, dirty = false }
+	DataService.loadError[player] = why
+	return data
+end
+
 function DataService.get(player: Player): any
 	local p = profiles[player]
 	return p and p.data
@@ -263,6 +276,7 @@ end
 function DataService.release(player: Player)
 	DataService.save(player)
 	profiles[player] = nil
+	DataService.loadError[player] = nil
 end
 
 -- Derived numbers the client needs alongside the raw save.
@@ -380,6 +394,8 @@ function DataService.push(player: Player)
 		bayRows = DataService.bayRows(data),
 		designSlots = DataService.designSlots(data),
 		canSave = profiles[player] and profiles[player].canSave,
+		loadError = DataService.loadError[player],
+		upgradeError = DataService.upgradeError and DataService.upgradeError[player],
 		loot = if DataService.extra then (DataService.extra(player) or {}).loot else nil,
 	})
 end

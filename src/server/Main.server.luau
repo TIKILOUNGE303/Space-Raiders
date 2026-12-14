@@ -173,11 +173,16 @@ local function onPlayerAdded(player: Player)
 		onCharacter(player, character)
 	end)
 	local data
+	local t0 = os.clock()
 	local ok, err = pcall(function()
 		data = S.Data.load(player)
 	end)
-	if not ok then
+	print(string.format("[Server] loaded %s in %.2f s", player.Name, os.clock() - t0))
+	if not ok or not data then
 		warn("[Server] loading data failed: " .. tostring(err))
+		-- never leave the player stuck on "Loading your save...": play on a copy that
+		-- doesn't save (the real save is left alone) and show why
+		data = S.Data.fallback(player, string.sub(tostring(err), 1, 160))
 	end
 	if not player.Parent then
 		return
