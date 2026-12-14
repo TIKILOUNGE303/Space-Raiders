@@ -10,6 +10,7 @@ local Patterns = {}
 export type Pattern = { key: string, name: string, group: string }
 
 Patterns.LIST = {
+	{ key = "Founder", name = "Founder Stars", group = "founder" },
 	{ key = "Stripes", name = "Stripes", group = "basic" },
 	{ key = "Checker", name = "Checker", group = "basic" },
 	{ key = "Zebra", name = "Zebra", group = "animal" },
@@ -81,7 +82,13 @@ Patterns.RARE_CHANCE = 1 / 15000
 Patterns.FREE = { "Stripes", "Checker" }
 
 -- How far apart the pattern repeats on a part, in studs.
-Patterns.TILE = { basic = 8, animal = 10, camo = 14 }
+Patterns.TILE = { basic = 8, animal = 10, camo = 14, founder = 10 }
+
+-- FOUNDER (Ryan, Dec 14): the star pattern is given to everyone who plays while this is true
+-- (the play test). Set it to false after the test: players who got it keep it forever, and it
+-- is never in Pattern Cans.
+Patterns.FOUNDER = "Founder"
+Patterns.FOUNDER_OPEN = true
 
 -- How dark the pattern shades the base color (0 = black, 1 = no change).
 Patterns.SHADE = 0.5
@@ -97,7 +104,7 @@ end
 function Patterns.roll(rng: Random): string
 	local pool = {}
 	for _, p in Patterns.LIST do
-		if not table.find(Patterns.FREE, p.key) and not table.find(Patterns.RARE, p.key) then
+		if not table.find(Patterns.FREE, p.key) and not table.find(Patterns.RARE, p.key) and p.key ~= Patterns.FOUNDER then
 			table.insert(pool, p.key)
 		end
 	end

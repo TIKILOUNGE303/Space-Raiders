@@ -11,6 +11,7 @@ local Config = Shared:WaitForChild("Config")
 local Items = require(Config:WaitForChild("Items"))
 local Parts = require(Config:WaitForChild("Parts"))
 local Game = require(Config:WaitForChild("Game"))
+local Patterns = require(Config:WaitForChild("Patterns"))
 local StationConfig = require(Config:WaitForChild("Station"))
 local Gear = require(Config:WaitForChild("Gear"))
 local CargoGrid = require(Shared:WaitForChild("CargoGrid"))
@@ -164,6 +165,13 @@ function DataService.load(player: Player): any
 	data.vault.width = Game.Progress.vaultWidth
 	StationConfig.migrate(data.station)
 	DataService.migrateChips(data)
+	-- Founder stars for everyone who plays during the test, kept forever
+	if Patterns.FOUNDER_OPEN then
+		data.patterns = data.patterns or {}
+		if not table.find(data.patterns, Patterns.FOUNDER) then
+			table.insert(data.patterns, Patterns.FOUNDER)
+		end
+	end
 	-- players from before the guide existed don't need it
 	if type(data.tut) ~= "table" then
 		data.tut = { done = (data.level or 1) > 1 or (data.xp or 0) > 0 }

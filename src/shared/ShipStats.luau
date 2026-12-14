@@ -43,6 +43,7 @@ function ShipStats.compute(design: any, cargoMass: number?): Stats
 	local mass, thrust, supply, draw = 0, 0, 0, 0
 	local health, shield, damage, extraCargo = 0, 0, 0, 0
 	local count = 0
+	local shieldList: { number } = {}
 	local hasCockpit, hasEngine = false, false
 	local tierThrust = 0 -- sum of engine thrust x tier
 	local tierThrust2 = 0 -- sum of engine thrust x tier x tier (better engines weigh more)
@@ -54,7 +55,9 @@ function ShipStats.compute(design: any, cargoMass: number?): Stats
 			mass += def.mass
 			thrust += def.thrust
 			health += def.health
-			shield += def.shield
+			if def.shield > 0 then
+				table.insert(shieldList, def.shield)
+			end
 			damage += def.damage
 			extraCargo += def.cargo
 			if def.power > 0 then
@@ -182,6 +185,15 @@ function ShipStats.compute(design: any, cargoMass: number?): Stats
 	local handlingLevel = if handling < 0.9 then "heavy" elseif handling < 1.1 then "steady" else "nimble"
 	local handlingFill = math.clamp((handling - H.min) / (H.max - H.min), 0, 1)
 
+	-- shields stack with less each time (Ryan): strongest counts fully, then +50%, +25%... so
+	-- 2 = 1.5x, 3 = 1.75x, capped at 2x with 6; more than 6 add nothing
+	table.sort(shieldList, function(x, y)
+		return x > y
+	end)
+	for i, v in shieldList do
+		shield += v * (Game.ShieldStack[i] or 0)
+	end
+	shield = math.floor(shield)
 	return {
 		mass = mass,
 		thrust = thrust,

@@ -527,6 +527,10 @@ function GearService.use(player: Player, id: any, aim: any): (boolean, string?)
 		ff.Visible = true
 		ff.Parent = char
 		Debris:AddItem(ff, st.seconds[tier])
+		-- so the shield bar can show time left and when it's ready again (Ryan)
+		local now = workspace:GetServerTimeNow()
+		char:SetAttribute("BubbleUntil", now + st.seconds[tier])
+		char:SetAttribute("BubbleReady", now + st.cooldown[tier])
 		return true, "shield"
 	elseif id == "scanner" then
 		-- highlights happen on your screen; the server only keeps the cooldown

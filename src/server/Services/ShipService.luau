@@ -574,15 +574,15 @@ function ShipService.launch(player: Player, slot: number, buyMissing: boolean?):
 	return true, "Launched " .. design.name .. "! Fly with the stick or W A S D. Up: Space. Down: Q. Get out: F."
 end
 
--- Shields recharge 4 s after the last hit, filling up in about 8 s.
+-- Shields slowly refill after 10 s with no hits (Ryan), so a damaged ship can still fight.
 local function rechargeShields(dt: number)
 	for _, info in ships do
 		local m = info.model
 		local maxS = m:GetAttribute("MaxShield") :: number? or 0
 		local cur = m:GetAttribute("Shield") :: number? or 0
 		local hitAt = m:GetAttribute("ShieldHitAt") :: number? or 0
-		if maxS > 0 and cur < maxS and os.clock() - hitAt > 4 then
-			m:SetAttribute("Shield", math.min(maxS, cur + maxS / 8 * dt))
+		if maxS > 0 and cur < maxS and os.clock() - hitAt > Game.ShieldRegen.delay then
+			m:SetAttribute("Shield", math.min(maxS, cur + maxS / Game.ShieldRegen.fillSeconds * dt))
 		end
 	end
 end

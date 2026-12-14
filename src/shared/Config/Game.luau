@@ -89,6 +89,11 @@ Game.Events = {
 -- until you reach its level. heading = compass degrees (0 = north = world -Z, 90 = east =
 -- +X); dist = studs from Mars's axis; y = height of the centre. A locked planet pushes
 -- your ship away and its loot won't open.
+-- How much each extra ship shield adds (strongest first): 1, 1.5, 1.75 ... 2x at 6 (Ryan).
+Game.ShieldStack = { 1, 0.5, 0.25, 0.125, 0.075, 0.05 }
+-- Ship shields start refilling after this many seconds with no hits, and take this long to fill.
+Game.ShieldRegen = { delay = 10, fillSeconds = 30 }
+
 Game.Planets = {
 	{ key = "jovia", name = "Jovia", level = 25, heading = 0, dist = 4500, y = 450, size = 2048, color = "#D6AA78", t6 = 235, boost = 3.1, kind = "gas" },
 	{ key = "frostara", name = "Frostara", level = 10, heading = 75, dist = 3600, y = 350, size = 2048, color = "#BEE1F5", t6 = 950, boost = 1.43, kind = "ice" },

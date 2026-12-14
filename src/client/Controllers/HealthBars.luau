@@ -55,25 +55,44 @@ local function setBar(fill: Frame, text: TextLabel, hp: number, maxHp: number, l
 	text.Text = label .. "  " .. math.max(0, math.ceil(hp)) .. " / " .. math.ceil(maxHp)
 end
 
-type Tag = { gui: BillboardGui, fill: Frame, text: TextLabel }
+local SHIELD_BLUE = Color3.fromRGB(70, 170, 255)
+
+-- the blue shield bar (Ryan): shields drain first, then the hull
+local function setShield(back: Frame, fill: Frame, text: TextLabel, sh: number, maxSh: number)
+	back.Visible = maxSh > 0
+	if maxSh <= 0 then
+		return
+	end
+	fill.Size = UDim2.fromScale(math.clamp(sh / maxSh, 0, 1), 1)
+	fill.BackgroundColor3 = SHIELD_BLUE
+	text.Text = "Shield  " .. math.max(0, math.floor(sh)) .. " / " .. math.floor(maxSh)
+end
+
+type Tag = { gui: BillboardGui, fill: Frame, text: TextLabel, sBack: Frame?, sFill: Frame?, sText: TextLabel? }
 local shipTags: { [Instance]: Tag } = {}
 local playerTags: { [Instance]: Tag } = {}
 
-local function tag(adornee: BasePart, offset: number, width: number, maxDist: number): Tag
+local function tag(adornee: BasePart, offset: number, width: number, maxDist: number, withShield: boolean?): Tag
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "HealthBar"
 	gui.Adornee = adornee
-	gui.Size = UDim2.fromOffset(width, 16)
+	gui.Size = UDim2.fromOffset(width, if withShield then 30 else 16)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, offset, 0)
 	gui.AlwaysOnTop = true
 	gui.MaxDistance = maxDist
 	gui.LightInfluence = 0
+	if withShield then
+		local _, fill, text = makeBar(gui, UDim2.new(1, 0, 0, 16), UDim2.fromOffset(0, 14))
+		local sBack, sFill, sText = makeBar(gui, UDim2.new(1, 0, 0, 12), UDim2.fromOffset(0, 0))
+		gui.Parent = player:WaitForChild("PlayerGui")
+		return { gui = gui, fill = fill, text = text, sBack = sBack, sFill = sFill, sText = sText }
+	end
 	local _, fill, text = makeBar(gui, UDim2.fromScale(1, 1))
 	gui.Parent = player:WaitForChild("PlayerGui")
 	return { gui = gui, fill = fill, text = text }
 end
 
-local function update(ui: { you: { Frame }, ship: { Frame }, youFill: Frame, youText: TextLabel, shipFill: Frame, shipText: TextLabel, shipBack: Frame })
+local function update(ui: { you: { Frame }, ship: { Frame }, youFill: Frame, youText: TextLabel, shipFill: Frame, shipText: TextLabel, shipBack: Frame, sBack: Frame, sFill: Frame, sText: TextLabel, bBack: Frame, bFill: Frame, bText: TextLabel })
 	-- ships
 	local ships = workspace:FindFirstChild("Ships")
 	local seen: { [Instance]: boolean } = {}
@@ -91,11 +110,13 @@ local function update(ui: { you: { Frame }, ship: { Frame }, youFill: Frame, you
 				local t = shipTags[m]
 				if not t then
 					local size = (m :: Model):GetExtentsSize()
-					t = tag(root, size.Y / 2 + 4, 140, 450)
+					t = tag(root, size.Y / 2 + 4, 140, 450, true)
 					shipTags[m] = t
 				end
-				local sh = m:GetAttribute("Shield") :: number? or 0
-				setBar(t.fill, t.text, hp, maxHp, if sh >= 1 then "Shield " .. math.floor(sh) .. " | Ship" else "Ship")
+				setBar(t.fill, t.text, hp, maxHp, "Ship")
+				if t.sBack and t.sFill and t.sText then
+					setShield(t.sBack, t.sFill, t.sText, m:GetAttribute("Shield") :: number? or 0, m:GetAttribute("MaxShield") :: number? or 0)
+				end
 			end
 		end
 	end
@@ -136,11 +157,28 @@ local function update(ui: { you: { Frame }, ship: { Frame }, youFill: Frame, you
 	if hum then
 		setBar(ui.youFill, ui.youText, hum.Health, hum.MaxHealth, "You")
 	end
+	-- Shield Bubble gadget: time left while it's on, then when it's ready again
+	local now = workspace:GetServerTimeNow()
+	local untilT = char and char:GetAttribute("BubbleUntil") :: number?
+	local readyT = char and char:GetAttribute("BubbleReady") :: number?
+	if untilT and now < untilT then
+		ui.bBack.Visible = true
+		ui.bFill.Size = UDim2.fromScale(math.clamp((untilT - now) / 7, 0, 1), 1)
+		ui.bFill.BackgroundColor3 = SHIELD_BLUE
+		ui.bText.Text = "Shield Bubble ON  " .. math.ceil(untilT - now) .. "s"
+	elseif readyT and now < readyT then
+		ui.bBack.Visible = true
+		ui.bFill.Size = UDim2.fromScale(0, 1)
+		ui.bText.Text = "Shield Bubble ready in " .. math.ceil(readyT - now) .. "s"
+	else
+		ui.bBack.Visible = false
+	end
 	local seated = hum and hum.SeatPart ~= nil
 	ui.shipBack.Visible = mine ~= nil and seated == true
+	ui.sBack.Visible = false
 	if mine and seated then
-		local sh = mine:GetAttribute("Shield") :: number? or 0
-		setBar(ui.shipFill, ui.shipText, mine:GetAttribute("Health") :: number? or 0, mine:GetAttribute("MaxHealth") :: number? or 1, if sh >= 1 then "Shield " .. math.floor(sh) .. " | Ship" else "Ship")
+		setBar(ui.shipFill, ui.shipText, mine:GetAttribute("Health") :: number? or 0, mine:GetAttribute("MaxHealth") :: number? or 1, "Ship")
+		setShield(ui.sBack, ui.sFill, ui.sText, mine:GetAttribute("Shield") :: number? or 0, mine:GetAttribute("MaxShield") :: number? or 0)
 		local t = shipTags[mine]
 		if t then
 			t.gui.Enabled = false -- your own ship shows at the bottom instead
@@ -159,7 +197,11 @@ function HealthBars.init()
 	local youBack, youFill, youText = makeBar(sg, UDim2.fromOffset(220, 22), UDim2.new(0.5, -110, 1, -92))
 	local shipBack, shipFill, shipText = makeBar(sg, UDim2.fromOffset(220, 22), UDim2.new(0.5, -110, 1, -120))
 	shipBack.Visible = false
-	local ui = { you = { youBack }, ship = { shipBack }, youFill = youFill, youText = youText, shipFill = shipFill, shipText = shipText, shipBack = shipBack }
+	local sBack, sFill, sText = makeBar(sg, UDim2.fromOffset(220, 18), UDim2.new(0.5, -110, 1, -142))
+	sBack.Visible = false
+	local bBack, bFill, bText = makeBar(sg, UDim2.fromOffset(220, 18), UDim2.new(0.5, -110, 1, -66))
+	bBack.Visible = false
+	local ui = { you = { youBack }, ship = { shipBack }, youFill = youFill, youText = youText, shipFill = shipFill, shipText = shipText, shipBack = shipBack, sBack = sBack, sFill = sFill, sText = sText, bBack = bBack, bFill = bFill, bText = bText }
 	task.spawn(function()
 		while true do
 			pcall(update, ui)

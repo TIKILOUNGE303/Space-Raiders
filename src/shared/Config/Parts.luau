@@ -80,6 +80,8 @@ end
 local function lighter(t: number): number
 	return 1 - 0.07 * (t - 1)
 end
+-- shield strength by tier (Ryan, Dec 14: a single T1 shield = 25, scaling up to T6)
+local SHIELD_TIER = { 1, 1.5, 2.1, 2.8, 3.6, 4.5 }
 local function tougher(t: number): number
 	return 1 + 0.35 * (t - 1)
 end
@@ -145,8 +147,8 @@ local BASE: { Base } = {
 	{ type = "armor", kind = "armor_side", name = "Side Armor", size = { 1, 2, 4 }, mass = 4, health = 260, price = 1.2, look = "armor_side", mesh = "Armor_Side_SM_T%d" },
 	{ type = "armor", kind = "armor_big", name = "Heavy Armor", size = { 4, 1, 4 }, mass = 8, health = 520, price = 2, look = "armor", mesh = "Armor_Heavy_SM_T%d" },
 	-- shields and weapons mount on any face of hulls, armor, cargo or structure
-	{ type = "utility", kind = "shield_s", name = "Mini Shield", size = { 1, 1, 1 }, mass = 0.6, health = 15, power = -3, shield = 40, price = 0.8, look = "shield", mesh = "Shield_S_SM_T%d" },
-	{ type = "utility", kind = "shield", name = "Shield Emitter", size = { 2, 2, 2 }, mass = 1.5, health = 30, power = -6, shield = 100, price = 1.5, mesh = "Shield_SM_T%d" },
+	{ type = "utility", kind = "shield_s", name = "Mini Shield", size = { 1, 1, 1 }, mass = 0.6, health = 15, power = -3, shield = 15, price = 0.8, look = "shield", mesh = "Shield_S_SM_T%d" },
+	{ type = "utility", kind = "shield", name = "Shield Emitter", size = { 2, 2, 2 }, mass = 1.5, health = 30, power = -6, shield = 25, price = 1.5, mesh = "Shield_SM_T%d" },
 	{ type = "weapon", kind = "laser", name = "Laser Cannon", size = { 1, 1, 4 }, mass = 1.5, health = 40, power = -2, damage = 10, price = 1.5, mesh = "Gun_L_SM_T%d" },
 	{ type = "weapon", kind = "laser_twin", name = "Twin Laser", size = { 2, 1, 4 }, mass = 2.8, health = 70, power = -8, damage = 22, price = 2.5, look = "laser_twin", mesh = "Twin_Laser_SM_T%d" },
 	{ type = "weapon", kind = "missile", name = "Missile Pod", size = { 2, 2, 3 }, mass = 3, health = 60, power = -3, damage = 30, price = 3, look = "missile", mesh = "Missile_Pod_SM_T%d" },
@@ -372,7 +374,7 @@ local function addTiered(b: Base, line: string, mesh: string?)
 				then math.floor((b.power :: number) * (1 + 0.4 * (t - 1)))
 				else -math.floor(-(b.power or 0) * efficient(t) * 10 + 0.5) / 10,
 			cargo = if b.cargo then (b.cargo :: number) + 2 * (t - 1) else 0,
-			shield = math.floor((b.shield or 0) * tougher(t)),
+			shield = math.floor((b.shield or 0) * SHIELD_TIER[t]), -- T1 Shield Emitter = 25 (Ryan)
 			damage = math.floor((b.damage or 0) * power(t)),
 			range = if b.type == "weapon" then WEAPON_RANGE[t] else nil,
 			cost = {
