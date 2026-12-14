@@ -116,7 +116,7 @@ Station.CRATE_ALARM_COST = 250
 -- Players move each crate between free spots from the Station window.
 Station.CRATE_SPOTS = {
 	{ 35, 27 }, { 325, 27 }, { 145, 27 }, { 215, 27 }, { 60, 31 }, { 300, 31 },
-	{ 120, 31 }, { 240, 31 }, { 20, 18 }, { 340, 18 }, { 160, 18 }, { 200, 18 },
+	{ 120, 31 }, { 240, 31 }, { 90, 15 }, { 270, 15 }, { 90, 24 }, { 270, 24 }, -- inner ones clear of the centre pedestals
 }
 
 -- How many crates you can place: 2 + command center tier.

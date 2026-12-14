@@ -786,33 +786,33 @@ local function build(player: Player, data: any, slot: number): StationInfo
 		hologram(repairConsole, "REPAIR", Color3.fromRGB(110, 255, 140))
 	end
 
-	-- station upgrades console at the foot of the command spire
-	local coreTerminal = console(model, cf * CFrame.new(0, 0, 7) * CFrame.Angles(0, math.pi, 0), accent, light)
+	-- centre pedestals spread round the spire, between the walkways (Ryan, Dec 14: they were
+	-- clumped). `ring(a, r)` = a spot `r` studs out at angle `a` (same angles as the build
+	-- pads; the spawn is at 180), facing the spire so you stand on the outside of it.
+	local function ring(a: number, r: number): CFrame
+		return cf * CFrame.Angles(0, -math.rad(a), 0) * CFrame.new(0, 0, -r)
+	end
+	-- station upgrades
+	local coreTerminal = console(model, ring(150, 17), accent, light)
 	prompt(coreTerminal, "OpenStation", "Upgrade Command Center", "Command Center", player)
 	hologram(coreTerminal, "UPGRADES", Color3.fromRGB(255, 205, 80))
-	-- cargo drone dock beside it: unloads the parked ship into the vault (Storage Bay Tier 2+).
-	-- Here because this is where you land when you hop out (Ryan, Dec 14).
-	local droneConsole = console(model, cf * CFrame.new(7, 0, 5.5) * CFrame.Angles(0, math.pi - math.rad(40), 0), accent, light)
-	prompt(droneConsole, "UnloadShip", "Open", "Drone Bay", player)
-	hologram(droneConsole, "DRONES", Color3.fromRGB(255, 205, 80))
-	-- drone pedestal beside it: both base drones (cargo + farm) rest here between jobs
-	-- (Ryan, Dec 14: one shared pad in the centre of the base)
-	local dockCf = cf * CFrame.new(13, 0, 9)
+	-- one drone pedestal: both base drones rest on it, and it opens the Drone Bay
+	local dockCf = ring(330, 17)
 	local pedestal = cylinder(model, dockCf * CFrame.new(0, 0.75, 0), 1.5, 7, TRIM, Enum.Material.Metal)
 	cylinder(model, dockCf * CFrame.new(0, 1.55, 0), 0.1, 6, accent, Enum.Material.SmoothPlastic, { CanCollide = false })
 	for _, sx in { -1.6, 1.6 } do
 		cylinder(model, dockCf * CFrame.new(sx, 1.62, 0), 0.06, 2.2, light, Enum.Material.Neon, { CanCollide = false })
 	end
 	prompt(pedestal, "UnloadShip", "Open", "Drone Bay", player)
-	hologram(pedestal, "DRONE PAD", Color3.fromRGB(120, 230, 255))
+	hologram(pedestal, "DRONES", Color3.fromRGB(255, 205, 80))
 	local droneDock = dockCf * CFrame.new(0, 3.2, 0)
-	-- Interstellar Market + Trader console beside it
-	local marketTerminal = console(model, cf * CFrame.new(-8, 0, 9) * CFrame.Angles(0, math.rad(150), 0), accent, light)
+	-- Interstellar Market + Trader
+	local marketTerminal = console(model, ring(30, 17), accent, light)
 	marketTerminal:SetAttribute("MarketTerminal", true)
 	prompt(marketTerminal, "OpenMarket", "Market & Trader", "Interstellar Market", player)
 	hologram(marketTerminal, "MARKET", Color3.fromRGB(190, 120, 255))
-	-- star map table in front of the spawn: all 6 planets, locked ones dim (Ryan, Dec 14)
-	pcall(StarMap.build, model, cf * CFrame.new(0, 0, 22), player, tonumber(data.level) or 1)
+	-- star map table: all 6 planets, locked ones dim (Ryan, Dec 14); kept facing the spire
+	pcall(StarMap.build, model, ring(210, 19) * CFrame.Angles(0, math.pi, 0), player, tonumber(data.level) or 1)
 
 	-- railings around the deck, open where the walkways to the build pads start
 	local openAngles = table.clone(StationConfig.PADS)
