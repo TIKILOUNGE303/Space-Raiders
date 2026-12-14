@@ -52,11 +52,15 @@ Players.CharacterAutoLoads = false
 
 -- Start each service on its own, so one problem can't stop the whole game.
 -- Any error shows in Studio's Output window (View > Output).
+local bootClock = os.clock()
 local function start(name: string, fn: () -> ())
+	local t = os.clock()
 	local ok, err = pcall(fn)
 	if not ok then
 		warn("[Server] " .. name .. " failed to start: " .. tostring(err))
 	end
+	-- shows in the live game's F9 > Server log, so slow startups can be found
+	print(string.format("[Server] %s ready in %.2f s (%.1f s since start)", name, os.clock() - t, os.clock() - bootClock))
 end
 -- Imported Blender models: tidy them into ReplicatedStorage.PartModels and report in Output.
 start("PartModels", function()
