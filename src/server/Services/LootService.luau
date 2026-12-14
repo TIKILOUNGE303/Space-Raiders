@@ -119,7 +119,7 @@ local function rollContents(tableName: string?, pos: Vector3?): { Content }
 						table.insert(out, { id = "bp_copy", n = 1, data = rollBlueprint(Game.tierBoost(pos), Game.t6Odds(pos)) })
 					end
 				elseif l.id == "paint_can" and rng:NextNumber() < Patterns.RARE_CHANCE then
-					-- a rare pattern (about 1 in 200,000 cans)
+					-- a rare pattern (about 1 in 15,000 cans)
 					table.insert(out, { id = "pattern_can", n = 1, data = Patterns.rollRare(rng) })
 				elseif l.id == "paint_can" and rng:NextNumber() < Patterns.CAN_CHANCE then
 					-- some cans hold a pattern overlay instead of a color (Ryan, Dec 14)

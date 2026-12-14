@@ -73,9 +73,9 @@ for _, p in Patterns.LIST do
 	Patterns.byKey[p.key] = p
 end
 
--- Rare patterns (Ryan, Dec 14): about 1 in 200,000 paint cans, never in normal Pattern Cans.
+-- Rare patterns (Ryan, Dec 14): 1 in 15,000 paint cans (nebula level), never in normal Pattern Cans.
 Patterns.RARE = { "Dazzle", "CelShade", "HexDigital", "SplinterShards", "Jaguar", "TurtleShell" }
-Patterns.RARE_CHANCE = 1 / 200000
+Patterns.RARE_CHANCE = 1 / 15000
 
 -- Everyone has these.
 Patterns.FREE = { "Stripes", "Checker" }

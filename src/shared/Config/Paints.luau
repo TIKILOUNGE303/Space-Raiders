@@ -108,13 +108,13 @@ for _, p in Paints.LIST do
 	Paints.byId[p.id] = p
 end
 
--- Chance per paint can for an animal print: 1 in 500,000 (the rarest).
-Paints.GROUP_CHANCE = 1 / 500000 -- rarest tier (Ryan, Dec 14: 1 in 500k)
+-- Five levels (Ryan, Dec 14): matte 1/50, fade 1/500, metal 1/2k, nebula 1/15k,
+-- animal print + rainbow 1/50k (the rarest).
+Paints.GROUP_CHANCE = 1 / 50000 -- rarest tier (Ryan, Dec 14 ladder: 1 in 50k)
 -- Finishes you can actually find (Ryan, Dec 14: wanted chrome, matte and nebula looks):
 -- share of paint cans that hold one. Checked rarest first.
-Paints.FINISH_CHANCE = { nebula = 1 / 200000, metal = 0.005, gradient = 0.01, matte = 0.03 } -- rarer (Ryan)
--- Rainbow is as rare as the animal prints (Ryan, Dec 14): 1 in 500,000 cans.
-Paints.RAINBOW_CHANCE = 1 / 500000
+Paints.FINISH_CHANCE = { nebula = 1 / 15000, metal = 1 / 2000, gradient = 1 / 500, matte = 1 / 50 }
+Paints.RAINBOW_CHANCE = 1 / 50000
 
 function Paints.isSpecial(id: string?): boolean
 	return type(id) == "string" and string.sub(id, 1, 3) == "fx:"
