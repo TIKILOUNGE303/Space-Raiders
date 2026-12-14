@@ -1396,7 +1396,7 @@ local function stationAction(player: Player, action: any, id: any, extra: any): 
 		end
 		m.design = (m.design % def.designs) + 1
 		StationService.rebuild(player)
-		return true, def.name .. " style: " .. StationConfig.lineOf(m).name .. "!"
+		return true, def.name .. " design: " .. StationConfig.lineOf(m).name .. "!"
 	end
 	return false, "Bad request"
 end

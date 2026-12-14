@@ -1278,7 +1278,7 @@ local function buildUI()
 		mineBtn.BackgroundColor3 = if onlyUnlocked then Color3.fromRGB(20, 90, 50) else T.panel2
 		refreshPalette()
 	end)
-	lineBtn = Kit.button("Line: All", { Position = UDim2.new(0, 10, 0, 114), Size = UDim2.new(0.58, -14, 0, 30), TextSize = 13, Parent = left }, function()
+	lineBtn = Kit.button("Design: All", { Position = UDim2.new(0, 10, 0, 114), Size = UDim2.new(0.58, -14, 0, 30), TextSize = 13, Parent = left }, function()
 		local ids = { "ALL" }
 		for _, l in Parts.LINES do
 			table.insert(ids, l.id)
@@ -1286,7 +1286,7 @@ local function buildUI()
 		local i = table.find(ids, currentLine) or 1
 		currentLine = ids[i % #ids + 1]
 		local l = Parts.lineById[currentLine]
-		lineBtn.Text = "Line: " .. (if l then l.name else "All")
+		lineBtn.Text = "Design: " .. (if l then l.name else "All")
 		refreshPalette()
 	end)
 	-- rarity filter chips: All, T1 ... T6 (colored by tier)

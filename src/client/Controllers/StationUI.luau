@@ -93,7 +93,7 @@ local function refresh()
 		end
 		if tier > 0 and def.designs > 1 then
 			local m = StationConfig.module(d.station, id)
-			Kit.button("Style: " .. StationConfig.lineOf(m).name, { Size = UDim2.new(0, 190, 0, 36), LayoutOrder = 3, Parent = buttons }, function()
+			Kit.button("Design: " .. StationConfig.lineOf(m).name, { Size = UDim2.new(0, 190, 0, 36), LayoutOrder = 3, Parent = buttons }, function()
 				act("style", id)
 			end)
 		end
