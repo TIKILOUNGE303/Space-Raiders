@@ -754,10 +754,6 @@ local function build(player: Player, data: any, slot: number): StationInfo
 		local launchConsole = console(model, hcf * CFrame.new(plateW / 2 + 1, 0, -(PAD_DIST + 3)) * CFrame.Angles(0, math.rad(30), 0), accent, light)
 		prompt(launchConsole, "Launch", "Launch Ship", "Hangar", player)
 		hologram(launchConsole, "LAUNCH", Color3.fromRGB(76, 255, 122))
-		-- cargo drone dock: unloads the parked ship into the vault (Storage Bay Tier 2+)
-		local droneConsole = console(model, hcf * CFrame.new(plateW / 2 + 1.5, 0, -(PAD_DIST + 13)) * CFrame.Angles(0, math.rad(90), 0), accent, light)
-		prompt(droneConsole, "UnloadShip", "Unload Ship", "Cargo Drone", player)
-		hologram(droneConsole, "CARGO DRONE", Color3.fromRGB(255, 205, 80))
 		-- repair bay: fixes the parked ship for coins, or metal when coins run short (Ryan)
 		local repairConsole = console(model, hcf * CFrame.new(-(plateW / 2 + 1.5), 0, -(PAD_DIST + 13)) * CFrame.Angles(0, math.rad(-90), 0), accent, light)
 		prompt(repairConsole, "RepairShip", "Repair Ship", "Repair Bay", player)
@@ -768,6 +764,11 @@ local function build(player: Player, data: any, slot: number): StationInfo
 	local coreTerminal = console(model, cf * CFrame.new(0, 0, 7) * CFrame.Angles(0, math.pi, 0), accent, light)
 	prompt(coreTerminal, "OpenStation", "Upgrade Command Center", "Command Center", player)
 	hologram(coreTerminal, "UPGRADES", Color3.fromRGB(255, 205, 80))
+	-- cargo drone dock beside it: unloads the parked ship into the vault (Storage Bay Tier 2+).
+	-- Here because this is where you land when you hop out (Ryan, Dec 14).
+	local droneConsole = console(model, cf * CFrame.new(7, 0, 5.5) * CFrame.Angles(0, math.pi - math.rad(40), 0), accent, light)
+	prompt(droneConsole, "UnloadShip", "Unload Ship", "Cargo Drone", player)
+	hologram(droneConsole, "CARGO DRONE", Color3.fromRGB(255, 205, 80))
 	-- Interstellar Market + Trader console beside it
 	local marketTerminal = console(model, cf * CFrame.new(-8, 0, 9) * CFrame.Angles(0, math.rad(150), 0), accent, light)
 	marketTerminal:SetAttribute("MarketTerminal", true)
@@ -1454,11 +1455,8 @@ function StationService.init(services: any)
 			local ok, msg = StationService.unloadShip(player)
 			Remotes.event("Notify"):FireClient(player, msg, if ok then "good" else "bad")
 		elseif action == "Launch" then
-			local data = S.Data.get(player)
-			if data then
-				local ok, msg = S.Ship.launch(player, data.activeDesign)
-				Remotes.event("Notify"):FireClient(player, msg, if ok then "good" else "bad")
-			end
+			-- pick which saved ship to launch (Ryan, Dec 14)
+			Remotes.event("OpenUI"):FireClient(player, "launch")
 		end
 	end)
 

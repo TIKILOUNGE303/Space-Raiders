@@ -475,6 +475,22 @@ do
 	assert(buyBtn, "offers to buy the missing cogs for 60 coins")
 end
 
+-- launch picker: a card per saved ship plus the free starter, each with a 3D preview
+do
+	local LaunchUI = req(Controllers.LaunchUI)
+	LaunchUI.init()
+	LaunchUI.open()
+	local cards, pics = 0, 0
+	for _, c in LaunchUI._list():GetChildren() do
+		if c:IsA("TextButton") then
+			cards += 1
+			if c:FindFirstChildWhichIsA("ViewportFrame", true) then pics += 1 end
+		end
+	end
+	print("launch picker: cards", cards, "previews", pics)
+	assert(cards >= 2, "saved ship + starter")
+end
+
 -- loot icons: a loose Decal left in Workspace ("Cogs_2.png") and one in ReplicatedStorage.ItemIcons
 do
 	local ItemIcons = req(Shared.ItemIcons)

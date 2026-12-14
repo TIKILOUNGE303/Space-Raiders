@@ -322,7 +322,8 @@ function ShipService.launch(player: Player, slot: number, buyMissing: boolean?):
 	if not station.plate then
 		return false, "Build your Hangar first: step on a green build pad."
 	end
-	local design = data.designs[slot]
+	-- slot 0 = the free starter ship (the launch picker always offers it, Ryan, Dec 14)
+	local design = if slot == 0 then Parts.starterDesign() else data.designs[slot]
 	if not design then
 		return false, "That design slot is empty."
 	end

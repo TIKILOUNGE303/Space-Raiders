@@ -210,7 +210,7 @@ end
 
 -- Derived numbers the client needs alongside the raw save.
 function DataService.cargoRows(data: any): number
-	local design = data.designs[data.activeDesign]
+	local design = if data.activeDesign == 0 then Parts.starterDesign() else data.designs[data.activeDesign]
 	if not design then
 		return Game.Progress.cargoBaseRows
 	end

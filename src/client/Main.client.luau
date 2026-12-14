@@ -38,6 +38,7 @@ local PromptFilter = require(Controllers:WaitForChild("PromptFilter"))
 local PaintFxClient = require(Controllers:WaitForChild("PaintFxClient"))
 local HealthBars = require(Controllers:WaitForChild("HealthBars"))
 local Sprint = require(Controllers:WaitForChild("Sprint"))
+local LaunchUI = require(Controllers:WaitForChild("LaunchUI"))
 
 State.init()
 Toast.init()
@@ -52,6 +53,7 @@ Builder.init()
 Flight.init()
 Jetpack.init()
 Sprint.init()
+LaunchUI.init()
 SoundClient.init()
 HUD.onMusic = function(on: boolean)
 	SoundClient.setMusic(on)
@@ -153,6 +155,8 @@ Remotes.event("OpenUI").OnClientEvent:Connect(function(name: string, arg: any)
 		end
 	elseif name == "market" then
 		MarketUI.open()
+	elseif name == "launch" then
+		LaunchUI.open()
 	elseif name == "station" then
 		StationUI.open(if type(arg) == "string" then arg else "command")
 	end
