@@ -269,6 +269,17 @@ do
 	pcall(Drones.init, { POI = POI, Loot = Loot, Data = { addXP = function() end } })
 	print("guardian drones:", Drones.count(), "groups", #POI.guards)
 	assert(#POI.guards >= 25 and Drones.count() >= #POI.guards, "bigger places, planets and cities have guards (1-3 each), small wrecks do not")
+	do -- big-city guards patrol the streets (Ryan, Dec 14)
+		local pts = Drones.patrols()
+		assert(#pts >= 10, "big-city guard groups patrol: " .. #pts)
+		local pt = pts[1]
+		local before = pt.pos
+		for _ = 1, 40 do
+			pcall(Drones.step, 0.25)
+		end
+		assert((pt.pos - before).Magnitude > 1 or pt.waitUntil > 0, "a patrol moves along its streets")
+		print("city patrols:", #pts, "moved", math.floor((pt.pos - before).Magnitude))
+	end
 	local droneTotal = Drones.count()
 	-- cities: 13 towns, each with buildings and chests on their floors
 	assert(#POI.cities == 16, "13 towns + 3 big cities")

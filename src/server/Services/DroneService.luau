@@ -37,8 +37,21 @@ type Drone = {
 	dead: boolean,
 	alertPlayer: any?,
 	alertUntil: number?,
+	patrol: Patrol?, -- city street patrol this drone follows (its home moves along it)
+	offset: Vector3?, -- this drone's spot in the patrol group
+}
+-- A guard group walking a city's street map (Ryan, Dec 14: city guards slowly patrol)
+type Patrol = {
+	route: { nodes: { Vector3 }, links: { { number } } },
+	pos: Vector3,
+	from: number,
+	to: number,
+	members: { Drone },
+	waitUntil: number,
 }
 local drones: { Drone } = {}
+local patrols: { Patrol } = {}
+local PATROL_SPEED = 5 -- studs per second: a slow walk round the city
 local clock = 0
 
 local TIER_COLOR = { Color3.fromRGB(255, 70, 70), Color3.fromRGB(255, 150, 40), Color3.fromRGB(200, 80, 255) }
@@ -609,7 +622,68 @@ end
 
 -- Add guards around a place. `lifetime` (seconds) removes them later (crash sites).
 -- `low`: stay close to the ground (city streets: about head height).
-function DroneService.guard(center: Vector3, tier: number, count: number, lifetime: number?, low: boolean?): { Model }
+-- Start a patrol at the street-map node nearest `center`.
+local function newPatrol(route: any, center: Vector3): Patrol
+	local best, bestD = 1, math.huge
+	for i, p in route.nodes do
+		local dd = (p - center).Magnitude
+		if dd < bestD then
+			best, bestD = i, dd
+		end
+	end
+	local nb = route.links[best]
+	local pt: Patrol = { route = route, pos = route.nodes[best], from = best, to = if #nb > 0 then nb[math.random(1, #nb)] else best, members = {}, waitUntil = 0 }
+	table.insert(patrols, pt)
+	return pt
+end
+
+local function stepPatrol(pt: Patrol, dt: number)
+	local alive = false
+	for _, d in pt.members do
+		if not d.dead then
+			alive = true
+			if d.target then
+				return -- the group holds its ground while someone is fighting
+			end
+		end
+	end
+	if not alive then
+		local i = table.find(patrols, pt)
+		if i then
+			table.remove(patrols, i)
+		end
+		return
+	end
+	if clock < pt.waitUntil then
+		return
+	end
+	local goal = pt.route.nodes[pt.to]
+	local to = goal - pt.pos
+	if to.Magnitude <= PATROL_SPEED * dt then
+		pt.pos = goal
+		-- pick the next street at random, not straight back unless it's a dead end
+		local nb = pt.route.links[pt.to]
+		local choices = {}
+		for _, j in nb do
+			if j ~= pt.from then
+				table.insert(choices, j)
+			end
+		end
+		if #choices == 0 then
+			choices = nb
+		end
+		pt.from = pt.to
+		pt.to = if #choices > 0 then choices[math.random(1, #choices)] else pt.to
+		pt.waitUntil = clock + math.random(2, 6) -- look around a little at each corner
+	else
+		pt.pos += to.Unit * PATROL_SPEED * dt
+	end
+	for _, d in pt.members do
+		d.home = pt.pos + (d.offset :: Vector3)
+	end
+end
+
+function DroneService.guard(center: Vector3, tier: number, count: number, lifetime: number?, low: boolean?, route: any?): { Model }
 	-- Lasting guard groups have a random 1-3 drones, rolled again each time the group comes
 	-- back (Ryan, Dec 13: not always 2). The group returns once all of it is destroyed.
 	local group = lifetime == nil
@@ -618,6 +692,7 @@ function DroneService.guard(center: Vector3, tier: number, count: number, lifeti
 	end
 	local out = {}
 	local alive = count
+	local pt = if route and #route.nodes > 0 then newPatrol(route, center) else nil
 	for i = 1, count do
 		local a = (i / count) * math.pi * 2
 		local want = center + Vector3.new(math.cos(a) * 14, if low then 4 + (i % 2) else 9 + (i % 2) * 3, math.sin(a) * 14)
@@ -627,12 +702,17 @@ function DroneService.guard(center: Vector3, tier: number, count: number, lifeti
 		local kind = if every > 0 and guardCount % every == 0 then "melee" else "gun"
 		local d = spawnDrone(home, tier, false, kind)
 		table.insert(out, d.model)
+		if pt then
+			d.patrol = pt
+			d.offset = Vector3.new(math.cos(a) * 8, 4 + (i % 2), math.sin(a) * 8)
+			table.insert(pt.members, d)
+		end
 		if group then
 			d.onDead = function()
 				alive -= 1
 				if alive <= 0 then
 					task.delay(D.respawn * (1 + math.random() * 0.2), function()
-						DroneService.guard(center, tier, count, nil, low)
+						DroneService.guard(center, tier, count, nil, low, route)
 					end)
 				end
 			end
@@ -656,6 +736,9 @@ end
 -- One simulation step for every drone (Heartbeat calls this).
 function DroneService.step(dt: number)
 	clock += dt
+	for _, pt in table.clone(patrols) do
+		stepPatrol(pt, dt)
+	end
 	for _, d in table.clone(drones) do
 		if d.dead or not d.model.Parent then
 			continue
@@ -783,6 +866,11 @@ function DroneService.cannon(pos: Vector3, tier: number, pool: any?): Model
 	return d.model
 end
 
+-- for tests: the city patrols
+function DroneService.patrols(): { any }
+	return patrols
+end
+
 function DroneService.count(): number
 	return #drones
 end
@@ -791,7 +879,7 @@ function DroneService.init(services: any)
 	S = services
 	-- guards for every loot place the places service listed
 	for _, g in (S.POI and S.POI.guards) or {} do
-		local ok, err = pcall(DroneService.guard, g.pos, g.tier, g.count, nil, g.low)
+		local ok, err = pcall(DroneService.guard, g.pos, g.tier, g.count, nil, g.low, g.route)
 		if not ok then
 			warn("[Drones] guard failed: " .. tostring(err))
 		end

@@ -63,10 +63,11 @@ end
 POIService._skin = skin
 
 -- Guardian drone groups the drone service spawns: { pos, tier, count }.
-POIService.guards = {} :: { { pos: Vector3, tier: number, count: number } }
--- `low`: patrol close to the ground (city streets) instead of hovering up high
-local function guards(pos: Vector3, tier: number, count: number, low: boolean?)
-	table.insert(POIService.guards, { pos = pos, tier = tier, count = count, low = low })
+POIService.guards = {} :: { { pos: Vector3, tier: number, count: number, low: boolean?, route: any? } }
+-- `low`: patrol close to the ground (city streets) instead of hovering up high.
+-- `route`: { nodes = { Vector3 }, links = { { number } } } street map the group wanders along
+local function guards(pos: Vector3, tier: number, count: number, low: boolean?, route: any?)
+	table.insert(POIService.guards, { pos = pos, tier = tier, count = count, low = low, route = route })
 end
 -- city defense cannons that shoot incoming ships (DroneService builds them)
 POIService.cannons = {} :: { { pos: Vector3, tier: number, pool: any? } }
@@ -1745,14 +1746,36 @@ local function buildMegaCity(c: any)
 	end
 	-- 20-45 chests in random spots, a fresh number every refill (Ryan, Dec 13)
 	areaLoot(spots, m, "city", Game.Areas.cityRespawn, c.name .. " Chest", 6, { 20, 45 })
-	-- guards walk the streets close to the ground: the avenue, then the cross streets
+	-- guards walk the streets close to the ground and slowly patrol the whole city
+	-- (Ryan, Dec 14): a street map of the avenue and every cross street out to its cul-de-sac
+	local nodes, links = {}, {}
+	local function node(p: Vector3): number
+		table.insert(nodes, p)
+		table.insert(links, {})
+		return #nodes
+	end
+	local function link(i: number, j: number)
+		table.insert(links[i], j)
+		table.insert(links[j], i)
+	end
+	local prev = node(ground(0, -Lz / 2 + 30))
+	for _, zs in streets do
+		local mid = node(ground(0, zs))
+		link(prev, mid)
+		for _, sx in { -1, 1 } do
+			link(mid, node(ground(sx * (culX - 8), zs)))
+		end
+		prev = mid
+	end
+	link(prev, node(ground(0, Lz / 2 - 30)))
+	local route = { nodes = nodes, links = links }
 	local tier = c.guardTier or 1
 	for k = 1, 4 do
-		guards(ground(0, -Lz / 2 + k * Lz / 5), tier, 2, true)
+		guards(ground(0, -Lz / 2 + k * Lz / 5), tier, 2, true, route)
 	end
 	for i, zs in streets do
 		if i % 2 == 1 then
-			guards(ground((if i % 4 == 1 then 1 else -1) * (AV + (culX - AV) / 2), zs), tier, 2, true)
+			guards(ground((if i % 4 == 1 then 1 else -1) * (AV + (culX - AV) / 2), zs), tier, 2, true, route)
 		end
 	end
 	-- defense cannons round the edges shoot ships flying in (higher-level cities only)
