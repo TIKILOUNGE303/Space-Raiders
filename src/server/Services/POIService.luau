@@ -1450,7 +1450,8 @@ local function city(parent: Instance, top: Vector3, name: string, style: string,
 	end
 	local allSpots: { Vector3 } = {}
 	-- big towns (Ryan, Dec 14: Ember and Crystalis felt small next to Mars) add an outer ring
-	local rings: { { n: number, r: number } } = if big then { { n = rng:NextInteger(4, 6), r = 50 }, { n = rng:NextInteger(8, 11), r = 120 } } else { { n = rng:NextInteger(4, 6), r = 50 } }
+	-- Ryan, Dec 14: a planet without a big city gets two towns of 15-25 buildings each
+	local rings: { { n: number, r: number } } = if big then { { n = rng:NextInteger(5, 7), r = 50 }, { n = rng:NextInteger(10, 18), r = 128 } } else { { n = rng:NextInteger(4, 6), r = 50 } }
 	for ri, ring in rings do
 		local off = if ri == 2 then math.pi / ring.n else 0
 		for i = 1, ring.n do
@@ -1514,16 +1515,17 @@ local function buildCities()
 	local b = POIService.BODIES.jovia
 	local R = b.size / 2
 	local a0 = rng:NextNumber(0, math.pi * 2)
+	local SKY_D = CITY_DIAMETER * 1.9 -- big sky towns (15-25 buildings each, Ryan)
 	for i, name in { "Sky Harbor", "Stormview" } do
 		local a = a0 + (i - 1) * math.pi + math.pi / 3
 		local dir = Vector3.new(math.cos(a) * 0.77, 0.64, math.sin(a) * 0.77).Unit
-		local center = b.pos + dir * (R + 120)
-		local disc = part(folder, { Name = "SkyDisc", Size = Vector3.new(6, CITY_DIAMETER, CITY_DIAMETER), CFrame = CFrame.new(center - Vector3.new(0, 3, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(225, 220, 210), Material = Enum.Material.Metal, Shape = Enum.PartType.Cylinder })
-		part(folder, { Name = "SkyRim", Size = Vector3.new(1, CITY_DIAMETER + 1, CITY_DIAMETER + 1), CFrame = disc.CFrame * CFrame.new(-2.6, 0, 0), Color = Color3.fromRGB(255, 200, 90), Material = Enum.Material.Neon, Shape = Enum.PartType.Cylinder, CanCollide = false })
-		local under = part(folder, { Name = "SkyHull", Size = Vector3.new(30, CITY_DIAMETER * 0.75, CITY_DIAMETER * 0.75), CFrame = CFrame.new(center - Vector3.new(0, 20, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(160, 150, 140), Material = Enum.Material.Metal, Shape = Enum.PartType.Cylinder })
+		local center = b.pos + dir * (R + 160)
+		local disc = part(folder, { Name = "SkyDisc", Size = Vector3.new(6, SKY_D, SKY_D), CFrame = CFrame.new(center - Vector3.new(0, 3, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(225, 220, 210), Material = Enum.Material.Metal, Shape = Enum.PartType.Cylinder })
+		part(folder, { Name = "SkyRim", Size = Vector3.new(1, SKY_D + 1, SKY_D + 1), CFrame = disc.CFrame * CFrame.new(-2.6, 0, 0), Color = Color3.fromRGB(255, 200, 90), Material = Enum.Material.Neon, Shape = Enum.PartType.Cylinder, CanCollide = false })
+		local under = part(folder, { Name = "SkyHull", Size = Vector3.new(30, SKY_D * 0.75, SKY_D * 0.75), CFrame = CFrame.new(center - Vector3.new(0, 20, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(160, 150, 140), Material = Enum.Material.Metal, Shape = Enum.PartType.Cylinder })
 		local _ = under
-		city(folder, center, name, "SKY", "jovia", nil, 3)
-		table.insert(POIService.cannons, { pos = center + Vector3.new(0, 0, CITY_DIAMETER / 2 - 10), tier = 3 })
+		city(folder, center, name, "SKY", "jovia", nil, 3, true)
+		table.insert(POIService.cannons, { pos = center + Vector3.new(0, 0, SKY_D / 2 - 10), tier = 3 })
 	end
 end
 
