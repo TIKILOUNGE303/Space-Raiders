@@ -222,6 +222,7 @@ end
 -- loot areas and the crash-site event
 do
 	local Loot = req(Services.LootService)
+	_G.SmokeLoot = Loot
 	local POI = req(Services.POIService)
 	POI.init({ Loot = Loot, Farm = req(Services.FarmService), Data = { get = function() return nil end } })
 	local markersF = game.Workspace:FindFirstChild("Markers")
@@ -785,5 +786,32 @@ do
 	assert(PaintFx.pattern(m, "#FF2E88", "NotAPattern") == 0, "unknown pattern does nothing")
 end
 
+do
+	local Loot = _G.SmokeLoot
+	local G = req(Shared.Config.Game)
+	local per = {}
+	local cache = {}
+	print("RATE areas", #Loot.areas)
+	for _, ar in Loot.areas do
+		local key = "space"
+		for _, pl in G.Planets do
+			if (ar.pos - G.planetPos(pl)).Magnitude < pl.size / 2 + 300 then key = pl.key end
+		end
+		if key == "space" and math.sqrt(ar.pos.X^2 + ar.pos.Z^2) < 1400 and ar.pos.Y < 200 then key = "mars" end
+		local ck = ar.tableName .. key
+		if not cache[ck] then
+			local bp = 0
+			for _ = 1, 3000 do
+				for _, c in Loot.roll(ar.tableName, ar.pos) do if c.id == "bp_copy" then bp += 1 end end
+			end
+			cache[ck] = bp / 3000
+		end
+		local chestsDay = ar.n * 86400 / (ar.respawn * 1.075)
+		per[key] = per[key] or { chests = 0, bps = 0 }
+		per[key].chests += chestsDay
+		per[key].bps += chestsDay * cache[ck]
+	end
+	for k, v in per do print("RATE", k, math.floor(v.chests), "chests/day", math.floor(v.bps), "blueprints/day") end
+end
 print("smoke OK")
 process.exit(0)

@@ -43,7 +43,7 @@ local function rollBlueprint(boost: number?, t6odds: number?): string
 	local roll = rng:NextNumber()
 	local tier = 2
 	if roll < 1 / (t6odds or Game.T6_HOME) then
-		tier = 6 -- about 1 in 75,000 at home, better on far planets (Game.t6Odds)
+		tier = 6 -- about 1 a week per server on Mars, 1 a day on Jovia (Game.t6Odds)
 	elseif roll < 0.001 * b then
 		tier = 5 -- 1 in 1,000
 	elseif roll < 0.02 * b then
@@ -482,6 +482,7 @@ function LootService.drop(position: Vector3, contents: { Content })
 end
 
 LootService.roll = rollContents
+LootService.areas = {} :: { any }
 
 -- Loot areas (wrecks, outposts, ruins, caves): each spot keeps one crate from its own loot
 -- table and refills `respawn` seconds after it's emptied.
@@ -489,6 +490,10 @@ LootService.roll = rollContents
 -- `count` { min, max } (cities): only that many spots hold a crate, and every refill rolls a
 -- fresh number (Ryan, Dec 13), topping up to it at random free spots.
 function LootService.addArea(spots: { CFrame }, tableName: string, respawn: number, label: string?, count: { number }?)
+	-- remembered for loot-rate checks (tests)
+	if #spots > 0 then
+		table.insert(LootService.areas, { pos = spots[1].Position, tableName = tableName, respawn = respawn, n = if count then math.min((count[1] + count[2]) / 2, #spots) else #spots })
+	end
 	local taken: { [number]: boolean } = {}
 	local spawnAt: (number) -> ()
 	local function freeSpots(): { number }
