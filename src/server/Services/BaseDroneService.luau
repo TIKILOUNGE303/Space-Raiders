@@ -434,7 +434,7 @@ local function farmRun(player: Player, b: Bots, bot: Bot)
 	for i = 1, math.min(want, #ripe) do
 		local key = ripe[i]
 		local cf = info.farmPlots[tonumber(key) :: number] :: CFrame
-		roam(bot, info, cf.Position + Vector3.new(0, 6, 0), 1.6)
+		roam(bot, info, cf.Position + Vector3.new(0, 10, 0), 1.6) -- above the greenhouse glass (8.4)
 		local e = data.farm[key]
 		local seed = e and (Game.Farm.seeds :: any)[e.seed]
 		if seed and S.Farm.growth(e) >= 1 then
@@ -495,7 +495,7 @@ local function idle(player: Player, b: Bots, bot: Bot, isFarm: boolean)
 		end
 		local i = if #growing > 0 then growing[rng():NextInteger(1, #growing)] else rng():NextInteger(1, #info.farmPlots)
 		local cf = info.farmPlots[i] :: CFrame
-		roam(bot, info, cf.Position + Vector3.new(0, 5, 0))
+		roam(bot, info, cf.Position + Vector3.new(0, 10, 0)) -- above the greenhouse glass
 		spray(bot, 4.5)
 	elseif info.droneDock and rng():NextNumber() < 0.3 then
 		-- rest on the shared pad in the centre of the base for a while (Ryan)
