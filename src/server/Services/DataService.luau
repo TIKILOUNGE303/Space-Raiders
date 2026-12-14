@@ -153,73 +153,89 @@ function DataService.load(player: Player): any
 			end
 		end
 	end
-	-- older saves kept the vault as a list of counts: turn it into a grid
-	if type(data.vault) ~= "table" or data.vault.items == nil then
-		local old = if type(data.vault) == "table" then data.vault else {}
-		data.vault = CargoGrid.new(0, Game.Progress.vaultWidth)
-		for id, n in old do
-			if type(id) == "string" and type(n) == "number" then
-				CargoGrid.add(data.vault, DataService.vaultRows(data), id, n)
-			end
+	-- Upgrades for older saves. Each runs on its own: if one breaks on an odd save, the player
+	-- still gets their real progress, and saving pauses so nothing half-done is written over
+	-- the good copy in the DataStore (Ryan, Dec 14: a broken load looked like a wiped save).
+	local migrateOk = true
+	local function step(name: string, fn: () -> ())
+		local ok, err = pcall(fn)
+		if not ok then
+			migrateOk = false
+			warn("[Data] upgrade step '" .. name .. "' failed for " .. player.Name .. ": " .. tostring(err))
 		end
 	end
-	if type(data.bay) ~= "table" or data.bay.items == nil then
-		data.bay = CargoGrid.new(0, Game.Progress.bayWidth)
-	end
-	data.bay.width = Game.Progress.bayWidth
-	-- the safe vault shrank (Ryan, Dec 14): repack it narrower, most valuable first; what
-	-- doesn't fit moves to the Storage Bay (or stays in a taller vault if the bay is full too)
-	if data.vaultV3 ~= true then
-		data.vaultV3 = true
-		local old = data.vault.items
-		table.sort(old, function(a, b)
-			local da, db = Items.byId[a.id], Items.byId[b.id]
-			local wa = if da then (da.value or 0) + (da.crystals or 0) * 200 else 0
-			local wb = if db then (db.value or 0) + (db.crystals or 0) * 200 else 0
-			return wa > wb
-		end)
-		data.vault.items = {}
+	step("upgrades", function()
+		-- older saves kept the vault as a list of counts: turn it into a grid
+		if type(data.vault) ~= "table" or data.vault.items == nil then
+			local old = if type(data.vault) == "table" then data.vault else {}
+			data.vault = CargoGrid.new(0, Game.Progress.vaultWidth)
+			for id, n in old do
+				if type(id) == "string" and type(n) == "number" then
+					CargoGrid.add(data.vault, DataService.vaultRows(data), id, n)
+				end
+			end
+		end
+		if type(data.bay) ~= "table" or data.bay.items == nil then
+			data.bay = CargoGrid.new(0, Game.Progress.bayWidth)
+		end
+		data.bay.width = Game.Progress.bayWidth
+		-- the safe vault shrank (Ryan, Dec 14): repack it narrower, most valuable first; what
+		-- doesn't fit moves to the Storage Bay (or stays in a taller vault if the bay is full too)
+		if data.vaultV3 ~= true then
+			data.vaultV3 = true
+			local old = data.vault.items
+			table.sort(old, function(a, b)
+				local da, db = Items.byId[a.id], Items.byId[b.id]
+				local wa = if da then (da.value or 0) + (da.crystals or 0) * 200 else 0
+				local wb = if db then (db.value or 0) + (db.crystals or 0) * 200 else 0
+				return wa > wb
+			end)
+			data.vault.items = {}
+			data.vault.width = Game.Progress.vaultWidth
+			local vrows = DataService.vaultRows(data)
+			local brows = DataService.bayRows(data)
+			local extraRows = 0
+			for _, e in old do
+				local n = e.n - CargoGrid.add(data.vault, vrows, e.id, e.n, e.data)
+				if n > 0 then
+					n -= CargoGrid.add(data.bay, brows, e.id, n, e.data)
+				end
+				while n > 0 and extraRows < 200 do
+					extraRows += 1
+					n -= CargoGrid.add(data.vault, vrows + extraRows, e.id, n, e.data)
+				end
+			end
+		end
 		data.vault.width = Game.Progress.vaultWidth
-		local vrows = DataService.vaultRows(data)
-		local brows = DataService.bayRows(data)
-		local extraRows = 0
-		for _, e in old do
-			local n = e.n - CargoGrid.add(data.vault, vrows, e.id, e.n, e.data)
-			if n > 0 then
-				n -= CargoGrid.add(data.bay, brows, e.id, n, e.data)
-			end
-			while n > 0 and extraRows < 200 do
-				extraRows += 1
-				n -= CargoGrid.add(data.vault, vrows + extraRows, e.id, n, e.data)
+		StationConfig.migrate(data.station)
+		DataService.migrateChips(data)
+		-- Founder stars for everyone who plays during the test, kept forever
+		if Patterns.FOUNDER_OPEN then
+			data.patterns = data.patterns or {}
+			if not table.find(data.patterns, Patterns.FOUNDER) then
+				table.insert(data.patterns, Patterns.FOUNDER)
 			end
 		end
-	end
-	data.vault.width = Game.Progress.vaultWidth
-	StationConfig.migrate(data.station)
-	DataService.migrateChips(data)
-	-- Founder stars for everyone who plays during the test, kept forever
-	if Patterns.FOUNDER_OPEN then
-		data.patterns = data.patterns or {}
-		if not table.find(data.patterns, Patterns.FOUNDER) then
-			table.insert(data.patterns, Patterns.FOUNDER)
+		-- players from before the guide existed don't need it
+		if type(data.tut) ~= "table" then
+			data.tut = { done = (data.level or 1) > 1 or (data.xp or 0) > 0 }
 		end
+		data.gear = Gear.migrate(data.gear, data.blasterTier)
+		-- ship safe slots come from the hangar tier (never fewer than before)
+		data.safeSlots = math.max(data.safeSlots or 1, StationConfig.tier(data.station, "hangar"))
+		CargoGrid.setSafeSlots(data.cargo, data.safeSlots)
+		if type(data.bagSafeSlots) ~= "number" then
+			data.bagSafeSlots = 1
+		end
+		if type(data.backpack.safe) ~= "table" then
+			data.backpack.safe = {}
+		end
+		CargoGrid.setSafeSlots(data.backpack, data.bagSafeSlots)
+		DataService.syncBagSafe(data)
+	end)
+	if not migrateOk then
+		canSave = false
 	end
-	-- players from before the guide existed don't need it
-	if type(data.tut) ~= "table" then
-		data.tut = { done = (data.level or 1) > 1 or (data.xp or 0) > 0 }
-	end
-	data.gear = Gear.migrate(data.gear, data.blasterTier)
-	-- ship safe slots come from the hangar tier (never fewer than before)
-	data.safeSlots = math.max(data.safeSlots or 1, StationConfig.tier(data.station, "hangar"))
-	CargoGrid.setSafeSlots(data.cargo, data.safeSlots)
-	if type(data.bagSafeSlots) ~= "number" then
-		data.bagSafeSlots = 1
-	end
-	if type(data.backpack.safe) ~= "table" then
-		data.backpack.safe = {}
-	end
-	CargoGrid.setSafeSlots(data.backpack, data.bagSafeSlots)
-	DataService.syncBagSafe(data)
 	profiles[player] = { data = data, canSave = canSave, dirty = false }
 	return data
 end
