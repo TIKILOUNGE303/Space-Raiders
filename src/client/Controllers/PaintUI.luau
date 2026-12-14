@@ -47,9 +47,8 @@ local function drawPatterns(d: any, own: any)
 			local ok, msg = Remotes.func("SetStationPaint"):InvokeServer("pattern", key or "none", target)
 			Toast.show(msg, if ok then "good" else "bad")
 		end)
-		local img = key and PaintFx.patternImage(key)
-		if img then
-			Kit.new("ImageLabel", { Image = img, ImageColor3 = base:Lerp(Color3.new(0, 0, 0), 1 - Patterns.SHADE), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.new(0, 64, 0, 64), Size = UDim2.new(1, 0, 1, -16), Parent = b })
+		if key then
+			PaintFx.patternPreview(b, key, base)
 		end
 		Kit.label(name, { Size = UDim2.new(1, -2, 0, 16), Position = UDim2.new(0, 1, 1, -16), TextSize = 10, Font = T.bold, BackgroundTransparency = 0.3, BackgroundColor3 = Color3.new(0, 0, 0), TextColor3 = if wearing == key then T.gold else T.text, Parent = b })
 	end

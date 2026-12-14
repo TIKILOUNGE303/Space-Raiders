@@ -171,6 +171,59 @@ end
 
 PaintFx.patternImage = patternImage
 
+-- A small picture of a pattern over `base` for buttons: the real image when it's imported,
+-- otherwise a rough grid drawing so the button is never blank (Ryan, Dec 14).
+function PaintFx.patternPreview(parent: GuiObject, key: string, base: Color3)
+	local p = Patterns.byKey[key]
+	if not p then
+		return
+	end
+	local dark = base:Lerp(Color3.new(0, 0, 0), 1 - Patterns.SHADE)
+	local img = patternImage(key)
+	if img then
+		local il = Instance.new("ImageLabel")
+		il.Image = img
+		il.ImageColor3 = dark
+		il.BackgroundTransparency = 1
+		il.ScaleType = Enum.ScaleType.Tile
+		il.TileSize = UDim2.new(0, 64, 0, 64)
+		il.Size = UDim2.new(1, 0, 1, -16)
+		il.Parent = parent
+		return
+	end
+	local holder = Instance.new("Frame")
+	holder.BackgroundTransparency = 1
+	holder.ClipsDescendants = true
+	holder.Size = UDim2.new(1, 0, 1, -16)
+	holder.Parent = parent
+	local cols, rows = 8, 5
+	local seed = 0
+	for i = 1, #key do
+		seed += string.byte(key, i) * i
+	end
+	for cx = 0, cols - 1 do
+		for cy = 0, rows - 1 do
+			local on
+			if key == "Stripes" or p.group == "animal" and (key == "Zebra" or key == "Tiger" or key == "Okapi") then
+				on = cx % 2 == 0
+			elseif key == "Checker" then
+				on = (cx + cy) % 2 == 0
+			else
+				local h = math.sin((cx + 1) * 12.9898 + (cy + 1) * 78.233 + seed) * 43758.5453
+				on = (h - math.floor(h)) < 0.45
+			end
+			if on then
+				local f = Instance.new("Frame")
+				f.BorderSizePixel = 0
+				f.BackgroundColor3 = dark
+				f.Size = UDim2.new(1 / cols, 0, 1 / rows, 0)
+				f.Position = UDim2.new(cx / cols, 0, cy / rows, 0)
+				f.Parent = holder
+			end
+		end
+	end
+end
+
 local FACES = { Enum.NormalId.Top, Enum.NormalId.Bottom, Enum.NormalId.Left, Enum.NormalId.Right, Enum.NormalId.Front, Enum.NormalId.Back }
 
 -- Pattern overlay (Ryan, Dec 14): shades a pattern over every part painted `mainHex`, so any
@@ -182,12 +235,24 @@ function PaintFx.pattern(model: Model, mainHex: string?, key: string?): number
 		return 0
 	end
 	local base = Util.color(mainHex)
-	local dark = base:Lerp(Color3.new(0, 0, 0), 1 - Patterns.SHADE)
+	-- the Main color and the lighter/darker shades of it that some parts use (a station deck's
+	-- top plate is Main mixed with white)
+	local tones = { base, base:Lerp(Color3.new(1, 1, 1), 0.35), base:Lerp(Color3.new(1, 1, 1), 0.65), base:Lerp(Color3.new(0, 0, 0), 0.25) }
 	local img = patternImage(p.key)
 	local tile = Patterns.TILE[p.group] or 10
 	local changed = 0
 	for _, d in model:GetDescendants() do
-		if d:IsA("BasePart") and d.Transparency < 1 and d.Material ~= Enum.Material.Neon and close(d.Color, base) and not d:FindFirstChild("PatternOverlay") then
+		local match = false
+		if d:IsA("BasePart") and d.Transparency < 1 and d.Material ~= Enum.Material.Neon and not d:FindFirstChild("PatternOverlay") then
+			for _, tone in tones do
+				if close(d.Color, tone) then
+					match = true
+				end
+			end
+		end
+		if match then
+			local part = d :: BasePart
+			local dark = part.Color:Lerp(Color3.new(0, 0, 0), 1 - Patterns.SHADE)
 			changed += 1
 			if img then
 				for _, face in FACES do
@@ -199,17 +264,17 @@ function PaintFx.pattern(model: Model, mainHex: string?, key: string?): number
 					t.StudsPerTileU = tile
 					t.StudsPerTileV = tile
 					-- different parts start the pattern at different spots so it doesn't line up
-					local q = d.CFrame.Position
+					local q = part.CFrame.Position
 					t.OffsetStudsU = (q.X + q.Z) % tile
 					t.OffsetStudsV = (q.Y + q.Z) % tile
-					t.Parent = d
+					t.Parent = part
 				end
 			else
 				-- no image yet: a simple light/dark mix part by part
-				local q = d.CFrame.Position
+				local q = part.CFrame.Position
 				local h = math.sin(math.floor(q.X) * 12.9898 + math.floor(q.Y) * 78.233 + math.floor(q.Z) * 37.719) * 43758.5453
-				if (h - math.floor(h)) < 0.4 then
-					d.Color = base:Lerp(dark, 0.7)
+				if (h - math.floor(h)) < 0.5 then
+					part.Color = part.Color:Lerp(dark, 0.8)
 				end
 			end
 		end

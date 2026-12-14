@@ -490,9 +490,8 @@ local function drawPatternPicker()
 			refreshPatternButton()
 			patternWin.Visible = false
 		end)
-		local img = key and PaintFx.patternImage(key)
-		if img then
-			Kit.new("ImageLabel", { Image = img, ImageColor3 = base:Lerp(Color3.new(0, 0, 0), 1 - Patterns.SHADE), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.new(0, 96, 0, 96), Size = UDim2.new(1, 0, 1, -22), Parent = b })
+		if key then
+			PaintFx.patternPreview(b, key, base)
 		end
 		local current = (design and design.colors.pattern) == key
 		Kit.label(name, { Size = UDim2.new(1, -4, 0, 20), Position = UDim2.new(0, 2, 1, -21), TextSize = 12, Font = T.bold, BackgroundTransparency = 0.3, BackgroundColor3 = Color3.new(0, 0, 0), TextColor3 = if current then T.gold else T.text, Parent = b })
