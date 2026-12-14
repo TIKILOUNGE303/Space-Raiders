@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local StationConfig = require(Shared:WaitForChild("Config"):WaitForChild("Station"))
 local Paints = require(Shared:WaitForChild("Config"):WaitForChild("Paints"))
+local Items = require(Shared:WaitForChild("Config"):WaitForChild("Items"))
 local Patterns = require(Shared:WaitForChild("Config"):WaitForChild("Patterns"))
 local PaintFx = require(Shared:WaitForChild("PaintFx"))
 local Util = require(Shared:WaitForChild("Util"))
@@ -23,12 +24,14 @@ local T = Kit.Theme
 
 local function paintButton(slot: string, hex: string, row: Frame)
 	local fx = Paints.byId[hex]
-	local b = Kit.button(if fx then fx.name else "", { Size = UDim2.new(0, if fx then 96 else 52, 0, 40), BackgroundColor3 = Util.color(hex), TextSize = 12, TextWrapped = true, Parent = row }, function()
+	local b = Kit.button("", { Size = UDim2.new(0, 92, 0, 64), BackgroundColor3 = Util.color(hex), Parent = row }, function()
 		local ok, msg = Remotes.func("SetStationPaint"):InvokeServer(slot, hex, target)
 		Toast.show(msg, if ok then "good" else "bad")
 	end)
 	b:SetAttribute("Hex", hex)
 	PaintFx.swatch(b, hex)
+	-- every color shows its name (Ryan, Dec 14)
+	Kit.label(if fx then fx.name else Items.paintName(hex), { Size = UDim2.new(1, -2, 0, 18), Position = UDim2.new(0, 1, 1, -19), TextSize = 11, Font = T.bold, TextWrapped = true, BackgroundTransparency = 0.3, BackgroundColor3 = Color3.new(0, 0, 0), ZIndex = 5, Parent = b })
 	return b
 end
 
@@ -43,7 +46,7 @@ local function drawPatterns(d: any, own: any)
 	local base = Util.color(Paints.baseHex(mainHex))
 	local wearing = (own and own.pattern) or d.station.pattern
 	local function tile(order: number, key: string?, name: string)
-		local b = Kit.button("", { Size = UDim2.new(0, 84, 0, 52), BackgroundColor3 = base, LayoutOrder = order, Parent = patternRow }, function()
+		local b = Kit.button("", { Size = UDim2.new(0, 110, 0, 72), BackgroundColor3 = base, LayoutOrder = order, Parent = patternRow }, function()
 			local ok, msg = Remotes.func("SetStationPaint"):InvokeServer("pattern", key or "none", target)
 			Toast.show(msg, if ok then "good" else "bad")
 		end)
@@ -172,7 +175,7 @@ function PaintUI.init()
 	for i, slot in { "main", "accent", "light" } do
 		Kit.label(titles[slot], { Font = T.bold, TextColor3 = T.dim, LayoutOrder = i * 2 - 1, Parent = content })
 		local row = Kit.new("ScrollingFrame", {
-			Size = UDim2.new(1, 0, 0, 52),
+			Size = UDim2.new(1, 0, 0, 76),
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
 			ScrollBarThickness = 4,
@@ -191,7 +194,7 @@ function PaintUI.init()
 	end
 	Kit.label("Pattern (shades over the Main color)", { Font = T.bold, TextColor3 = T.dim, LayoutOrder = 7, Parent = content })
 	patternRow = Kit.new("ScrollingFrame", {
-		Size = UDim2.new(1, 0, 0, 62),
+		Size = UDim2.new(1, 0, 0, 86),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 4,

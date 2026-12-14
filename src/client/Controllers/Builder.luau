@@ -17,6 +17,7 @@ local Tiers = require(Config:WaitForChild("Tiers"))
 local Game = require(Config:WaitForChild("Game"))
 local StationConfig = require(Config:WaitForChild("Station"))
 local Paints = require(Config:WaitForChild("Paints"))
+local Items = require(Config:WaitForChild("Items"))
 local ShipStats = require(Shared:WaitForChild("ShipStats"))
 local ShipValidate = require(Shared:WaitForChild("ShipValidate"))
 local ShipCost = require(Shared:WaitForChild("ShipCost"))
@@ -67,7 +68,7 @@ local inputConns: { RBXScriptConnection } = {}
 local currentType = "hull"
 local currentLine = "ALL" -- design line filter in the parts list
 local currentTier = 0 -- rarity filter: 0 = all tiers, 1..6 = only that tier
-local onlyUnlocked = false -- "Mine Only" toggle: hide parts you haven't unlocked (Ryan, Dec 13)
+local onlyUnlocked = false -- "Unlocked Only" toggle: hide parts you haven't unlocked (Ryan, Dec 13)
 local tierChips: Frame
 
 -- UI refs
@@ -91,7 +92,7 @@ local statusLabel: TextLabel
 local mainRow: Frame
 local patternBtn: TextButton
 local patternWin: Frame
-local patternGrid: ScrollingFrame
+local patternGrid: Frame
 local accentRow: Frame
 local addSwatch: ((row: Instance, key: string, hex: string) -> ())? = nil
 
@@ -410,7 +411,7 @@ refreshPalette = function()
 	end
 	if #list == 0 then
 		local l = Parts.lineById[currentLine]
-		local msg = if l and l.comingSoon then l.name .. " parts are coming soon!" elseif onlyUnlocked then "You haven't unlocked any parts like this yet. Turn Mine Only off to see them all." else "No parts match these filters."
+		local msg = if l and l.comingSoon then l.name .. " parts are coming soon!" elseif onlyUnlocked then "You haven't unlocked any parts like this yet. Turn Unlocked Only off to see them all." else "No parts match these filters."
 		Kit.label(msg, {
 			Size = UDim2.new(1, -8, 0, 40),
 			TextWrapped = true,
@@ -468,12 +469,13 @@ end
 local function refreshPatternButton()
 	if patternBtn then
 		local p = design and design.colors and design.colors.pattern
-		patternBtn.Text = "Pattern: " .. (if p and Patterns.byKey[p] then Patterns.byKey[p].name else "None")
+		patternBtn.Text = "Paint & Pattern\n(" .. (if p and Patterns.byKey[p] then Patterns.byKey[p].name else "no pattern") .. ")"
 	end
 end
 
 -- Pattern picker (Ryan, Dec 14): your patterns shown over your Main color.
-local function drawPatternPicker()
+local drawPatternPicker: () -> ()
+function drawPatternPicker()
 	for _, c in patternGrid:GetChildren() do
 		if c:IsA("GuiObject") then
 			c:Destroy()
@@ -483,12 +485,12 @@ local function drawPatternPicker()
 	local mainHex = (design and design.colors.main) or "#3B4654"
 	local base = Util.color(Paints.baseHex(mainHex))
 	local function tile(order: number, key: string?, name: string)
-		local b = Kit.button("", { BackgroundColor3 = base, LayoutOrder = order, Parent = patternGrid }, function()
+		local b = Kit.button("", { Size = UDim2.new(0, 120, 0, 92), BackgroundColor3 = base, LayoutOrder = order, Parent = patternGrid }, function()
 			design.colors.pattern = key
 			rebuildAll()
 			clearGhost()
 			refreshPatternButton()
-			patternWin.Visible = false
+			drawPatternPicker()
 		end)
 		if key then
 			PaintFx.patternPreview(b, key, base)
@@ -1270,9 +1272,9 @@ local function buildUI()
 	-- design line filter: All, Sleek Military, Rocket Age, ...
 	local lineBtn: TextButton
 	local mineBtn: TextButton
-	mineBtn = Kit.button("Mine Only: Off", { Position = UDim2.new(0.58, 0, 0, 114), Size = UDim2.new(0.42, -10, 0, 30), TextSize = 13, Parent = left }, function()
+	mineBtn = Kit.button("Unlocked Only: Off", { Position = UDim2.new(0.58, 0, 0, 114), Size = UDim2.new(0.42, -10, 0, 30), TextSize = 13, Parent = left }, function()
 		onlyUnlocked = not onlyUnlocked
-		mineBtn.Text = if onlyUnlocked then "Mine Only: On" else "Mine Only: Off"
+		mineBtn.Text = if onlyUnlocked then "Unlocked Only: On" else "Unlocked Only: Off"
 		mineBtn.BackgroundColor3 = if onlyUnlocked then Color3.fromRGB(20, 90, 50) else T.panel2
 		refreshPalette()
 	end)
@@ -1471,46 +1473,55 @@ local function buildUI()
 	-- one paint button; special paints (found in paint cans) show their name
 	addSwatch = function(row: Instance, key: string, hex: string)
 		local fx = Paints.byId[hex]
-		local b = Kit.button(if fx then fx.name else "", { Size = UDim2.new(0, if fx then 70 else 34, 0, 26), BackgroundColor3 = Util.color(hex), TextSize = 10, TextWrapped = true, Parent = row }, function()
+		local b = Kit.button("", { Size = UDim2.new(0, 92, 0, 64), BackgroundColor3 = Util.color(hex), Parent = row }, function()
 			design.colors[key] = hex
 			rebuildAll()
 			clearGhost()
 			refreshPaintRows()
+			drawPatternPicker() -- pattern previews follow the new Main color
 		end)
 		b:SetAttribute("Hex", hex)
 		PaintFx.swatch(b, hex)
+		-- every color shows its name (Ryan, Dec 14)
+		Kit.label(if fx then fx.name else Items.paintName(hex), { Size = UDim2.new(1, -2, 0, 18), Position = UDim2.new(0, 1, 1, -19), TextSize = 11, Font = T.bold, TextWrapped = true, BackgroundTransparency = 0.3, BackgroundColor3 = Color3.new(0, 0, 0), ZIndex = 5, Parent = b })
 	end
-	local function paintRow(key: string, title: string, y: number, colors: { string }): Frame
-		Kit.label(title, { Position = UDim2.new(0, 250, 0, y + 4), Size = UDim2.new(0, 60, 0, 20), TextSize = 13, TextColor3 = T.dim, Parent = bottom })
-		local row = Kit.new("ScrollingFrame", {
-			Position = UDim2.new(0, 310, 0, y),
-			Size = UDim2.new(0, 260, 0, 32),
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-			ScrollBarThickness = 3,
-			AutomaticCanvasSize = Enum.AutomaticSize.X,
-			CanvasSize = UDim2.new(0, 0, 0, 0),
-			ScrollingDirection = Enum.ScrollingDirection.X,
-			Parent = bottom,
-		}, {
-			Kit.list(Enum.FillDirection.Horizontal, 6),
-		}) :: any
+	-- Colors and patterns live in their own big pop-up (Ryan, Dec 14: the bottom bar was cramped)
+	local pinner
+	patternWin, pinner = Kit.window(gui, "Paint Your Ship", UDim2.new(0, 640, 0, 470))
+	local paintScroll = Kit.new("ScrollingFrame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 8, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = pinner }, {
+		Kit.list(Enum.FillDirection.Vertical, 8),
+	}) :: any
+	local order = 0
+	local function section(title: string)
+		order += 1
+		Kit.label(title, { Size = UDim2.new(1, -12, 0, 26), Font = T.bold, TextSize = 18, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = order, Parent = paintScroll })
+	end
+	local function wrapGrid(gap: number): Frame
+		order += 1
+		local layout = Kit.list(Enum.FillDirection.Horizontal, gap)
+		pcall(function()
+			(layout :: any).Wraps = true
+		end)
+		return Kit.new("Frame", { Size = UDim2.new(1, -12, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = order, Parent = paintScroll }, { layout }) :: Frame
+	end
+	local function paintRow(key: string, title: string, colors: { string }): Frame
+		section(title)
+		local row = wrapGrid(8)
 		row:SetAttribute("Key", key)
 		for _, hex in colors do
 			(addSwatch :: any)(row, key, hex)
 		end
 		return row
 	end
-	patternBtn = Kit.button("Pattern: None", { Position = UDim2.new(0, 14, 0, 82), Size = UDim2.new(0, 220, 0, 34), TextSize = 14, BackgroundColor3 = Color3.fromRGB(30, 50, 70), Parent = bottom }, function()
+	mainRow = paintRow("main", "Main color", StationConfig.PAINTS.main)
+	accentRow = paintRow("accent", "Accent color", StationConfig.PAINTS.accent)
+	section("Pattern (shades over your Main color)")
+	patternGrid = wrapGrid(8)
+	patternBtn = Kit.button("Paint & Pattern", { Position = UDim2.new(0, 250, 0, 44), Size = UDim2.new(0, 230, 0, 72), TextSize = 17, BackgroundColor3 = Color3.fromRGB(30, 50, 70), Parent = bottom }, function()
 		patternWin.Visible = true
+		refreshPaintRows()
 		drawPatternPicker()
 	end)
-	local pinner
-	patternWin, pinner = Kit.window(gui, "Pick a Pattern", UDim2.new(0, 560, 0, 420))
-	patternGrid = Kit.new("ScrollingFrame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 8, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = pinner }) :: any
-	Kit.new("UIGridLayout", { CellSize = UDim2.new(0, 120, 0, 96), CellPadding = UDim2.new(0, 8, 0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = patternGrid })
-	mainRow = paintRow("main", "Main", 44, StationConfig.PAINTS.main)
-	accentRow = paintRow("accent", "Accent", 80, StationConfig.PAINTS.accent)
 
 	-- action buttons
 	local actions = Kit.new("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 10), Size = UDim2.new(0, 560, 0, 104), BackgroundTransparency = 1, Parent = bottom })

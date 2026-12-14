@@ -446,6 +446,10 @@ Items.PAINT_NAMES = {
 	["#0A9396"] = "Lagoon", ["#94D2BD"] = "Seafoam", ["#E9D8A6"] = "Vanilla", ["#3D405B"] = "Storm",
 	["#81B29A"] = "Sage", ["#F2CC8F"] = "Honey", ["#E07A5F"] = "Terracotta", ["#5E548E"] = "Dusk",
 	["#2D6A4F"] = "Pine", ["#FF85A1"] = "Flamingo",
+	-- the free starter paints (Ryan, Dec 14: every color shows its name)
+	["#3B4654"] = "Steel Gray", ["#1F2A44"] = "Navy", ["#5B3A2E"] = "Rust Brown", ["#2F4A3A"] = "Forest",
+	["#E3E8EE"] = "Cloud White", ["#FF8A3D"] = "Orange", ["#FFC233"] = "Sunshine", ["#3DA8FF"] = "Sky",
+	["#FF4D6D"] = "Coral", ["#3DE0FF"] = "Cyan", ["#FF3BD5"] = "Neon Pink", ["#F2F4F8"] = "Snow",
 }
 
 function Items.paintName(hex: string?): string
