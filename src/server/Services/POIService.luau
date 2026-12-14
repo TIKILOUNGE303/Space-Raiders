@@ -1433,7 +1433,7 @@ end
 POIService.cities = {} :: { { name: string, pos: Vector3, body: any?, planet: string, radius: number? } }
 
 -- A city on the ground at `top` (plaza centre). Buildings ring the plaza with doors facing in.
-local function city(parent: Instance, top: Vector3, name: string, style: string, planetKey: string, body: any?, guardTier: number)
+local function city(parent: Instance, top: Vector3, name: string, style: string, planetKey: string, body: any?, guardTier: number, big: boolean?)
 	local m = Instance.new("Model")
 	m.Name = "City_" .. name
 	m.Parent = parent
@@ -1447,31 +1447,39 @@ local function city(parent: Instance, top: Vector3, name: string, style: string,
 	if S and S.Farm and rng:NextNumber() < 0.25 then
 		pcall(S.Farm.wildPlot, m, base * CFrame.new(0, 0.25, 27))
 	end
-	local n = rng:NextInteger(4, 6)
 	local allSpots: { Vector3 } = {}
-	for i = 1, n do
-		local a = (i - 1) / n * math.pi * 2 + rng:NextNumber(-0.12, 0.12)
-		local L = pickLayout(48, 48) :: Layout
-		local bcf = base * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, -(50 + L.D / 2)) * CFrame.Angles(0, math.pi, 0)
-		local sp = layoutAt(m, bcf, L, style, false)
-		for _, p2 in sp do
-			table.insert(allSpots, p2)
+	-- big towns (Ryan, Dec 14: Ember and Crystalis felt small next to Mars) add an outer ring
+	local rings: { { n: number, r: number } } = if big then { { n = rng:NextInteger(4, 6), r = 50 }, { n = rng:NextInteger(8, 11), r = 120 } } else { { n = rng:NextInteger(4, 6), r = 50 } }
+	for ri, ring in rings do
+		local off = if ri == 2 then math.pi / ring.n else 0
+		for i = 1, ring.n do
+			local a = off + (i - 1) / ring.n * math.pi * 2 + rng:NextNumber(-0.12, 0.12)
+			local L = pickLayout(48, 48) :: Layout
+			local bcf = base * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, -(ring.r + L.D / 2)) * CFrame.Angles(0, math.pi, 0)
+			local sp = layoutAt(m, bcf, L, style, false)
+			for _, p2 in sp do
+				table.insert(allSpots, p2)
+			end
 		end
 	end
-	-- 5-10 chests in random buildings and floors (a fresh number every refill, Ryan)
-	areaLoot(allSpots, m, "city", Game.Areas.cityRespawn, name .. " Chest", 6, { 5, 10 })
+	-- 5-10 chests in random buildings and floors (a fresh number every refill, Ryan); big towns 10-18
+	areaLoot(allSpots, m, "city", Game.Areas.cityRespawn, name .. " Chest", 6, if big then { 10, 18 } else { 5, 10 })
 	marker(top + Vector3.new(0, 4, 0), name, st.light, "poi")
 	guards(top, guardTier, 2, true)
-	table.insert(POIService.cities, { name = name, pos = top, body = body, planet = planetKey })
+	if big then
+		guards(top + (base.LookVector * 130), guardTier, 2, true)
+	end
+	table.insert(POIService.cities, { name = name, pos = top, body = body, planet = planetKey, radius = if big then 180 else 100 })
 end
 
 local CITY_DIAMETER = 200
 
 -- Cities on a round planet, spread around its top (clear of its landing pad).
-local function planetCities(key: string, names: { string }, style: string, padDiameter: number, guardTier: number, color: Color3, cannonTier: number?)
+local function planetCities(key: string, names: { string }, style: string, padDiameter: number, guardTier: number, color: Color3, cannonTier: number?, big: boolean?)
 	local b = POIService.BODIES[key]
 	local R = b.size / 2
-	local horiz = math.min(padDiameter / 2 + CITY_DIAMETER / 2 + 30, R * 0.55)
+	local D = if big then CITY_DIAMETER * 1.8 else CITY_DIAMETER
+	local horiz = math.min(padDiameter / 2 + D / 2 + (if big then 60 else 30), R * 0.55)
 	local a0 = rng:NextNumber(0, math.pi * 2)
 	for i, name in names do
 		local a = a0 + (i - 1) / #names * math.pi * 2
@@ -1481,10 +1489,10 @@ local function planetCities(key: string, names: { string }, style: string, padDi
 		if rx and rz then
 			x, z = rx, rz
 		end
-		local top = plateau(folder, b, x, z, CITY_DIAMETER, color, color:Lerp(Color3.new(0, 0, 0), 0.25))
-		city(folder, top, name, style, key, b, guardTier)
+		local top = plateau(folder, b, x, z, D, color, color:Lerp(Color3.new(0, 0, 0), 0.25))
+		city(folder, top, name, style, key, b, guardTier, big)
 		if cannonTier then
-			table.insert(POIService.cannons, { pos = top + Vector3.new(CITY_DIAMETER / 2 - 10, 0, 0), tier = cannonTier })
+			table.insert(POIService.cannons, { pos = top + Vector3.new(D / 2 - 10, 0, 0), tier = cannonTier })
 		end
 	end
 end
@@ -1497,10 +1505,10 @@ local function buildCities()
 		local top = mesa(folder, x, z, CITY_DIAMETER, Color3.fromRGB(176, 92, 56))
 		city(folder, top, name, "MARS", "mars", MARS_BODY, 1)
 	end
-	planetCities("ember", { "Cinder Town", "Lava Gate" }, "EMBER", 170, 2, Color3.fromRGB(110, 60, 40))
+	planetCities("ember", { "Cinder Town", "Lava Gate" }, "EMBER", 170, 2, Color3.fromRGB(110, 60, 40), nil, true)
 	planetCities("frostara", { "Snowcap", "Icehold" }, "FROST", 150, 2, Color3.fromRGB(215, 235, 250))
 	planetCities("verdan", { "Vine Town", "Leafport", "Mossville" }, "VERDAN", 170, 3, Color3.fromRGB(70, 120, 60))
-	planetCities("crystalis", { "Prism City", "Shardhaven" }, "CRYSTAL", 140, 3, Color3.fromRGB(70, 50, 110), 3)
+	planetCities("crystalis", { "Prism City", "Shardhaven" }, "CRYSTAL", 140, 3, Color3.fromRGB(70, 50, 110), 3, true)
 	-- Jovia: floating sky towns above the clouds
 	local b = POIService.BODIES.jovia
 	local R = b.size / 2

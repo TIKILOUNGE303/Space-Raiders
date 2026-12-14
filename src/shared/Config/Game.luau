@@ -197,9 +197,17 @@ function Game.lootZone(pos: Vector3?): number
 	if not pos then
 		return 0
 	end
+	-- on a planet, loot follows the planet's level, not just distance (Ryan, Dec 14: the
+	-- level 5 planet got all the gold chests). Ember 0.6 ... Jovia 1.
+	for _, pl in Game.Planets do
+		if (pos - Game.planetPos(pl)).Magnitude < pl.size / 2 + 250 then
+			return math.clamp(0.6 + 0.4 * (pl.level - 5) / 20, 0, 1)
+		end
+	end
 	local L = Game.Loot
 	local d = math.sqrt(pos.X * pos.X + pos.Z * pos.Z)
-	return math.clamp((d - L.homeRadius) / (L.farRadius - L.homeRadius), 0, 1)
+	-- open space tops out just under the first planet
+	return math.clamp((d - L.homeRadius) / (L.farRadius - L.homeRadius), 0, 0.6)
 end
 
 -- Loot areas: how long until an emptied crate refills, and crystal deposits regrow.

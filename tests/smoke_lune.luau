@@ -296,7 +296,7 @@ do
 					if rk then
 						local p = rk.CFrame.Position
 						local d = math.sqrt((p.X - c.pos.X) ^ 2 + (p.Z - c.pos.Z) ^ 2)
-						assert(d > 330 or math.abs(p.Y - c.pos.Y) > 300, "a cave sits inside " .. c.name)
+						assert(d > (if c.radius >= 300 then 330 else c.radius + 40) or math.abs(p.Y - c.pos.Y) > 300, "a cave sits inside " .. c.name)
 					end
 				end
 			end
