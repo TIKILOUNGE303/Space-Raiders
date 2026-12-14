@@ -72,102 +72,95 @@ function ShipAssembler.wantsJoint(low: any, high: any, axis: number): boolean
 	return false
 end
 
--- Keel (Ryan, Dec 13: parts mostly stack top/bottom, so give the ship a front-to-back flow):
--- a slim trim-coloured beam along the underside of the centre line, from nose to tail,
--- with a thin glow line under it. Only where parts sit over the centre line (no beams over gaps).
-function ShipAssembler.addKeel(ship: Model, shipRoot: BasePart, design: any, origin: CFrame)
-	-- centre line: the cockpit's middle, else the middle of everything
-	local cx: number? = nil
-	local sumX, n = 0, 0
+function ShipAssembler.addLandingGear(ship: Model, shipRoot: BasePart, design: any, origin: CFrame)
+	-- Landing gear (Ryan, Dec 14: replaced the glowing keel bar, which he didn't like): three short struts with feet
+	-- under the ship's lowest layer, one near the front and two at the back corners.
 	local cells: { { number } } = {}
 	for _, p in design.parts do
 		local def = Parts.byId[p.id]
 		if def and def.type ~= "weapon" and not (def.type == "structure" and string.find(def.kind, "wing")) then
-			local sx = GridMath.rotatedSize(def.size, p.r)
-			if def.type == "cockpit" and not cx then
-				cx = p.x + sx / 2
-			end
-			sumX += p.x + sx / 2
-			n += 1
 			GridMath.eachCell(def.size, p, function(x, y, z)
 				table.insert(cells, { x, y, z })
 			end)
 		end
 	end
-	if n == 0 then
+	if #cells < 2 then
 		return
 	end
-	local centre = cx or sumX / n
-	-- lowest occupied cell per z along the centre line
-	local low: { [number]: number } = {}
+	local ymin = math.huge
 	for _, c in cells do
-		if math.abs(c[1] + 0.5 - centre) <= 1 then
-			low[c[3]] = math.min(low[c[3]] or math.huge, c[2])
+		ymin = math.min(ymin, c[2])
+	end
+	local bottom = {}
+	local zlo, zhi = math.huge, -math.huge
+	for _, c in cells do
+		if c[2] == ymin then
+			table.insert(bottom, c)
+			zlo, zhi = math.min(zlo, c[3]), math.max(zhi, c[3])
 		end
 	end
-	local zs = {}
-	for z in low do
-		table.insert(zs, z)
-	end
-	table.sort(zs)
-	if #zs < 2 then
-		return
+	-- x extents of the bottom row at a given z
+	local function xRange(z: number): (number?, number?)
+		local lo, hi = math.huge, -math.huge
+		for _, c in bottom do
+			if c[3] == z then
+				lo, hi = math.min(lo, c[1]), math.max(hi, c[1])
+			end
+		end
+		if lo == math.huge then
+			return nil, nil
+		end
+		return lo, hi
 	end
 	local colors = design.colors or {}
 	local trim = Color3.fromRGB(40, 44, 52)
-	local glow = Color3.fromRGB(61, 224, 255)
 	pcall(function()
 		if type(colors.trim) == "string" then
 			trim = Color3.fromHex(colors.trim)
-		end
-		if type(colors.accent) == "string" then
-			glow = Color3.fromHex(colors.accent)
 		end
 	end)
 	local folder: Instance = ship:FindFirstChild("Joints") or Instance.new("Folder")
 	folder.Name = "Joints"
 	folder.Parent = ship
-	local function beam(z0: number, z1: number, y: number)
-		local len = (z1 - z0 + 1) * CELL - 0.6
-		local cz = (z0 + z1 + 1) / 2 * CELL
-		type Piece = { size: Vector3, pos: Vector3, color: Color3, mat: Enum.Material }
-		local pieces: { Piece } = {
-			{ size = Vector3.new(1.4, 0.7, len), pos = Vector3.new(centre * CELL, y * CELL + 0.15, cz), color = trim, mat = Enum.Material.Metal },
-			{ size = Vector3.new(0.3, 0.12, len - 0.8), pos = Vector3.new(centre * CELL, y * CELL - 0.24, cz), color = glow, mat = Enum.Material.Neon },
-		}
-		for _, pc in pieces do
-			local b = Instance.new("Part")
-			b.Name = "Keel"
-			b.Size = pc.size
-			b.CFrame = origin * CFrame.new(pc.pos)
-			b.Color = pc.color
-			b.Material = pc.mat
-			b.CanCollide = false
-			b.CanQuery = false
-			b.CanTouch = false
-			b.Massless = true
-			b.CastShadow = false
-			b.TopSurface = Enum.SurfaceType.Smooth
-			b.BottomSurface = Enum.SurfaceType.Smooth
-			local w = Instance.new("WeldConstraint")
-			w.Part0 = shipRoot
-			w.Part1 = b
-			w.Parent = b
-			b.Parent = folder
-		end
+	local y = ymin * CELL
+	local function piece(size: Vector3, pos: Vector3, mat: Enum.Material)
+		local b = Instance.new("Part")
+		b.Name = "LandingGear"
+		b.Size = size
+		b.CFrame = origin * CFrame.new(pos)
+		b.Color = trim
+		b.Material = mat
+		b.CanCollide = false
+		b.CanQuery = false
+		b.CanTouch = false
+		b.Massless = true
+		b.TopSurface = Enum.SurfaceType.Smooth
+		b.BottomSurface = Enum.SurfaceType.Smooth
+		local w = Instance.new("WeldConstraint")
+		w.Part0 = shipRoot
+		w.Part1 = b
+		w.Parent = b
+		b.Parent = folder
 	end
-	-- runs of neighbouring z cells at the same bottom height
-	local start, prev = zs[1], zs[1]
-	for i = 2, #zs + 1 do
-		local z = zs[i]
-		if z == nil or z ~= prev + 1 or low[z] ~= low[start] then
-			if prev > start then
-				beam(start, prev, low[start])
+	local function strut(cx: number, cz: number)
+		piece(Vector3.new(0.35, 0.8, 0.35), Vector3.new(cx * CELL, y - 0.4, cz * CELL), Enum.Material.Metal)
+		piece(Vector3.new(0.9, 0.15, 1.2), Vector3.new(cx * CELL, y - 0.8, cz * CELL), Enum.Material.DiamondPlate)
+	end
+	-- front: middle of the front-most bottom row
+	local flo, fhi = xRange(zlo)
+	if flo and fhi then
+		strut((flo + fhi + 1) / 2, zlo + 0.6)
+	end
+	-- back: the two corners of the back-most bottom row (one strut if it's narrow)
+	if zhi > zlo then
+		local blo, bhi = xRange(zhi)
+		if blo and bhi then
+			if bhi - blo >= 1 then
+				strut(blo + 0.5, zhi + 0.4)
+				strut(bhi + 0.5, zhi + 0.4)
+			else
+				strut(blo + 0.5, zhi + 0.4)
 			end
-			start = z
-		end
-		if z then
-			prev = z
 		end
 	end
 end
@@ -359,7 +352,7 @@ function ShipAssembler.assemble(design: any, origin: CFrame): (Model, Seat?)
 	end
 
 	pcall(ShipAssembler.addJoints, ship, shipRoot, design, origin, models)
-	pcall(ShipAssembler.addKeel, ship, shipRoot, design, origin)
+	pcall(ShipAssembler.addLandingGear, ship, shipRoot, design, origin)
 
 	-- Flight controllers live on the root. The pilot's client drives them.
 	local att = Instance.new("Attachment")
