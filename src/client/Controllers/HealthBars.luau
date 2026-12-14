@@ -184,7 +184,9 @@ local function update(ui: { you: { Frame }, ship: { Frame }, youFill: Frame, you
 			t.gui.Enabled = false -- your own ship shows at the bottom instead
 		end
 	elseif mine and shipTags[mine] then
-		shipTags[mine].gui.Enabled = true
+		-- hidden while the ship builder hides your parked ship
+		local ok, building = pcall(function() return player:GetAttribute("Building") end)
+		shipTags[mine].gui.Enabled = not (ok and building == true)
 	end
 end
 
@@ -194,12 +196,14 @@ function HealthBars.init()
 	sg.ResetOnSpawn = false
 	sg.IgnoreGuiInset = false
 	sg.Parent = player:WaitForChild("PlayerGui")
-	local youBack, youFill, youText = makeBar(sg, UDim2.fromOffset(220, 22), UDim2.new(0.5, -110, 1, -92))
-	local shipBack, shipFill, shipText = makeBar(sg, UDim2.fromOffset(220, 22), UDim2.new(0.5, -110, 1, -120))
+	-- top-left under the coins box, so they never sit over touch prompts near your feet
+	-- (Ryan's phone check, Dec 14)
+	local youBack, youFill, youText = makeBar(sg, UDim2.fromOffset(220, 22), UDim2.new(0, 12, 0, 168))
+	local shipBack, shipFill, shipText = makeBar(sg, UDim2.fromOffset(220, 22), UDim2.new(0, 12, 0, 194))
 	shipBack.Visible = false
-	local sBack, sFill, sText = makeBar(sg, UDim2.fromOffset(220, 18), UDim2.new(0.5, -110, 1, -142))
+	local sBack, sFill, sText = makeBar(sg, UDim2.fromOffset(220, 18), UDim2.new(0, 12, 0, 220))
 	sBack.Visible = false
-	local bBack, bFill, bText = makeBar(sg, UDim2.fromOffset(220, 18), UDim2.new(0.5, -110, 1, -66))
+	local bBack, bFill, bText = makeBar(sg, UDim2.fromOffset(220, 18), UDim2.new(0, 12, 0, 242))
 	bBack.Visible = false
 	local ui = { you = { youBack }, ship = { shipBack }, youFill = youFill, youText = youText, shipFill = shipFill, shipText = shipText, shipBack = shipBack, sBack = sBack, sFill = sFill, sText = sText, bBack = bBack, bFill = bFill, bText = bText }
 	task.spawn(function()

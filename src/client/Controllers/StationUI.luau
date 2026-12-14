@@ -80,7 +80,10 @@ local function refresh()
 		if tier < def.maxTier then
 			local label = if ok then (if tier == 0 then "Build" else "Upgrade") .. "  " .. Util.formatNumber(cost) .. " coins" else why
 			Kit.button(label, {
-				Size = UDim2.new(0, 210, 0, 40),
+				-- reasons like "Upgrade the Command Center first" get a wider button
+				Size = UDim2.new(0, if ok then 210 else 280, 0, 40),
+				TextSize = if ok then 15 else 13,
+				TextWrapped = true,
 				LayoutOrder = 1,
 				BackgroundColor3 = if ok and d.coins >= cost then Color3.fromRGB(20, 80, 50) else Color3.fromRGB(50, 40, 40),
 				Parent = buttons,

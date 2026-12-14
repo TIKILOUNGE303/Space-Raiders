@@ -218,6 +218,7 @@ Kit._windows = windows
 -- Window with a title bar and a close button. Returns the frame and its content area.
 function Kit.window(gui: ScreenGui, title: string, size: UDim2, onClose: (() -> ())?): (Frame, Frame)
 	local win = Kit.panel({
+		BackgroundTransparency = 0.02, -- solid, so banners and labels behind don't show through
 		Size = size,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
@@ -244,6 +245,25 @@ function Kit.window(gui: ScreenGui, title: string, size: UDim2, onClose: (() -> 
 		end
 	end)
 	table.insert(windows, win)
+	-- shrink to fit small (phone) screens, never grow (Ryan's phone check, Dec 14)
+	pcall(function()
+		local scale = Instance.new("UIScale")
+		scale.Parent = win
+		local function fit()
+			local cam = workspace.CurrentCamera
+			local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+			if vp.X < 10 or vp.Y < 10 then
+				return
+			end
+			local w, h = size.X.Offset + size.X.Scale * vp.X, size.Y.Offset + size.Y.Scale * vp.Y
+			scale.Scale = math.min(1, (vp.X - 40) / math.max(w, 1), (vp.Y - 70) / math.max(h, 1))
+		end
+		fit()
+		local cam = workspace.CurrentCamera
+		if cam then
+			cam:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+		end
+	end)
 	pcall(function()
 		win:GetPropertyChangedSignal("Visible"):Connect(function()
 			if win.Visible then

@@ -938,6 +938,9 @@ end
 -- open / close / save
 ----------------------------------------------------------------------------------------
 local function hideShip(hide: boolean)
+	pcall(function()
+		player:SetAttribute("Building", hide)
+	end)
 	if hide then
 		local ships = workspace:FindFirstChild("Ships")
 		if not ships then
