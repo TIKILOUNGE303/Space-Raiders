@@ -73,7 +73,13 @@ function PaintFx.apply(model: Model, colors: { [string]: string? }, mode: string
 					local t = where(d)
 					changed += 1
 					if fx.kind == "gradient" then
-						d.Color = a:Lerp(b, t)
+						if fx.c then
+							-- 3-color fade: a -> b over the first half, b -> c over the second
+							local c = Util.color(fx.c)
+							d.Color = if t < 0.5 then a:Lerp(b, t * 2) else b:Lerp(c, (t - 0.5) * 2)
+						else
+							d.Color = a:Lerp(b, t)
+						end
 					elseif fx.kind == "print" then
 						if tex then
 							for _, face in { Enum.NormalId.Top, Enum.NormalId.Left, Enum.NormalId.Right } do
