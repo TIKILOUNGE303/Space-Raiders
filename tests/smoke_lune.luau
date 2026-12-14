@@ -519,6 +519,27 @@ do
 	assert(got and data.farm["1"] == nil, "harvest should put the plant in the bag")
 end
 
+-- base drones: upgrade the Cargo Drone, build the Farm Drone, auto-sell only at level 6
+do
+	local BD = req(Services.BaseDroneService)
+	local StationCfg = req(Shared.Config.Station)
+	local st = StationCfg.starterData()
+	local data = { coins = 100000, station = st }
+	local p = { Name = "BD", DisplayName = "BD", UserId = 77, Parent = game }
+	pcall(BD.init, { Data = { get = function() return data end, push = function() end }, Station = { UNLOAD_TIER = 1, get = function() return nil end } })
+	local lv = BD.levels(data)
+	assert(lv.cargo == 1 and lv.farm == 0, "drones start at cargo 1, no farm drone")
+	local ok = BD.action(p, "upgradeCargo")
+	assert(ok and data.bots.cargo == 2 and data.coins == 99000, "cargo drone upgrade costs coins")
+	local okF = BD.action(p, "upgradeFarm")
+	assert(not okF, "farm drone needs a farm")
+	table.insert(st.modules, { id = "farm", tier = 1, design = 1, snap = 3 })
+	for _ = 1, 6 do BD.action(p, "upgradeFarm") end
+	assert(data.bots.farm == 6, "farm drone to level 6")
+	assert(BD.action(p, "autoSell") and data.bots.autoSell == true, "auto-sell toggles at level 6")
+	print("base drones: cargo", data.bots.cargo, "farm", data.bots.farm, "coins left", data.coins)
+end
+
 
 -- raiding: steal from a parked ship, raid window, then shield; newbies protected
 do

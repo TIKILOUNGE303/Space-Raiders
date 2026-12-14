@@ -45,6 +45,7 @@ local S = {
 	Party = require(Services:WaitForChild("PartyService")),
 	StudioKit = require(Services:WaitForChild("StudioKitService")),
 	Gear = require(Services:WaitForChild("GearService")),
+	BaseDrones = require(Services:WaitForChild("BaseDroneService")),
 }
 
 Players.CharacterAutoLoads = false
@@ -106,6 +107,9 @@ start("Market", function()
 end)
 start("Farm", function()
 	S.Farm.init(S)
+end)
+start("BaseDrones", function()
+	S.BaseDrones.init(S)
 end)
 start("Raid", function()
 	S.Raid.init(S)

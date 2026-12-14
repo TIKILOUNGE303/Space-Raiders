@@ -768,7 +768,7 @@ local function build(player: Player, data: any, slot: number): StationInfo
 	-- cargo drone dock beside it: unloads the parked ship into the vault (Storage Bay Tier 2+).
 	-- Here because this is where you land when you hop out (Ryan, Dec 14).
 	local droneConsole = console(model, cf * CFrame.new(7, 0, 5.5) * CFrame.Angles(0, math.pi - math.rad(40), 0), accent, light)
-	prompt(droneConsole, "UnloadShip", "Unload Ship", "Cargo Drone", player)
+	prompt(droneConsole, "UnloadShip", "Open", "Drone Bay", player)
 	hologram(droneConsole, "CARGO DRONE", Color3.fromRGB(255, 205, 80))
 	-- Interstellar Market + Trader console beside it
 	local marketTerminal = console(model, cf * CFrame.new(-8, 0, 9) * CFrame.Angles(0, math.rad(150), 0), accent, light)
@@ -1482,8 +1482,8 @@ function StationService.init(services: any)
 			local ok, msg = StationService.repairShip(player)
 			Remotes.event("Notify"):FireClient(player, msg, if ok then "good" else "bad")
 		elseif action == "UnloadShip" then
-			local ok, msg = StationService.unloadShip(player)
-			Remotes.event("Notify"):FireClient(player, msg, if ok then "good" else "bad")
+			-- the Drone Bay window: unload, upgrades, farm drone (Ryan, Dec 14)
+			Remotes.event("OpenUI"):FireClient(player, "drones")
 		elseif action == "Launch" then
 			-- pick which saved ship to launch (Ryan, Dec 14)
 			Remotes.event("OpenUI"):FireClient(player, "launch")

@@ -25,6 +25,7 @@ local FUNCTIONS = {
 	"MarketAction", -- (action, ...) -> ok, message
 	"PartyAction", -- (action, ...) -> ok, message
 	"GearAction", -- (action, ...) -> ok, message (buy, upgrade, equip)
+	"DroneAction", -- (action) -> ok, message (unload, upgradeCargo, upgradeFarm, autoSell)
 	"StudioKit", -- () -> ok, message (Studio only: test coins, crystals, materials)
 }
 

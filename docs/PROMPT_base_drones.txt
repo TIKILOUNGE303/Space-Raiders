@@ -1,0 +1,51 @@
+Please make a new set of BASE DRONE models for my Roblox game "Space Raiders". Use the same style, export settings and conventions as the ship parts, world models, hand weapons and jetpacks you already made for me: chunky, low-poly, colourful, kid-friendly (ages 8+), cartoon sci-fi, like a cool toy.
+
+These are FRIENDLY helper drones that live at the player's space station. They fly around the base, carry cargo and pick plants. They should feel like cute, helpful robots, NOT like the enemy guardian drones (no guns, no spikes, no angry eyes).
+
+12 MODELS, two kinds, 6 levels each:
+Drone_Cargo_T1 .. Drone_Cargo_T6   (Cargo Drone: carries boxes from the ship to storage)
+Drone_Farm_T1  .. Drone_Farm_T6    (Farm Drone: picks ripe plants and waters them)
+
+CARGO DRONE look: a hovering body with 2 or 4 rotor fans, and a small claw or cargo clamp hanging under it holding a crate. Friendly round "eye" light on the front.
+FARM DRONE look: a hovering body with rotor fans, a little watering nozzle or spray head underneath, and a small basket or leaf-shaped scoop. Friendly round "eye" light on the front. Garden-y details (leaf fins, a sprout antenna) are welcome.
+
+Each level must look clearly better than the one before:
+T1: simple, slightly beat-up starter. One small body, 2 rotors.
+T2: cleaner and rounder, a glow strip.
+T3: 4 rotors and a bigger clamp/basket.
+T4: sleeker shell, a glowing core, vents.
+T5: ornate, swept fins, gold-trim styling.
+T6: the ultimate version, biggest glow, extras like floating rings around the rotors.
+Keep the same overall size and silhouette family across all 6 levels of a kind.
+
+OBJECTS IN EVERY FBX (separate mesh objects, named exactly like this)
+<FileName>_Main   = the main body, NEUTRAL GRAY (the game recolours it)
+<FileName>_Accent = second colour (stripes, crate, basket)
+<FileName>_Trim   = dark details (rotors, arms, bolts, clamp)
+<FileName>_Light  = glowing parts (the eye, glow strips, core). Make it white: the game tints it.
+<FileName>_Glass  = optional see-through parts (a dome over the eye). Leave it out if there are none.
+<FileName>_Bounds = an invisible box, EXACTLY 3.4 x 2.8 x 2.8, centred at the origin
+Nothing may stick out of the Bounds box. Fill the box well: the game fits the Bounds box to this size.
+
+SIZE (Roblox studs, W x H x L = width (left-right) x height (up) x length (front-back), 1 Blender unit = 1 stud)
+Drone_Cargo_T#  3.4 x 2.8 x 2.8
+Drone_Farm_T#   3.4 x 2.8 x 2.8
+The clamp/crate or nozzle/basket hangs at the BOTTOM, inside the box.
+
+FACING (must match the world models and the enemy drones)
+Orient everything exactly like the v4/v5 ship parts and the world models: "front" points the same way as the front of the ship cockpits, and up is up. Do NOT change the export axes or rotation.
+The eye (_Light) is on the FRONT face. Rotors on top or at the corners, facing up.
+
+TRIANGLES (it must run on phones)
+Keep each model under 2,500 triangles (T6 may go up to 4,000), and never more than 3,000 in one object.
+
+UNITS: export at 1 Blender unit = 1 stud. (Your last weapons came in 100x too small: please double-check the scale before exporting.)
+
+DELIVERY
+Send one zip with:
+- fbx/ with all 12 FBX files flat in one folder (no subfolders)
+- renders/ with two lineup pictures (Cargo T1 to T6, Farm T1 to T6, side by side, seen from the front and side)
+- a short README.md listing the files
+Don't include OBJ, .blend or script files.
+
+The game already looks for these exact names (Drone_Cargo_T1 ... T6 and Drone_Farm_T1 ... T6) in ReplicatedStorage.PartModels, so once they are imported they replace the built-in look automatically. The level of the player's drone picks the model.

@@ -89,6 +89,14 @@ Game.Events = {
 -- until you reach its level. heading = compass degrees (0 = north = world -Z, 90 = east =
 -- +X); dist = studs from Mars's axis; y = height of the centre. A locked planet pushes
 -- your ship away and its loot won't open.
+-- Base drones (Ryan, Dec 14). Level 1..6. Cargo Drone: squares carried per trip, upgrade cost
+-- (level 1 comes with Storage Bay Tier 2). Farm Drone: plants per run, seconds between runs,
+-- build/upgrade cost; auto-sell from level 6.
+Game.BaseDrones = {
+	cargo = { squares = { 15, 25, 40, 60, 90, 140 }, cost = { 0, 1000, 2500, 5000, 10000, 20000 }, flySeconds = 2.2 },
+	farm = { plants = { 1, 2, 3, 4, 6, 6 }, every = { 60, 50, 40, 32, 25, 20 }, cost = { 1500, 3000, 6000, 10000, 16000, 25000 }, autoSellLevel = 6 },
+}
+
 -- How much each extra ship shield adds (strongest first): 1, 1.5, 1.75 ... 2x at 6 (Ryan).
 Game.ShieldStack = { 1, 0.5, 0.25, 0.125, 0.075, 0.05 }
 -- Ship shields start refilling after this many seconds with no hits, and take this long to fill.

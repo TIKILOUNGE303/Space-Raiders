@@ -491,6 +491,24 @@ do
 	assert(cards >= 2, "saved ship + starter")
 end
 
+-- Drone Bay: a Cargo Drone card and a Farm Drone card, with big buttons
+do
+	local DroneUI = req(Controllers.DroneUI)
+	DroneUI.init()
+	DroneUI.open()
+	local cards, buttons = 0, 0
+	for _, c in DroneUI._body():GetChildren() do
+		if c:IsA("Frame") then
+			cards += 1
+			for _, b in c:GetDescendants() do
+				if b:IsA("TextButton") then buttons += 1 end
+			end
+		end
+	end
+	print("drone bay: cards", cards, "buttons", buttons)
+	assert(cards == 2 and buttons >= 3, "drone bay cards")
+end
+
 -- loot icons: a loose Decal left in Workspace ("Cogs_2.png") and one in ReplicatedStorage.ItemIcons
 do
 	local ItemIcons = req(Shared.ItemIcons)

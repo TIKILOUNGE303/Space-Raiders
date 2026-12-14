@@ -1,0 +1,573 @@
+--!strict
+-- Base drones (Ryan, Dec 14): helper drones that live at your station.
+--   Cargo Drone: unloads your parked ship into the vault and storage crates, a few squares per
+--   trip (15 at level 1), flying back and forth until the hold is empty or storage is full.
+--   Farm Drone: picks ripe plants on its own and carries them to your vault; at level 6 it can
+--   sell them for you instead (toggle).
+-- When they aren't working they fly around the base, and the farm drone waters the plants now
+-- and then. They look like the enemy drones, in friendly colours.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = Shared:WaitForChild("Config")
+local Items = require(Config:WaitForChild("Items"))
+local Game = require(Config:WaitForChild("Game"))
+local StationConfig = require(Config:WaitForChild("Station"))
+local CargoGrid = require(Shared:WaitForChild("CargoGrid"))
+local WorldArt = require(Shared:WaitForChild("WorldArt"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+
+local BaseDroneService = {}
+
+local S: any = nil
+local B = Game.BaseDrones
+
+type Bot = { model: Model, root: BasePart, busy: boolean, home: CFrame, waterAt: number, level: number }
+type Bots = { cargo: Bot?, farm: Bot?, station: Instance?, farmAt: number, unloading: boolean }
+local bots: { [Player]: Bots } = {}
+
+local function rng(): Random
+	return Random.new()
+end
+
+local function notify(player: Player, text: string, kind: string?)
+	pcall(function()
+		Remotes.event("Notify"):FireClient(player, text, kind or "info")
+	end)
+end
+
+-- Saved levels: data.bots = { cargo = 1.., farm = 0.., autoSell = bool }
+function BaseDroneService.levels(data: any): any
+	if type(data.bots) ~= "table" then
+		data.bots = { cargo = 1, farm = 0, autoSell = false }
+	end
+	data.bots.cargo = math.clamp(tonumber(data.bots.cargo) or 1, 1, #B.cargo.squares)
+	data.bots.farm = math.clamp(tonumber(data.bots.farm) or 0, 0, #B.farm.plants)
+	return data.bots
+end
+
+-- A drone model: the imported guardian drone art if there is one, otherwise a built-in one.
+local function makeModel(kind: string, level: number, parent: Instance, at: CFrame): (Model, BasePart)
+	local glow = if kind == "farm" then Color3.fromRGB(90, 255, 140) else Color3.fromRGB(255, 205, 80)
+	local main = if kind == "farm" then Color3.fromRGB(70, 150, 95) else Color3.fromRGB(230, 170, 50)
+	-- own art first (Drone_Cargo_T# / Drone_Farm_T#, by level), then the enemy drone look
+	local name = WorldArt.pick({ (if kind == "farm" then "Drone_Farm_T" else "Drone_Cargo_T") .. level, "Drone_Guardian_T1" })
+	local own = name ~= nil and string.find(name, "Guardian") == nil
+	local art = if name then WorldArt.clone(name, { size = Vector3.new(3.4, 2.8, 2.8), light = if own then nil else glow }) else nil
+	local m: Model
+	if art then
+		m = art
+		if not own then
+			pcall(WorldArt.paint, m, { main = main, accent = Color3.fromRGB(235, 235, 240), trim = Color3.fromRGB(40, 44, 52) })
+		end
+	else
+		m = Instance.new("Model")
+		local function p(size: Vector3, cf: CFrame, color: Color3, mat: Enum.Material?, shape: Enum.PartType?): BasePart
+			local part = Instance.new("Part")
+			part.Size = size
+			part.CFrame = cf
+			part.Color = color
+			part.Material = mat or Enum.Material.SmoothPlastic
+			if shape then
+				part.Shape = shape
+			end
+			part.Anchored = true
+			part.CanCollide = false
+			part.CanQuery = false
+			part.CanTouch = false
+			part.Parent = m
+			return part
+		end
+		local root = p(Vector3.new(2.2, 2.2, 2.2), CFrame.new(), main, Enum.Material.Metal, Enum.PartType.Ball)
+		root.Name = "Root"
+		p(Vector3.new(3.6, 0.3, 0.6), CFrame.new(0, 0.3, 0), Color3.fromRGB(40, 44, 52), Enum.Material.Metal)
+		p(Vector3.new(0.6, 0.3, 3.6), CFrame.new(0, 0.3, 0), Color3.fromRGB(40, 44, 52), Enum.Material.Metal)
+		for _, x in { -1.8, 1.8 } do
+			p(Vector3.new(0.15, 1.4, 1.4), CFrame.new(x, 0.55, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(200, 205, 215), Enum.Material.Metal, Enum.PartType.Cylinder)
+		end
+		p(Vector3.new(0.8, 0.8, 0.4), CFrame.new(0, 0, -1.05), glow, Enum.Material.Neon)
+		m.PrimaryPart = root
+	end
+	m.Name = if kind == "farm" then "FarmDrone" else "CargoDrone"
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+		end
+	end
+	m:PivotTo(at)
+	m.Parent = parent
+	return m, m.PrimaryPart :: BasePart
+end
+
+-- Fly a drone to `to` over `secs` (it turns to face where it's going) and wait for it.
+local function fly(bot: Bot, to: Vector3, secs: number)
+	local from = bot.model:GetPivot()
+	local look = to - from.Position
+	local target = if Vector3.new(look.X, 0, look.Z).Magnitude > 0.5 then CFrame.lookAt(to, to + Vector3.new(look.X, 0, look.Z)) else CFrame.new(to) * from.Rotation
+	local v = Instance.new("CFrameValue")
+	v.Value = from
+	local conn = v.Changed:Connect(function(cf: CFrame)
+		if bot.model.Parent then
+			bot.model:PivotTo(cf)
+		end
+	end)
+	local tw = TweenService:Create(v, TweenInfo.new(secs, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Value = target })
+	tw:Play()
+	task.wait(secs)
+	conn:Disconnect()
+	v:Destroy()
+	if bot.model.Parent then
+		bot.model:PivotTo(target)
+	end
+end
+
+-- A short blue spray under the drone (watering plants).
+local function spray(bot: Bot, secs: number)
+	local a = Instance.new("Attachment")
+	a.Position = Vector3.new(0, -1.2, 0)
+	a.Parent = bot.root
+	local e = Instance.new("ParticleEmitter")
+	e.Color = ColorSequence.new(Color3.fromRGB(120, 190, 255))
+	e.LightEmission = 0.3
+	e.Size = NumberSequence.new(0.25, 0.05)
+	e.Transparency = NumberSequence.new(0.2, 1)
+	e.Lifetime = NumberRange.new(0.6, 0.9)
+	e.Rate = 60
+	e.Speed = NumberRange.new(6, 9)
+	e.SpreadAngle = Vector2.new(12, 12)
+	e.EmissionDirection = Enum.NormalId.Bottom
+	e.Acceleration = Vector3.new(0, -20, 0)
+	e.Parent = a
+	task.wait(secs)
+	a:Destroy()
+end
+
+local function stationInfo(player: Player): any
+	return S.Station and S.Station.get(player)
+end
+
+-- Somewhere in the air over the base to drift to.
+local function idleSpot(info: any): Vector3
+	local r = rng()
+	local ang = r:NextNumber(0, math.pi * 2)
+	local dist = r:NextNumber(10, 42)
+	local base = (info.cframe :: CFrame).Position
+	return base + Vector3.new(math.cos(ang) * dist, r:NextNumber(9, 16), math.sin(ang) * dist)
+end
+
+-- Make sure the player's drones exist (they vanish when the station is rebuilt).
+local function ensure(player: Player)
+	local data = S.Data.get(player)
+	local info = stationInfo(player)
+	if not data or not info or not info.model then
+		return
+	end
+	local lv = BaseDroneService.levels(data)
+	local b = bots[player]
+	if not b or b.station ~= info.model then
+		if b then
+			for _, bot in { b.cargo, b.farm } do
+				if bot then
+					bot.model:Destroy()
+				end
+			end
+		end
+		local nb: Bots = { cargo = nil, farm = nil, station = info.model, farmAt = os.clock() + 10, unloading = false }
+		bots[player] = nb
+		b = nb
+	end
+	local bb = b :: Bots
+	local wantCargo = StationConfig.tier(data.station, "storage") >= (S.Station.UNLOAD_TIER or 2)
+	local wantFarm = lv.farm >= 1 and StationConfig.tier(data.station, "farm") >= 1
+	-- a new level can mean a new look: rebuild an idle drone whose level changed
+	for _, k in { "cargo", "farm" } do
+		local bot = (bb :: any)[k] :: Bot?
+		if bot and not bot.busy and bot.level ~= lv[k] then
+			bot.model:Destroy();
+			(bb :: any)[k] = nil
+		end
+	end
+	if wantCargo and not bb.cargo then
+		local at = CFrame.new(idleSpot(info))
+		local m, root = makeModel("cargo", lv.cargo, info.model, at)
+		bb.cargo = { model = m, root = root, busy = false, home = at, waterAt = 0, level = lv.cargo }
+	elseif not wantCargo and bb.cargo then
+		bb.cargo.model:Destroy()
+		bb.cargo = nil
+	end
+	if wantFarm and not bb.farm then
+		local at = CFrame.new(idleSpot(info))
+		local m, root = makeModel("farm", lv.farm, info.model, at)
+		bb.farm = { model = m, root = root, busy = false, home = at, waterAt = os.clock() + rng():NextNumber(15, 30), level = lv.farm }
+	elseif not wantFarm and bb.farm then
+		bb.farm.model:Destroy()
+		bb.farm = nil
+	end
+end
+
+-- Most valuable first, so the best loot gets the safest spots (Ryan)
+local function worth(e: any): number
+	local def = Items.byId[e.id]
+	if not def then
+		return 0
+	end
+	return (def.value or 0) + (def.crystals or 0) * 200 + (def.tier or 0) * 10
+end
+
+-- One Cargo Drone trip: moves whole stacks from the ship hold, up to `squares` cells' worth.
+-- Returns items moved, items that had no room, and whether something was too big to carry.
+local function cargoTrip(player: Player, data: any, squares: number): (number, number, number, boolean)
+	local targets: { { hold: any, rows: number, vault: boolean } } = { { hold = data.vault, rows = S.Data.vaultRows(data), vault = true } }
+	for _, wantLock in { true, false } do
+		for _, c in (data.crates or {}) :: { any } do
+			if type(c) == "table" and type(c.hold) == "table" and (c.lock == true) == wantLock then
+				table.insert(targets, { hold = c.hold, rows = if S.Crates and S.Crates.rows then S.Crates.rows(c) else 2, vault = false })
+			end
+		end
+	end
+	local order = table.clone(data.cargo.items)
+	table.sort(order, function(a, b)
+		return worth(a) > worth(b)
+	end)
+	local budget = squares
+	local moved, noRoom, toCrates = 0, 0, 0
+	local tooBig = false
+	for _, e in order do
+		local def = Items.byId[e.id]
+		if def and e.n > 0 then
+			local w, h = CargoGrid.size(def, 0)
+			local cells = w * h
+			if cells > squares then
+				tooBig = true
+			elseif cells <= budget then
+				local before = e.n
+				for _, t in targets do
+					if e.n <= 0 then
+						break
+					end
+					if not t.vault or def.vaultable ~= false then
+						local got = CargoGrid.add(t.hold, t.rows, e.id, e.n, e.data)
+						moved += got
+						if not t.vault then
+							toCrates += got
+						end
+						e.n -= got
+					end
+				end
+				if e.n < before then
+					budget -= cells
+				end
+				if e.n > 0 then
+					noRoom += e.n
+				end
+			end
+		end
+	end
+	for i = #data.cargo.items, 1, -1 do
+		if data.cargo.items[i].n <= 0 then
+			table.remove(data.cargo.items, i)
+		end
+	end
+	return moved, noRoom, toCrates, tooBig
+end
+
+-- The Unload Ship button: the Cargo Drone flies trips until the hold is empty or storage is full.
+function BaseDroneService.unload(player: Player): (boolean, string)
+	local data = S.Data.get(player)
+	local info = stationInfo(player)
+	if not data or not info then
+		return false, "Still loading..."
+	end
+	if StationConfig.tier(data.station, "storage") < (S.Station.UNLOAD_TIER or 2) then
+		return false, "Upgrade your Storage Bay to Tier " .. (S.Station.UNLOAD_TIER or 2) .. " to get a Cargo Drone."
+	end
+	local ship = S.Ship and S.Ship.get(player)
+	if not ship or not ship.root or not info.plate or (ship.root.Position - info.plate.Position).Magnitude > 70 then
+		return false, "Park your ship on your hangar pad first."
+	end
+	if #data.cargo.items == 0 then
+		return false, "Your ship hold is empty."
+	end
+	ensure(player)
+	local b = bots[player]
+	local bot = b and b.cargo
+	if not b or not bot then
+		return false, "Your Cargo Drone isn't ready yet."
+	end
+	if b.unloading then
+		return false, "Your Cargo Drone is already unloading."
+	end
+	b.unloading = true
+	bot.busy = true
+	local lv = BaseDroneService.levels(data)
+	local squares = B.cargo.squares[lv.cargo]
+	task.spawn(function()
+		local total, trips, crates = 0, 0, 0
+		local noRoom, tooBig = 0, false
+		local ok = pcall(function()
+			while trips < 40 and player.Parent and bot.model.Parent do
+				local s = S.Ship and S.Ship.get(player)
+				if not s or not s.root or (s.root.Position - info.plate.Position).Magnitude > 70 then
+					break
+				end
+				fly(bot, s.root.Position + Vector3.new(0, 7, 0), B.cargo.flySeconds)
+				local moved, left, toCrates, big = cargoTrip(player, data, squares)
+				noRoom, tooBig = left, big
+				if moved == 0 then
+					break
+				end
+				trips += 1
+				total += moved
+				crates += toCrates
+				local to = info.storageTerminal
+				local dest = if to then (to :: BasePart).Position + Vector3.new(0, 6, 0) else info.cframe.Position + Vector3.new(0, 10, 0)
+				fly(bot, dest, B.cargo.flySeconds)
+				S.Data.push(player)
+				task.wait(0.4)
+				if #data.cargo.items == 0 then
+					break
+				end
+			end
+		end)
+		b.unloading = false
+		bot.busy = false
+		if not ok then
+			return
+		end
+		local where = if crates > 0 then " (" .. crates .. " into your storage crates)" else ""
+		local msg
+		if total == 0 then
+			msg = if tooBig then "Your Cargo Drone can't lift that! Upgrade it to carry bigger items." else "Your vault and crates are full!"
+		else
+			msg = "Cargo Drone moved " .. total .. " items in " .. trips .. (if trips == 1 then " trip" else " trips") .. where .. "."
+			if tooBig then
+				msg ..= " Some items are too big for it: upgrade your Cargo Drone."
+			elseif noRoom > 0 then
+				msg ..= " " .. noRoom .. " had no room, so they stayed in the ship."
+			end
+		end
+		notify(player, msg, if total > 0 then "good" else "bad")
+	end)
+	return true, "Cargo Drone is on its way (" .. squares .. " squares per trip)."
+end
+
+-- Farm Drone: pick ripe plants (up to its level's count) and carry them to the vault, or sell
+-- them at level 6 with auto-sell on.
+local function farmRun(player: Player, b: Bots, bot: Bot)
+	local data = S.Data.get(player)
+	local info = stationInfo(player)
+	if not data or not info or not info.farmPlots then
+		return
+	end
+	local lv = BaseDroneService.levels(data)
+	data.farm = data.farm or {}
+	local ripe = {}
+	for key, e in data.farm do
+		if S.Farm.growth(e) >= 1 and info.farmPlots[tonumber(key) or 0] then
+			table.insert(ripe, key)
+		end
+	end
+	if #ripe == 0 then
+		return
+	end
+	bot.busy = true
+	local want = B.farm.plants[lv.farm]
+	local picked: { string } = {}
+	for i = 1, math.min(want, #ripe) do
+		local key = ripe[i]
+		local cf = info.farmPlots[tonumber(key) :: number] :: CFrame
+		fly(bot, cf.Position + Vector3.new(0, 6, 0), 1.6)
+		local e = data.farm[key]
+		local seed = e and (Game.Farm.seeds :: any)[e.seed]
+		if seed and S.Farm.growth(e) >= 1 then
+			data.farm[key] = nil
+			table.insert(picked, seed.plant)
+			pcall(S.Farm.refresh, player)
+		end
+	end
+	if #picked > 0 then
+		local to = info.storageTerminal
+		local dest = if to then (to :: BasePart).Position + Vector3.new(0, 6, 0) else info.cframe.Position + Vector3.new(0, 10, 0)
+		fly(bot, dest, B.cargo.flySeconds)
+		local sell = lv.farm >= B.farm.autoSellLevel and lv.autoSell == true
+		local coins, stored, left = 0, 0, 0
+		for _, id in picked do
+			local def = Items.byId[id]
+			if sell and def then
+				coins += Items.sellPrice(def)
+			elseif CargoGrid.add(data.vault, S.Data.vaultRows(data), id, 1) > 0 then
+				stored += 1
+			else
+				-- vault full: put the plant back as a ripe one is not possible, so sell it instead
+				left += 1
+				if def then
+					coins += Items.sellPrice(def)
+				end
+			end
+		end
+		data.coins = (data.coins or 0) + coins
+		pcall(S.Data.addXP, player, 5 * #picked)
+		S.Data.push(player)
+		if sell then
+			notify(player, "Farm Drone sold " .. #picked .. (if #picked == 1 then " plant" else " plants") .. " for " .. coins .. " coins.", "good")
+		elseif left > 0 then
+			notify(player, "Farm Drone harvested " .. #picked .. ". Your vault was full, so it sold " .. left .. " for " .. coins .. " coins.", "info")
+		else
+			notify(player, "Farm Drone put " .. stored .. (if stored == 1 then " plant" else " plants") .. " in your vault.", "good")
+		end
+	end
+	bot.busy = false
+end
+
+-- Idle: drift around the base; the farm drone waters a growing plant now and then.
+local function idle(player: Player, b: Bots, bot: Bot, isFarm: boolean)
+	local info = stationInfo(player)
+	if not info then
+		return
+	end
+	bot.busy = true
+	if isFarm and os.clock() > bot.waterAt and info.farmPlots and #info.farmPlots > 0 then
+		bot.waterAt = os.clock() + rng():NextNumber(25, 50)
+		local data = S.Data.get(player)
+		local growing = {}
+		for key, e in (data and data.farm or {}) :: any do
+			if S.Farm.growth(e) < 1 and info.farmPlots[tonumber(key) or 0] then
+				table.insert(growing, tonumber(key))
+			end
+		end
+		local i = if #growing > 0 then growing[rng():NextInteger(1, #growing)] else rng():NextInteger(1, #info.farmPlots)
+		local cf = info.farmPlots[i] :: CFrame
+		fly(bot, cf.Position + Vector3.new(0, 5, 0), 2)
+		spray(bot, 2.5)
+	else
+		fly(bot, idleSpot(info), rng():NextNumber(2.5, 4))
+		task.wait(rng():NextNumber(0.5, 2))
+	end
+	bot.busy = false
+end
+
+local function tick(player: Player)
+	ensure(player)
+	local b = bots[player]
+	if not b then
+		return
+	end
+	if b.cargo and not b.cargo.busy and not b.unloading then
+		task.spawn(function()
+			pcall(idle, player, b, b.cargo :: Bot, false)
+		end)
+	end
+	local farm = b.farm
+	if farm and not farm.busy then
+		local data = S.Data.get(player)
+		local lv = data and BaseDroneService.levels(data)
+		if lv and os.clock() >= b.farmAt then
+			b.farmAt = os.clock() + B.farm.every[lv.farm]
+			task.spawn(function()
+				local ok = pcall(farmRun, player, b, farm)
+				farm.busy = false
+				if ok and not farm.busy then
+					pcall(idle, player, b, farm, true)
+				end
+			end)
+		else
+			task.spawn(function()
+				pcall(idle, player, b, farm, true)
+			end)
+		end
+	end
+end
+
+function BaseDroneService.action(player: Player, action: any): (boolean, string)
+	local data = S.Data.get(player)
+	if not data then
+		return false, "Still loading..."
+	end
+	local lv = BaseDroneService.levels(data)
+	if action == "unload" then
+		return BaseDroneService.unload(player)
+	elseif action == "upgradeCargo" then
+		if StationConfig.tier(data.station, "storage") < (S.Station.UNLOAD_TIER or 2) then
+			return false, "Upgrade your Storage Bay to Tier " .. (S.Station.UNLOAD_TIER or 2) .. " first."
+		end
+		local nextLv = lv.cargo + 1
+		local cost = B.cargo.cost[nextLv]
+		if not cost then
+			return false, "Your Cargo Drone is already max level."
+		end
+		if (data.coins or 0) < cost then
+			return false, "You need " .. cost .. " coins."
+		end
+		data.coins -= cost
+		lv.cargo = nextLv
+		S.Data.push(player)
+		return true, "Cargo Drone is now level " .. nextLv .. ": " .. B.cargo.squares[nextLv] .. " squares per trip!"
+	elseif action == "upgradeFarm" then
+		if StationConfig.tier(data.station, "farm") < 1 then
+			return false, "Build a Farm first."
+		end
+		local nextLv = lv.farm + 1
+		local cost = B.farm.cost[nextLv]
+		if not cost then
+			return false, "Your Farm Drone is already max level."
+		end
+		if (data.coins or 0) < cost then
+			return false, "You need " .. cost .. " coins."
+		end
+		data.coins -= cost
+		lv.farm = nextLv
+		S.Data.push(player)
+		ensure(player)
+		if nextLv == 1 then
+			return true, "Farm Drone built! It picks ripe plants and takes them to your vault."
+		end
+		return true, "Farm Drone is now level " .. nextLv .. "!"
+	elseif action == "autoSell" then
+		if lv.farm < B.farm.autoSellLevel then
+			return false, "Auto-sell unlocks at Farm Drone level " .. B.farm.autoSellLevel .. "."
+		end
+		lv.autoSell = not lv.autoSell
+		S.Data.push(player)
+		return true, if lv.autoSell then "Auto-sell is ON: your Farm Drone sells plants for you." else "Auto-sell is OFF: plants go to your vault."
+	end
+	return false, "Unknown action."
+end
+
+function BaseDroneService.init(services: any)
+	S = services
+	Remotes.func("DroneAction").OnServerInvoke = function(player: Player, action: any)
+		local ok, a, b = pcall(BaseDroneService.action, player, action)
+		if not ok then
+			return false, "Something went wrong."
+		end
+		return a, b
+	end
+	task.spawn(function()
+		while true do
+			for _, p in Players:GetPlayers() do
+				pcall(tick, p)
+			end
+			task.wait(1)
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(p: Player)
+		local b = bots[p]
+		if b then
+			for _, bot in { b.cargo, b.farm } do
+				if bot then
+					pcall(function()
+						bot.model:Destroy()
+					end)
+				end
+			end
+		end
+		bots[p] = nil
+	end)
+end
+
+return BaseDroneService
