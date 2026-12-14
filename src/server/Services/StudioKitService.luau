@@ -39,6 +39,11 @@ function StudioKit.give(S: any, player: Player): (boolean, string)
 			table.insert(data.paints, p.id)
 		end
 	end
+	-- LOCAL TEST ONLY (not committed): unlock every ship part
+	data.unlocked = data.unlocked or {}
+	for _, def in require(Config:WaitForChild("Parts")).list do
+		data.unlocked[def.id] = true
+	end
 	-- a Tier 2 blaster so crystal deposits can be mined
 	if type(data.gear) == "table" and type(data.gear.tiers) == "table" then
 		data.gear.tiers.blaster = math.max(data.gear.tiers.blaster or 1, 2)
