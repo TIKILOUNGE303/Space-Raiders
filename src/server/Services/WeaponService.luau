@@ -209,6 +209,24 @@ function WeaponService.fire(player: Player, aim: any)
 			wanted = fromShip.Unit
 		end
 	end
+	-- guns stack with less each time (Game.GunStack): rank every gun by its damage
+	local gunDamage: { [Instance]: number } = {}
+	do
+		local list = {}
+		for _, pm in model:GetChildren() do
+			local id = pm:GetAttribute("PartId")
+			local def = if type(id) == "string" then Parts.byId[id] else nil
+			if def and def.type == "weapon" then
+				table.insert(list, { m = pm, d = def.damage })
+			end
+		end
+		table.sort(list, function(a, b)
+			return a.d > b.d
+		end)
+		for i, g in list do
+			gunDamage[g.m] = g.d * ((Game.GunStack :: { number })[i] or 0)
+		end
+	end
 	local fired = 0
 	for _, partModel in model:GetChildren() do
 		local id = partModel:GetAttribute("PartId")
@@ -230,7 +248,7 @@ function WeaponService.fire(player: Player, aim: any)
 						if pr.Parent then
 							local m2 = (pr.CFrame * CFrame.new((i % 2 - 0.5) * 0.8, 0, -pr.Size.Z / 2 - 0.5)).Position
 							pcall(Sfx.playAt, "Ship_Missile", m2)
-							rocket(player, m2, d2, target, def.damage / n, params, range)
+							rocket(player, m2, d2, target, (gunDamage[partModel] or 0) / n, params, range)
 						end
 					end)
 				end
@@ -244,7 +262,7 @@ function WeaponService.fire(player: Player, aim: any)
 				local victim = shipOf(hit.Instance)
 				if victim then
 					local hp = (victim:GetAttribute("Health") :: number?) or 0
-					victim:SetAttribute("Health", math.max(0, hp - def.damage))
+					victim:SetAttribute("Health", math.max(0, hp - (gunDamage[partModel] or 0)))
 					victim:SetAttribute("LastHitBy", player.UserId)
 				end
 			end

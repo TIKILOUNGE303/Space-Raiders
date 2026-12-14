@@ -112,6 +112,9 @@ Game.StationRings = {
 
 -- How much each extra ship shield adds (strongest first): 1, 1.5, 1.75 ... 2x at 6 (Ryan).
 Game.ShieldStack = { 1, 0.5, 0.25, 0.125, 0.075, 0.05 }
+-- Ship guns stack the same way (Ryan, Dec 14: 30 guns mustn't do 30x damage): the strongest
+-- gun hits fully, the next for 60%, then 40%... 2.8x total at 8 (the max); guns past 8 add nothing.
+Game.GunStack = { 1, 0.6, 0.4, 0.3, 0.2, 0.15, 0.1, 0.05 }
 -- Ship shields start refilling after this many seconds with no hits, and take this long to fill.
 Game.ShieldRegen = { delay = 10, fillSeconds = 30 }
 

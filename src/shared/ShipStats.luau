@@ -42,6 +42,7 @@ local F = Game.Flight
 function ShipStats.compute(design: any, cargoMass: number?): Stats
 	local mass, thrust, supply, draw = 0, 0, 0, 0
 	local health, shield, damage, extraCargo = 0, 0, 0, 0
+	local gunList: { number } = {}
 	local count = 0
 	local shieldList: { number } = {}
 	local hasCockpit, hasEngine = false, false
@@ -58,7 +59,9 @@ function ShipStats.compute(design: any, cargoMass: number?): Stats
 			if def.shield > 0 then
 				table.insert(shieldList, def.shield)
 			end
-			damage += def.damage
+			if def.damage > 0 then
+				table.insert(gunList, def.damage)
+			end
 			extraCargo += def.cargo
 			if def.power > 0 then
 				supply += def.power
@@ -194,6 +197,14 @@ function ShipStats.compute(design: any, cargoMass: number?): Stats
 		shield += v * (Game.ShieldStack[i] or 0)
 	end
 	shield = math.floor(shield)
+	-- guns stack with less each time too (Game.GunStack)
+	table.sort(gunList, function(x, y)
+		return x > y
+	end)
+	for i, v in gunList do
+		damage += v * (Game.GunStack[i] or 0)
+	end
+	damage = math.floor(damage + 0.5)
 	return {
 		mass = mass,
 		thrust = thrust,
