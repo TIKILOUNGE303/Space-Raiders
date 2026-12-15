@@ -115,8 +115,10 @@ Station.CRATE_ALARM_COST = 250
 -- Where crates can sit around the deck: { degrees around the core (0 = hangar side), distance }.
 -- Players move each crate between free spots from the Station window.
 Station.CRATE_SPOTS = {
-	{ 35, 27 }, { 325, 27 }, { 145, 27 }, { 215, 27 }, { 60, 31 }, { 300, 31 },
-	{ 120, 31 }, { 240, 31 }, { 90, 15 }, { 270, 15 }, { 90, 24 }, { 270, 24 }, -- inner ones clear of the centre pedestals
+	-- Ryan (Dec 15): 20% farther out. Outer ones turned to 45/135/225/315 so they stay clear of the
+	-- deck turrets (30, 90, 150 ... at r35); 35 is the most the deck edge (r38) allows.
+	{ 45, 32.4 }, { 315, 32.4 }, { 135, 32.4 }, { 225, 32.4 }, { 60, 35 }, { 300, 35 },
+	{ 120, 35 }, { 240, 35 }, { 90, 18 }, { 270, 18 }, { 90, 28 }, { 270, 28 }, -- inner ones clear of the centre pedestals
 }
 
 -- How many crates you can place: 2 + command center tier.

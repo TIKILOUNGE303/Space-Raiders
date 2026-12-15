@@ -51,6 +51,16 @@ function Guide.currentStep(d: any): number
 	return 0
 end
 
+-- Ryan (Dec 15): the step box covered window title bars, so it hides while a window is open.
+local function windowOpen(): boolean
+	for _, w in (Kit :: any)._windows or {} do
+		if w.Visible then
+			return true
+		end
+	end
+	return false
+end
+
 local function refresh()
 	local d = State.data()
 	if not d then
@@ -68,7 +78,7 @@ local function refresh()
 		if os.clock() < cheerUntil then
 			stepLabel.Text = "ALL DONE!"
 			textLabel.Text = "Great job, pilot! Upgrade your base on the yellow pads."
-			banner.Visible = not hidden
+			banner.Visible = not hidden and not windowOpen()
 		else
 			banner.Visible = false
 		end
@@ -76,7 +86,7 @@ local function refresh()
 	end
 	stepLabel.Text = "STEP " .. step .. " OF " .. #Guide.STEPS
 	textLabel.Text = Guide.STEPS[step].text
-	banner.Visible = not hidden
+	banner.Visible = not hidden and not windowOpen()
 end
 
 function Guide.init()
@@ -123,7 +133,7 @@ function Guide.init()
 	-- the cheer message hides itself after a while
 	task.spawn(function()
 		while true do
-			task.wait(1)
+			task.wait(0.25)
 			pcall(refresh)
 		end
 	end)
