@@ -7,6 +7,7 @@
 --   Blaster_Shot, Scatter_Shot, Sword_Swing, Ship_Laser, Ship_Missile, Drone_Shot,
 --   Explosion, Hit               one-shots, heard in 3D where they happen
 --   Engine_Loop, Flight_Wind, Jetpack_Loop   loops (engines on every ship; wind on yours)
+--   Ambient_Mars/Frost/Lava/Jungle/Crystal/Gas   planet ambience loops (PlanetAtmos)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Debris = game:GetService("Debris")
 
@@ -27,6 +28,13 @@ Sfx.DEFS = {
 	Engine_Loop = { volume = 0.45, range = 250 },
 	Flight_Wind = { volume = 0.3 },
 	Jetpack_Loop = { volume = 0.35, range = 120 }, -- 30% quieter (Ryan, Dec 13)
+	-- planet ambience (Ryan, Dec 15), heard while you're on a planet
+	Ambient_Mars = { volume = 0.3 },
+	Ambient_Frost = { volume = 0.3 },
+	Ambient_Lava = { volume = 0.35 },
+	Ambient_Jungle = { volume = 0.3 },
+	Ambient_Crystal = { volume = 0.3 },
+	Ambient_Gas = { volume = 0.35 },
 } :: { [string]: { volume: number, range: number? } }
 
 -- The Sound to copy for `name`, or nil if Ryan hasn't added it yet.
