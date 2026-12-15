@@ -537,7 +537,9 @@ local CAVE_HILL_TOP = {
 
 -- Cave: a rocky hill with a narrow tunnel (people fit, ships don't) into a dark chamber.
 -- `cf` = entrance at ground level, tunnel runs toward +Z. Returns inside spots + deposit spots.
+POIService.caveSpots = {} :: { Vector3 }
 local function cave(parent: Instance, cf: CFrame, mars: boolean?): ({ Vector3 }, { CFrame })
+	table.insert(POIService.caveSpots, cf.Position)
 	local m = Instance.new("Model")
 	m.Name = "Cave"
 	local W, H, L = 7, 9, 26 -- tunnel
@@ -1191,9 +1193,8 @@ local BUILDING_SCALE = 1.2
 local PROPS = {
 	{ names = { "POI_CrystalCluster" }, size = Vector3.new(3, 3, 3), color = Color3.fromRGB(150, 90, 220) },
 	{ names = { "POI_Ruins_Altar" }, size = Vector3.new(4, 3, 3), color = Color3.fromRGB(120, 140, 120) },
-	{ names = { "POI_FuelTanks" }, size = Vector3.new(4, 4.5, 3), color = Color3.fromRGB(90, 96, 104) },
-	{ names = { "Crate_S" }, size = Vector3.new(3, 2.4, 3), color = Color3.fromRGB(66, 74, 86) },
-	{ names = { "Crate_M" }, size = Vector3.new(3.6, 3, 3.6), color = Color3.fromRGB(66, 74, 86) },
+	-- fuel tanks 3x bigger (Ryan, Dec 15: tiny); no crates here, they looked like chests (Ryan)
+	{ names = { "POI_FuelTanks" }, size = Vector3.new(14, 7, 7), color = Color3.fromRGB(90, 96, 104) },
 }
 local ART_WALL_H = 10 -- height of the imported city kit's wall and corner pieces
 
@@ -1459,10 +1460,10 @@ local function cityBuilding(parent: Instance, bcf: CFrame, w: number, d: number,
 				if w > pick.size.X + 6 and d > pick.size.Z + 8 then
 					local px = rng:NextNumber(-w / 2 + pick.size.X / 2 + 2, w / 2 - pick.size.X / 2 - 2)
 					local pz = rng:NextNumber(-d / 2 + pick.size.Z / 2 + 2, -2)
-					local pcf = bcf * CFrame.new(px, s * CITY_STORY + pick.size.Y / 2, pz) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
-					local clear = math.abs(px) > 3 or pz < -6 -- keep the front door way open
+					local pcf = bcf * CFrame.new(px, s * CITY_STORY + pick.size.Y / 2, pz) * CFrame.Angles(0, if pick.size.X > 8 then (if rng:NextNumber() < 0.5 then 0 else math.pi) else rng:NextNumber(0, math.pi * 2), 0)
+					local clear = math.abs(px) > 3 + pick.size.X / 2 or pz < -6 - pick.size.Z / 2 -- keep the front door way open
 					for _, sp in spots do
-						if (sp - pcf.Position).Magnitude < 5 then
+						if (sp - pcf.Position).Magnitude < 4 + pick.size.X / 2 then
 							clear = false
 						end
 					end
@@ -1614,6 +1615,22 @@ local function seatLot(m: Instance, body: any, cf: CFrame, L: Layout, footing: C
 	return lcf
 end
 
+-- ONE vault per planet (Ryan, Dec 15): each server picks which of the planet's cities has it.
+local VAULT_CANDIDATES: { [string]: { string } } = {
+	mars = { "Neo Harbor", "Red Rock City", "Dusty Port" },
+	ember = { "Cinder Town", "Lava Gate" },
+	frostara = { "Iron Bay", "Snowcap", "Icehold" },
+	verdan = { "Titan Metro", "Vine Town", "Leafport", "Mossville" },
+	crystalis = { "Prism City", "Shardhaven" },
+	jovia = { "Sky Harbor", "Stormview" },
+}
+POIService.vaultCity = {} :: { [string]: string }
+for planet, names in VAULT_CANDIDATES do
+	POIService.vaultCity[planet] = names[rng:NextInteger(1, #names)]
+end
+local function hasVault(planet: string, name: string): boolean
+	return POIService.vaultCity[planet] == name
+end
 POIService.townBuildings = {} :: { [string]: number }
 POIService.townRadius = {} :: { [string]: number }
 local function city(parent: Instance, top: Vector3, name: string, style: string, planetKey: string, body: any?, guardTier: number, big: boolean?, squeeze: number?, footing: Color3?)
@@ -1643,6 +1660,7 @@ local function city(parent: Instance, top: Vector3, name: string, style: string,
 	-- Ryan, Dec 14: a planet without a big city gets two towns of 15-25 buildings each
 	local vaultSpots: { Vector3 }? = nil
 	local vaultFrom = rng:NextInteger(1, 2) -- a random building gets the vault
+	local wantVault = hasVault(planetKey, name)
 	-- buildings ring the plaza; each ring only takes as many as fit side by side, so neighbours
 	-- never push into each other (Ryan, Dec 15), and the outer ring starts past the inner one
 	local rings: { { n: number, r: number } } = if big then { { n = 7, r = 50 }, { n = if squeeze then 13 else 18, r = 0 } } else { { n = rng:NextInteger(5, 7), r = 56 } }
@@ -1673,7 +1691,7 @@ local function city(parent: Instance, top: Vector3, name: string, style: string,
 			if hug then
 				bcf = seatLot(m, body, bcf, L, footing :: Color3)
 			end
-			local sp, _, vs = layoutAt(m, bcf, L, style, false, vaultSpots == nil and (ri > 1 or i >= vaultFrom))
+			local sp, _, vs = layoutAt(m, bcf, L, style, false, wantVault and vaultSpots == nil and (ri > 1 or i >= vaultFrom))
 			for _, p2 in sp do
 				table.insert(allSpots, p2)
 			end
@@ -1694,7 +1712,7 @@ local function city(parent: Instance, top: Vector3, name: string, style: string,
 	if big then
 		guards(top + (base.LookVector * 130), guardTier, 2, true)
 	end
-	table.insert(POIService.cities, { name = name, pos = top, body = body, planet = planetKey, radius = if big then 180 else 100 })
+	table.insert(POIService.cities, { name = name, pos = top, body = body, planet = planetKey, radius = math.max(POIService.townRadius[name] or 0, if big then 180 else 100) })
 end
 
 local CITY_DIAMETER = 230 -- room for the 20% bigger buildings (Ryan, Dec 15)
@@ -1719,7 +1737,24 @@ local function planetCities(key: string, names: { string }, style: string, padDi
 		D = 310 -- two packed rings reach about 155 studs out
 		horiz = math.min(padDiameter / 2 + D / 2 + 10, flatR - D / 2 + 30)
 	end
-	local a0 = rng:NextNumber(0, math.pi * 2)
+	-- turn the towns so they stay clear of caves already on this planet (Ember's sits by its pad)
+	local a0, best = rng:NextNumber(0, math.pi * 2), -1
+	for k = 0, 23 do
+		local tryA = k / 24 * math.pi * 2
+		local worst = math.huge
+		for i = 1, #names do
+			local a = tryA + (i - 1) / #names * math.pi * 2
+			local c = Vector3.new(b.pos.X + math.cos(a) * horiz, 0, b.pos.Z + math.sin(a) * horiz)
+			for _, cp in POIService.caveSpots do
+				if Vector2.new(cp.X - b.pos.X, cp.Z - b.pos.Z).Magnitude < R then
+					worst = math.min(worst, Vector2.new(cp.X - c.X, cp.Z - c.Z).Magnitude)
+				end
+			end
+		end
+		if worst > best + 1 then
+			best, a0 = worst, tryA
+		end
+	end
 	for i, name in names do
 		local a = a0 + (i - 1) / #names * math.pi * 2
 		local x, z = b.pos.X + math.cos(a) * horiz, b.pos.Z + math.sin(a) * horiz
@@ -1850,7 +1885,7 @@ local function buildMegaCity(c: any)
 				local t = part(m, { Name = "Tank", Size = Vector3.new(4, 2.5, 2.5), CFrame = cf * CFrame.new(i * 3, 1.25, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(200, 180, 60), Material = Enum.Material.Metal, Shape = Enum.PartType.Cylinder })
 				table.insert(tanks, t)
 			end
-			skin(m, { "POI_FuelTanks" }, cf * CFrame.new(0, 1.25, 0), Vector3.new(10, 2.5, 2.5), tanks)
+			skin(m, { "POI_FuelTanks" }, cf * CFrame.new(0, 1.25, 0), Vector3.new(20, 5, 5), tanks)
 		end
 	end
 	local spots: { Vector3 } = {}
@@ -1884,7 +1919,7 @@ local function buildMegaCity(c: any)
 				part(m, { ClassName = "WedgePart", Name = "Steps", Size = Vector3.new(8, drop + 1, run), CFrame = lcf * CFrame.new(b.x, -(drop + 1) / 2, b.z - b.d * BUILDING_SCALE / 2 - run / 2), Color = footing, Material = Enum.Material.Concrete })
 			end
 		end
-		local sp, n, vs = layoutAt(m, lcf, L, c.style, true, megaVault == nil and buildings >= vaultAfter)
+		local sp, n, vs = layoutAt(m, lcf, L, c.style, true, hasVault(c.planet, c.name) and megaVault == nil and buildings >= vaultAfter)
 		buildings += n
 		if vs and #vs > 0 then
 			megaVault = vs

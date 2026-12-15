@@ -268,6 +268,7 @@ do
 	local Drones = req(Services.DroneService)
 	pcall(Drones.init, { POI = POI, Loot = Loot, Data = { addXP = function() end } })
 	print("guardian drones:", Drones.count(), "groups", #POI.guards)
+	do local per = {} for _, g in POI.guards do local best, bd = "space", math.huge for k, bb in POI.BODIES do local dd = (g.pos - bb.pos).Magnitude - bb.size / 2 if dd < bd then best, bd = k, dd end end if bd > 400 then best = "mars/space" end per[best] = (per[best] or 0) + 1 end for k, n in per do print("GUARDS", k, n) end local cp = {} for _, c in POI.cannons do local best, bd = "mars", math.huge for k, bb in POI.BODIES do local dd = (c.pos - bb.pos).Magnitude - bb.size / 2 if dd < bd then best, bd = k, dd end end cp[best] = (cp[best] or 0) + 1 end for k, n in cp do print("CANNONS", k, n) end end
 	assert(#POI.guards >= 25 and Drones.count() >= #POI.guards, "bigger places, planets and cities have guards (1-3 each), small wrecks do not")
 	do -- big-city guards patrol the streets (Ryan, Dec 14)
 		local pts = Drones.patrols()
@@ -284,7 +285,7 @@ do
 	-- cities: 13 towns, each with buildings and chests on their floors
 	assert(#POI.cities == 16, "13 towns + 3 big cities")
 	print("big city buildings:", POI.megaBuildings)
-	do local vd = 0 for _, d in game.Workspace:GetDescendants() do if d.Name == "VaultDoor" then vd += 1 end end print("vault doors:", vd) assert(vd >= 16, "every city should have a vault") end
+	do local vd = 0 for _, d in game.Workspace:GetDescendants() do if d.Name == "VaultDoor" then vd += 1 end end print("vault doors:", vd) assert(vd == 6, "one vault per planet") end
 	for n, c in POI.townBuildings do print("TOWN", n, c, math.floor(POI.townRadius[n])) end
 	do local tall = 0 for _, d in game.Workspace:GetDescendants() do if d.Name == "Foundation" and d.Parent and string.sub(d.Parent.Name, 1, 5) == "City_" then tall = math.max(tall, d.Size.Y) end end print("TOWN tallest foundation", tall) assert(tall < 20, "a town building sits on a tall foundation") end
 	do local worst = 0 for _, d in POI.plateauDrops do print(string.format("PLATEAU %.0f %.0f drop %.0f", d.x, d.z, d.drop)) worst = math.max(worst, d.drop) end assert(worst < 120, "a plateau hangs off its planet on a tall support skirt") end
