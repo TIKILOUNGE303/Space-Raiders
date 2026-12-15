@@ -27,6 +27,7 @@ local Game = require(Config:WaitForChild("Game"))
 local CargoGrid = require(Shared:WaitForChild("CargoGrid"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local WorldArt = require(Shared:WaitForChild("WorldArt"))
+local Util = require(Shared:WaitForChild("Util"))
 local Gear = require(Config:WaitForChild("Gear"))
 
 local POIService = {}
@@ -1306,6 +1307,7 @@ local function vaultDoor(door: BasePart)
 	end)
 end
 local function cityBuilding(parent: Instance, bcf: CFrame, w: number, d: number, stories: number, style: string, opts: BuildOpts?): { Vector3 }
+	Util.breathe()
 	local o: BuildOpts = opts or {}
 	-- a vault is one closed room: no stairs, no roof hole, no upper floors (Ryan, Dec 15)
 	if o.vault then
@@ -2328,6 +2330,7 @@ function POIService.init(services: any)
 	markers.Name = "Markers"
 	markers.Parent = workspace
 	local function try(name: string, fn: () -> ())
+		Util.breathe()
 		local ok, err = pcall(fn)
 		if not ok then
 			warn("[Places] " .. name .. " failed: " .. tostring(err))

@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Game = require(Shared:WaitForChild("Config"):WaitForChild("Game"))
 local WorldArt = require(Shared:WaitForChild("WorldArt"))
+local Util = require(Shared:WaitForChild("Util"))
 
 local WorldService = {}
 
@@ -197,6 +198,7 @@ local function buildAsteroids(folder: Folder, field: string?, halo: any?)
 	}
 	local crystalColors = { Color3.fromRGB(212, 107, 255), Color3.fromRGB(80, 230, 255), Color3.fromRGB(255, 120, 200) }
 	for i = 1, count do
+		Util.breathe()
 		local angle = (i / count) * math.pi * 2 + rng:NextNumber(-0.05, 0.05)
 		local radius = rng:NextNumber(inner, outer)
 		local height = W.orbitHeight + (if far then rng:NextNumber(-250, 450) else rng:NextNumber(-120, 160))
@@ -309,6 +311,7 @@ function WorldService.init()
 	loot.Parent = workspace
 
 	local function try(name: string, fn: () -> ())
+		Util.breathe()
 		local ok, err = pcall(fn)
 		if not ok then
 			warn("[World] " .. name .. " failed: " .. tostring(err))

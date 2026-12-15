@@ -36,4 +36,15 @@ function Util.formatNumber(n: number): string
 	return formatted
 end
 
+-- Long server builds (world, towns, drones) must pause now and then: a live Roblox server
+-- stops any script that runs ~10 s without a break ("Script timeout"), and that killed the
+-- drone spawn on live servers (Ryan, Dec 15: no drones or cannons after publishing).
+local lastBreath = os.clock()
+function Util.breathe()
+	if os.clock() - lastBreath > 0.05 then
+		task.wait()
+		lastBreath = os.clock()
+	end
+end
+
 return Util

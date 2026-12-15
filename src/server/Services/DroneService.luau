@@ -12,6 +12,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Game = require(Config:WaitForChild("Game"))
 local WorldArt = require(Shared:WaitForChild("WorldArt"))
+local Util = require(Shared:WaitForChild("Util"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Sfx = require(Shared:WaitForChild("Sfx"))
 
@@ -882,12 +883,14 @@ function DroneService.init(services: any)
 	S = services
 	-- guards for every loot place the places service listed
 	for _, g in (S.POI and S.POI.guards) or {} do
+		Util.breathe()
 		local ok, err = pcall(DroneService.guard, g.pos, g.tier, g.count, nil, g.low, g.route)
 		if not ok then
 			warn("[Drones] guard failed: " .. tostring(err))
 		end
 	end
 	for _, c in (S.POI and S.POI.cannons) or {} do
+		Util.breathe()
 		pcall(DroneService.cannon, c.pos, c.tier, c.pool)
 	end
 	pcall(function()
