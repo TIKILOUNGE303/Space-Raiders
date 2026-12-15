@@ -408,7 +408,21 @@ local function itemTile(parent: Instance, e: any, pos: UDim2, size: UDim2, isSel
 			end
 		end
 	end
-	local icon = ItemIcons.get(e.id)
+	-- pattern cans use the paint can picture (Ryan), with the pattern in the corner swatch
+	local icon = if def.category == "pattern" then (ItemIcons.get("paint_can") or ItemIcons.get(e.id)) else ItemIcons.get(e.id)
+	if def.category == "pattern" and type(e.data) == "string" and Patterns.byKey[e.data] then
+		local sw = Kit.new("Frame", {
+			Name = "PaintSwatch",
+			Size = UDim2.new(0.45, 0, 0.45, 0),
+			Position = UDim2.new(0.05, 0, 0.5, 0),
+			BackgroundColor3 = Color3.fromRGB(200, 205, 215),
+			BorderSizePixel = 0,
+			ClipsDescendants = true,
+			ZIndex = 3,
+			Parent = tile,
+		}, { Kit.corner(4), Kit.stroke(Color3.new(1, 1, 1), 1, 0.3) })
+		pcall(PaintFx.patternPreview, sw, e.data, Color3.fromRGB(200, 205, 215))
+	end
 	-- a paint can shows a little swatch of its color (all colors for fades, nebulas...)
 	if def.category == "paint" and type(e.data) == "string" then
 		local sw = Kit.new("Frame", {
