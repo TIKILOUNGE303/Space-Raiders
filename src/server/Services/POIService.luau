@@ -1307,6 +1307,11 @@ local function vaultDoor(door: BasePart)
 end
 local function cityBuilding(parent: Instance, bcf: CFrame, w: number, d: number, stories: number, style: string, opts: BuildOpts?): { Vector3 }
 	local o: BuildOpts = opts or {}
+	-- a vault is one closed room: no stairs, no roof hole, no upper floors (Ryan, Dec 15)
+	if o.vault then
+		stories = 1
+		o.roof = false
+	end
 	local st = CITY_STYLES[style]
 	local m = Instance.new("Model")
 	m.Name = "Building"
@@ -1550,8 +1555,9 @@ POIService.LAYOUTS = LAYOUTS
 -- Build one layout on a lot. `lcf` = lot centre (front faces -Z). Returns chest spots and how
 -- many building blocks went up.
 -- `vault`: make one single-story block a locked vault; its chest spots come back third.
-local function layoutAt(parent: Instance, lcf: CFrame, L: Layout, style: string, simple: boolean, vault: boolean?): ({ Vector3 }, number, { Vector3 }?)
+local function layoutAt(parent: Instance, lcf: CFrame, L: Layout, style: string, simple: boolean, vault: boolean?): ({ Vector3 }, number, { Vector3 }?, Block?)
 	local spots = {}
+	local vaultBlock: Block? = nil
 	local vaultSpots: { Vector3 }? = nil
 	for _, b in L.blocks do
 		local bcf = lcf * CFrame.new(b.x, 0, b.z)
@@ -1559,13 +1565,14 @@ local function layoutAt(parent: Instance, lcf: CFrame, L: Layout, style: string,
 		local got = cityBuilding(parent, bcf, b.w, b.d, b.s, style, { roof = b.roof, warehouse = b.wh, simple = simple, lamp = not simple or rng:NextNumber() < 0.25, vault = isVault })
 		if isVault then
 			vaultSpots = got
+			vaultBlock = b
 		else
 			for _, sp in got do
 				table.insert(spots, sp)
 			end
 		end
 	end
-	return spots, #L.blocks, vaultSpots
+	return spots, #L.blocks, vaultSpots, vaultBlock
 end
 
 -- A random layout that fits in `maxW` x `maxD`.
@@ -1944,12 +1951,15 @@ local function buildMegaCity(c: any)
 				part(m, { ClassName = "WedgePart", Name = "Steps", Size = Vector3.new(8, drop + 1, run), CFrame = lcf * CFrame.new(b.x, -(drop + 1) / 2, b.z - b.d * BUILDING_SCALE / 2 - run / 2), Color = footing, Material = Enum.Material.Concrete })
 			end
 		end
-		local sp, n, vs = layoutAt(m, lcf, L, c.style, true, hasVault(c.planet, c.name) and megaVault == nil and buildings >= vaultAfter)
+		local sp, n, vs, vb = layoutAt(m, lcf, L, c.style, true, hasVault(c.planet, c.name) and megaVault == nil and buildings >= vaultAfter)
 		buildings += n
 		if vs and #vs > 0 then
 			megaVault = vs
 		end
 		for _, b in L.blocks do
+			if b == vb then
+				continue -- the vault is one low closed room: nothing on its roof
+			end
 			if b.s >= 2 and not b.roof and not b.wh then
 				table.insert(roofTops, (lcf * CFrame.new(b.x, b.s * CITY_STORY * BUILDING_SCALE + 1, b.z)).Position)
 			end
