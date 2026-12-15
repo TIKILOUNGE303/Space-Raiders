@@ -1208,7 +1208,8 @@ local function wallPiece(parent: Instance, cf: CFrame, kind: string, style: stri
 		block(0, 3.5)
 		block(8.5, CITY_STORY)
 		-- invisible pane: drones can't see or shoot through windows (Ryan, Dec 14)
-		part(parent, { Name = "WindowPane", Size = Vector3.new(CITY_SEG, 5, 0.3), CFrame = cf * CFrame.new(0, 6, 0), Transparency = 1, CanCollide = false, Color = st.wall })
+		-- closed glass (Ryan, Dec 15: windows were open holes you could walk through)
+		part(parent, { Name = "WindowPane", Size = Vector3.new(CITY_SEG, 5, 0.3), CFrame = cf * CFrame.new(0, 6, 0), Transparency = 0.55, CanCollide = true, Color = Color3.fromRGB(150, 200, 230), Material = Enum.Material.Glass })
 	else
 		block(0, CITY_STORY)
 	end
@@ -1429,7 +1430,10 @@ local function cityBuilding(parent: Instance, bcf: CFrame, w: number, d: number,
 	if o.vault then
 		for _, d2 in m:GetDescendants() do
 			if d2:IsA("BasePart") and d2.Name == "WindowPane" then
+				-- vault windows: thick dark armoured glass
 				d2.CanCollide = true
+				d2.Transparency = 0.2
+				d2.Color = Color3.fromRGB(60, 50, 30)
 			end
 		end
 		local n = w // CITY_SEG
