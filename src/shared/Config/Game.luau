@@ -144,6 +144,18 @@ Game.PlanetCannons = {
 	jovia = { tier = 4, min = 4, max = 10 },
 } :: { [string]: { tier: number, min: number, max: number } }
 
+-- Guard drone GROUPS per planet (1-3 drones each), random each server, ramping up like the
+-- cannons (Ryan, Dec 15). Moons and open space keep their own guards.
+Game.PlanetDroneGroups = {
+	-- Ryan: Mars 2-6, the rest = the planet's cannon range + 20%
+	mars = { min = 2, max = 6 },
+	ember = { min = 2, max = 5 },
+	frostara = { min = 4, max = 7 },
+	verdan = { min = 4, max = 10 },
+	crystalis = { min = 5, max = 11 },
+	jovia = { min = 5, max = 12 },
+} :: { [string]: { min: number, max: number } }
+
 Game.MegaCities = {
 	{ key = "neoharbor", name = "Neo Harbor", planet = "mars", size = { 640, 800 }, style = "MARS", ground = "#8C5A41", guardTier = 1, cannons = { tier = 1, count = 0 } },
 	{ key = "ironbay", name = "Iron Bay", planet = "frostara", size = { 640, 800 }, style = "FROST", ground = "#B4C8D7", guardTier = 2, cannons = { tier = 2, count = 4 } },

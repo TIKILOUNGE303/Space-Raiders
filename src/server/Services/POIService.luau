@@ -2113,6 +2113,56 @@ local function buildMegaCity(c: any)
 	POIService.megaBuildings = (POIService.megaBuildings or 0) + buildings
 end
 
+-- Keep a random number of guard groups on each planet (Game.PlanetDroneGroups).
+local function trimGuards()
+	local function planetOf(pos: Vector3): string?
+		if (pos - MARS_BODY.pos).Magnitude < MARS_BODY.size / 2 + 400 then
+			return "mars"
+		end
+		for key in Game.PlanetDroneGroups do
+			local b = POIService.BODIES[key]
+			if b and (pos - b.pos).Magnitude < b.size / 2 + 500 then
+				return key
+			end
+		end
+		return nil
+	end
+	local byPlanet: { [string]: { number } } = {}
+	for i, g in POIService.guards do
+		local k = planetOf(g.pos)
+		if k then
+			byPlanet[k] = byPlanet[k] or {}
+			table.insert(byPlanet[k], i)
+		end
+	end
+	local drop: { [number]: boolean } = {}
+	for k, list in byPlanet do
+		local want = rng:NextInteger(Game.PlanetDroneGroups[k].min, Game.PlanetDroneGroups[k].max)
+		-- shuffle, then drop the extras
+		for i = #list, 2, -1 do
+			local j = rng:NextInteger(1, i)
+			list[i], list[j] = list[j], list[i]
+		end
+		-- a big city always keeps at least one street patrol
+		for i, gi in list do
+			if POIService.guards[gi].route then
+				list[1], list[i] = list[i], list[1]
+				break
+			end
+		end
+		for i = want + 1, #list do
+			drop[list[i]] = true
+		end
+	end
+	local kept = {}
+	for i, g in POIService.guards do
+		if not drop[i] then
+			table.insert(kept, g)
+		end
+	end
+	POIService.guards = kept
+end
+
 local function buildMegaCities()
 	for _, c in Game.MegaCities do
 		buildMegaCity(c)
@@ -2287,6 +2337,7 @@ function POIService.init(services: any)
 	try("mars", buildMars)
 	try("cities", buildCities)
 	try("big cities", buildMegaCities)
+	try("drone counts", trimGuards)
 
 	-- crash-site timer (Heartbeat-driven, no endless loop)
 	pcall(function()
