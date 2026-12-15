@@ -562,7 +562,10 @@ do
 	for _ = 1, 6 do BD.action(p, "upgradeFarm") end
 	assert(data.bots.farm == 6, "farm drone to level 6")
 	assert(BD.action(p, "autoSell") and data.bots.autoSell == true, "auto-sell toggles at level 6")
-	print("base drones: cargo", data.bots.cargo, "farm", data.bots.farm, "coins left", data.coins)
+	local coinsBefore = data.coins
+	for _ = 1, 4 do BD.action(p, "buyGuard") end
+	assert(data.bots.guards == 3 and data.coins == coinsBefore - 12000, "three scout guards, then no more")
+	print("base drones: cargo", data.bots.cargo, "farm", data.bots.farm, "guards", data.bots.guards, "coins left", data.coins)
 end
 
 

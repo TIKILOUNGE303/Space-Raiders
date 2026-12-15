@@ -25,7 +25,7 @@ local S: any = nil
 local B = Game.BaseDrones
 
 type Bot = { model: Model, root: BasePart, busy: boolean, home: CFrame, waterAt: number, level: number }
-type Bots = { cargo: Bot?, farm: Bot?, station: Instance?, farmAt: number, unloading: boolean }
+type Bots = { cargo: Bot?, farm: Bot?, guards: { Bot }, station: Instance?, farmAt: number, unloading: boolean }
 local bots: { [Player]: Bots } = {}
 
 local function rng(): Random
@@ -45,15 +45,18 @@ function BaseDroneService.levels(data: any): any
 	end
 	data.bots.cargo = math.clamp(tonumber(data.bots.cargo) or 1, 1, #B.cargo.squares)
 	data.bots.farm = math.clamp(tonumber(data.bots.farm) or 0, 0, #B.farm.plants)
+	data.bots.guards = math.clamp(tonumber(data.bots.guards) or 0, 0, B.guard.max)
 	return data.bots
 end
 
 -- A drone model: the imported guardian drone art if there is one, otherwise a built-in one.
 local function makeModel(kind: string, level: number, parent: Instance, at: CFrame): (Model, BasePart)
-	local glow = if kind == "farm" then Color3.fromRGB(90, 255, 140) else Color3.fromRGB(255, 205, 80)
-	local main = if kind == "farm" then Color3.fromRGB(70, 150, 95) else Color3.fromRGB(230, 170, 50)
-	-- own art first (Drone_Cargo_T# / Drone_Farm_T#, by level), then the enemy drone look
-	local name = WorldArt.pick({ (if kind == "farm" then "Drone_Farm_T" else "Drone_Cargo_T") .. level, "Drone_Guardian_T1" })
+	local guard = kind == "guard"
+	local glow = if kind == "farm" then Color3.fromRGB(90, 255, 140) elseif guard then Color3.fromRGB(80, 200, 255) else Color3.fromRGB(255, 205, 80)
+	local main = if kind == "farm" then Color3.fromRGB(70, 150, 95) elseif guard then Color3.fromRGB(60, 120, 200) else Color3.fromRGB(230, 170, 50)
+	-- own art first (Drone_Cargo_T# / Drone_Farm_T#, by level), then the enemy drone look;
+	-- scout guards use the scout drone look in friendly blue
+	local name = WorldArt.pick(if guard then { "Drone_Guardian_T1" } else { (if kind == "farm" then "Drone_Farm_T" else "Drone_Cargo_T") .. level, "Drone_Guardian_T1" })
 	local own = name ~= nil and string.find(name, "Guardian") == nil
 	local art = if name then WorldArt.clone(name, { size = Vector3.new(3.4, 2.8, 2.8), light = glow }) else nil
 	local m: Model
@@ -99,7 +102,7 @@ local function makeModel(kind: string, level: number, parent: Instance, at: CFra
 		p(Vector3.new(0.8, 0.8, 0.4), CFrame.new(0, 0, -1.05), glow, Enum.Material.Neon)
 		m.PrimaryPart = root
 	end
-	m.Name = if kind == "farm" then "FarmDrone" else "CargoDrone"
+	m.Name = if kind == "farm" then "FarmDrone" elseif guard then "GuardDrone" else "CargoDrone"
 	for _, d in m:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.Anchored = true
@@ -225,8 +228,11 @@ local function ensure(player: Player)
 					bot.model:Destroy()
 				end
 			end
+			for _, bot in b.guards do
+				bot.model:Destroy()
+			end
 		end
-		local nb: Bots = { cargo = nil, farm = nil, station = info.model, farmAt = os.clock() + 10, unloading = false }
+		local nb: Bots = { cargo = nil, farm = nil, guards = {}, station = info.model, farmAt = os.clock() + 10, unloading = false }
 		bots[player] = nb
 		b = nb
 	end
@@ -257,6 +263,77 @@ local function ensure(player: Player)
 		bb.farm.model:Destroy()
 		bb.farm = nil
 	end
+	while #bb.guards < lv.guards do
+		local at = CFrame.new(idleSpot(info))
+		local m, root = makeModel("guard", 1, info.model, at)
+		table.insert(bb.guards, { model = m, root = root, busy = false, home = at, waterAt = 0, level = 1 })
+	end
+end
+
+-- A raider the guard drones go after: an enemy on foot on the deck, or anywhere near the base
+-- while a raid is on (same rule as the turrets).
+local function raiderNear(owner: Player, center: Vector3): (Humanoid?, BasePart?)
+	local raidActive = S.Raid ~= nil and S.Raid._state ~= nil and S.Raid._state[owner] ~= nil
+	local best, bestHrp, bestD = nil, nil, B.guard.range
+	for _, p in Players:GetPlayers() do
+		local friend = p == owner or (S.Party ~= nil and S.Party.same(owner, p))
+		if not friend then
+			local char = p.Character
+			local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			if hrp and hum and hum.Health > 0 and not hum.SeatPart then
+				local d = (hrp.Position - center).Magnitude
+				if d < bestD and (raidActive or d < 45) then
+					best, bestHrp, bestD = hum, hrp, d
+				end
+			end
+		end
+	end
+	return best, bestHrp
+end
+
+local function guardBolt(from: Vector3, to: Vector3)
+	local p = Instance.new("Part")
+	p.Name = "GuardBolt"
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Material = Enum.Material.Neon
+	p.Color = Color3.fromRGB(90, 200, 255)
+	p.Size = Vector3.new(0.25, 0.25, (to - from).Magnitude)
+	p.CFrame = CFrame.lookAt((from + to) / 2, to)
+	p.Parent = workspace
+	task.delay(0.12, function()
+		p:Destroy()
+	end)
+end
+
+-- One guard's turn: chase and shoot a raider, or drift round the base.
+local function guardRun(player: Player, bot: Bot)
+	local info = stationInfo(player)
+	if not info then
+		return
+	end
+	bot.busy = true
+	local hum, hrp = raiderNear(player, (info.cframe :: CFrame).Position)
+	if hum and hrp then
+		local r = rng()
+		local spot = hrp.Position + Vector3.new(r:NextNumber(-10, 10), r:NextNumber(7, 12), r:NextNumber(-10, 10))
+		fly(bot, spot, 0.6)
+		local from = bot.model:GetPivot().Position
+		if r:NextNumber() < B.guard.miss then
+			guardBolt(from, hrp.Position + Vector3.new(r:NextNumber(-5, 5), r:NextNumber(-2, 3), r:NextNumber(-5, 5)))
+		else
+			guardBolt(from, hrp.Position)
+			hum:TakeDamage(B.guard.damage)
+		end
+		task.wait(B.guard.interval)
+	else
+		roam(bot, info, idleSpot(info))
+		task.wait(rng():NextNumber(0.5, 2))
+	end
+	bot.busy = false
 end
 
 -- Most valuable first, so the best loot gets the safest spots (Ryan)
@@ -520,6 +597,16 @@ local function tick(player: Player)
 			pcall(idle, player, b, b.cargo :: Bot, false)
 		end)
 	end
+	for _, g in b.guards do
+		if not g.busy then
+			task.spawn(function()
+				local ok = pcall(guardRun, player, g)
+				if not ok then
+					g.busy = false
+				end
+			end)
+		end
+	end
 	local farm = b.farm
 	if farm and not farm.busy then
 		local data = S.Data.get(player)
@@ -585,6 +672,20 @@ function BaseDroneService.action(player: Player, action: any): (boolean, string)
 			return true, "Farm Drone built! It picks ripe plants and takes them to your Storage Bay."
 		end
 		return true, "Farm Drone is now level " .. nextLv .. "!"
+	elseif action == "buyGuard" then
+		local nextN = lv.guards + 1
+		local cost = B.guard.cost[nextN]
+		if not cost then
+			return false, "You already have all " .. B.guard.max .. " Scout Guards."
+		end
+		if (data.coins or 0) < cost then
+			return false, "You need " .. cost .. " coins."
+		end
+		data.coins -= cost
+		lv.guards = nextN
+		S.Data.push(player)
+		ensure(player)
+		return true, "Scout Guard " .. nextN .. " is on patrol! It shoots raiders on your base."
 	elseif action == "autoSell" then
 		if lv.farm < B.farm.autoSellLevel then
 			return false, "Auto-sell unlocks at Farm Drone level " .. B.farm.autoSellLevel .. "."
@@ -622,6 +723,11 @@ function BaseDroneService.init(services: any)
 						bot.model:Destroy()
 					end)
 				end
+			end
+			for _, bot in b.guards do
+				pcall(function()
+					bot.model:Destroy()
+				end)
 			end
 		end
 		bots[p] = nil

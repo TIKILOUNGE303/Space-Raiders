@@ -506,7 +506,7 @@ do
 		end
 	end
 	print("drone bay: cards", cards, "buttons", buttons)
-	assert(cards == 2 and buttons >= 3, "drone bay cards")
+	assert(cards == 3 and buttons >= 4, "drone bay cards")
 end
 
 -- loot icons: a loose Decal left in Workspace ("Cogs_2.png") and one in ReplicatedStorage.ItemIcons

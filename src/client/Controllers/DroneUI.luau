@@ -101,6 +101,14 @@ function DroneUI.refresh()
 			if farm >= B.farm.autoSellLevel then "Can sell plants for you (auto-sell)." else "Level " .. B.farm.autoSellLevel .. " can sell plants for you.",
 		}, fBtns, { names = { "Drone_Farm_T" .. farm, "Drone_Guardian_T1" }, glow = Color3.fromRGB(120, 230, 120), label = "Farm Drone" })
 	end
+	-- Scout Guards (up to 3, all level 1)
+	local guards = math.clamp(bots.guards or 0, 0, B.guard.max)
+	local gCost = B.guard.cost[guards + 1]
+	card(3, "Scout Guards   " .. guards .. " of " .. B.guard.max, {
+		"Fly round your base and shoot raiders who land on it.",
+		if gCost then "Each one is a level 1 scout drone." else "All your Scout Guards are on patrol!",
+	}, { { text = if gCost then "Add one (" .. gCost .. " coins)" else "All built", action = "buyGuard", color = if gCost then GREEN else nil } },
+	{ names = { "Drone_Guardian_T1" }, glow = Color3.fromRGB(80, 200, 255), label = "Scout Guard" })
 end
 
 function DroneUI.open()
@@ -111,8 +119,17 @@ end
 function DroneUI.init()
 	local gui = Kit.screen("DroneBay", 11)
 	local inner
-	win, inner = Kit.window(gui, "Drone Bay", UDim2.new(0, 520, 0, 380))
-	body = Kit.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = inner })
+	win, inner = Kit.window(gui, "Drone Bay", UDim2.new(0, 520, 0, 420))
+	-- scrolls on small screens (three drone cards)
+	body = Kit.new("ScrollingFrame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 6,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(0, 0, 0, 0),
+		Parent = inner,
+	}) :: any
 	Kit.list(Enum.FillDirection.Vertical, 10).Parent = body
 	State.changed:Connect(function()
 		if win.Visible then

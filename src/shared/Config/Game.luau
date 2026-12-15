@@ -100,6 +100,9 @@ Game.Events = {
 Game.BaseDrones = {
 	cargo = { squares = { 15, 25, 40, 60, 90, 140 }, cost = { 0, 1000, 2500, 5000, 10000, 20000 }, flySeconds = 2.2 },
 	farm = { plants = { 1, 2, 3, 4, 6, 6 }, every = { 60, 50, 40, 32, 25, 20 }, cost = { 1500, 3000, 6000, 10000, 16000, 25000 }, autoSellLevel = 6 },
+	-- Scout guard drones (Ryan, Dec 15): up to 3, all level 1; fly round the base and shoot
+	-- raiders on foot (same rule as the turrets: on the deck, or anywhere near during a raid)
+	guard = { max = 3, cost = { 2000, 4000, 6000 }, damage = 6, interval = 1.4, range = 70, miss = 0.25 },
 }
 
 -- Station spots for a 50-player server (Ryan, Dec 14): rings round Mars plus rings round the
