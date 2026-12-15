@@ -1614,6 +1614,8 @@ local function seatLot(m: Instance, body: any, cf: CFrame, L: Layout, footing: C
 	return lcf
 end
 
+POIService.townBuildings = {} :: { [string]: number }
+POIService.townRadius = {} :: { [string]: number }
 local function city(parent: Instance, top: Vector3, name: string, style: string, planetKey: string, body: any?, guardTier: number, big: boolean?, squeeze: number?, footing: Color3?)
 	local m = Instance.new("Model")
 	m.Name = "City_" .. name
@@ -1641,13 +1643,33 @@ local function city(parent: Instance, top: Vector3, name: string, style: string,
 	-- Ryan, Dec 14: a planet without a big city gets two towns of 15-25 buildings each
 	local vaultSpots: { Vector3 }? = nil
 	local vaultFrom = rng:NextInteger(1, 2) -- a random building gets the vault
-	local rings: { { n: number, r: number } } = if big then { { n = if squeeze then rng:NextInteger(6, 7) else rng:NextInteger(5, 7), r = 50 }, { n = if squeeze then rng:NextInteger(9, 13) else rng:NextInteger(10, 18), r = 128 * (squeeze or 1) } } else { { n = rng:NextInteger(4, 6), r = 50 } }
+	-- buildings ring the plaza; each ring only takes as many as fit side by side, so neighbours
+	-- never push into each other (Ryan, Dec 15), and the outer ring starts past the inner one
+	local rings: { { n: number, r: number } } = if big then { { n = 7, r = 50 }, { n = if squeeze then 13 else 18, r = 0 } } else { { n = rng:NextInteger(5, 7), r = 56 } }
+	local GAP = 6
+	local nextR = 0
 	for ri, ring in rings do
-		local off = if ri == 2 then math.pi / ring.n else 0
-		for i = 1, ring.n do
-			local a = off + (i - 1) / ring.n * math.pi * 2 + rng:NextNumber(-0.12, 0.12)
+		local r = math.max(ring.r, nextR)
+		local picks: { Layout } = {}
+		local used, deepest = 0, 0
+		for _ = 1, ring.n do
 			local L = pickLayout(48, 48) :: Layout
-			local bcf = base * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, -(ring.r + L.D / 2)) * CFrame.Angles(0, math.pi, 0)
+			local need = (L.W + GAP) / r
+			if used + need > math.pi * 2 then
+				break
+			end
+			used += need
+			deepest = math.max(deepest, L.D)
+			table.insert(picks, L)
+		end
+		nextR = r + deepest + 10
+		local spare = (math.pi * 2 - used) / math.max(#picks, 1)
+		local a = rng:NextNumber(0, math.pi * 2)
+		for i, L in picks do
+			local half = (L.W + GAP) / r / 2
+			a += half
+			local bcf = base * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, -(r + L.D / 2)) * CFrame.Angles(0, math.pi, 0)
+			a += half + spare
 			if hug then
 				bcf = seatLot(m, body, bcf, L, footing :: Color3)
 			end
@@ -1659,6 +1681,8 @@ local function city(parent: Instance, top: Vector3, name: string, style: string,
 				vaultSpots = vs
 			end
 		end
+		POIService.townBuildings[name] = (POIService.townBuildings[name] or 0) + #picks
+		POIService.townRadius[name] = r + deepest
 	end
 	-- 5-10 chests in random buildings and floors (a fresh number every refill, Ryan); big towns 10-18
 	areaLoot(allSpots, m, "city", Game.Areas.cityRespawn, name .. " Chest", 6, if big then { 10, 18 } else { 5, 10 })
@@ -1680,8 +1704,11 @@ local function planetCities(key: string, names: { string }, style: string, padDi
 	local b = POIService.BODIES[key]
 	local R = b.size / 2
 	local onMega = megaOn(key) ~= nil
-	-- beside a big city the towns must fit on the flat top (Ryan, Dec 15: towns at r780 hung off
-	-- the planet on giant support wings), so they are a little more compact there
+	-- beside a big city there is only room for small towns on the flat top (Ryan, Dec 15: big
+	-- towns there hung off the planet or sat on tall foundations down its curve)
+	if onMega then
+		big = false
+	end
 	local D = if big then CITY_DIAMETER * 1.8 else CITY_DIAMETER
 	local horiz = math.min(padDiameter / 2 + D / 2 + (if big then 60 else 30), R * 0.55)
 	-- a town that would poke past the planet's flat top goes compact (Crystalis and Ember are
@@ -1689,8 +1716,8 @@ local function planetCities(key: string, names: { string }, style: string, padDi
 	local flatR = if b.flatTop then (b.flat or FLAT).r0 else R * 0.5
 	local compact = big and (onMega or horiz + D / 2 > flatR)
 	if compact then
-		D = 250
-		horiz = math.min(padDiameter / 2 + D / 2 + 60, flatR - D / 2)
+		D = 310 -- two packed rings reach about 155 studs out
+		horiz = math.min(padDiameter / 2 + D / 2 + 10, flatR - D / 2 + 30)
 	end
 	local a0 = rng:NextNumber(0, math.pi * 2)
 	for i, name in names do
@@ -1699,10 +1726,6 @@ local function planetCities(key: string, names: { string }, style: string, padDi
 		-- a planet with a big city: towns sit round the city (spot 1 is its landing pad)
 		local rx, rz = POIService.ringSpot(key, i + 2)
 		if rx and rz then
-			-- a ring spot next to the big city, nudged out a little so the town clears its streets
-			if big then
-				rx, rz = b.pos.X + (rx - b.pos.X) * 1.08, b.pos.Z + (rz - b.pos.Z) * 1.08
-			end
 			x, z = rx, rz
 		end
 		local top = Vector3.new(x, surfaceY(b, x, z), z)

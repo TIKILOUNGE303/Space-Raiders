@@ -285,6 +285,8 @@ do
 	assert(#POI.cities == 16, "13 towns + 3 big cities")
 	print("big city buildings:", POI.megaBuildings)
 	do local vd = 0 for _, d in game.Workspace:GetDescendants() do if d.Name == "VaultDoor" then vd += 1 end end print("vault doors:", vd) assert(vd >= 16, "every city should have a vault") end
+	for n, c in POI.townBuildings do print("TOWN", n, c, math.floor(POI.townRadius[n])) end
+	do local tall = 0 for _, d in game.Workspace:GetDescendants() do if d.Name == "Foundation" and d.Parent and string.sub(d.Parent.Name, 1, 5) == "City_" then tall = math.max(tall, d.Size.Y) end end print("TOWN tallest foundation", tall) assert(tall < 20, "a town building sits on a tall foundation") end
 	do local worst = 0 for _, d in POI.plateauDrops do print(string.format("PLATEAU %.0f %.0f drop %.0f", d.x, d.z, d.drop)) worst = math.max(worst, d.drop) end assert(worst < 120, "a plateau hangs off its planet on a tall support skirt") end
 	assert(POI.megaBuildings >= 120, "big cities have lots of buildings")
 	local cityParts = 0
