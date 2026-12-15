@@ -146,8 +146,9 @@ local function buildModel(tier: number, kind: string?): (Model, BasePart)
 		return buildCannon(tier)
 	end
 	local glow = TIER_COLOR[tier]
-	local sc0 = 1 + (tier - 1) * 0.2
 	local melee = kind == "melee"
+	-- size (Ryan, Dec 15): 5% bigger per tier (T6 = 1.25x T1); bump/melee drones 15% smaller
+	local sc0 = (1 + (tier - 1) * 0.05) * (if melee then 0.85 else 1)
 	local meleeArt = if melee then WorldArt.clone("Drone_Melee_T" .. tier, { size = Vector3.new(4.5, 4.5, 4.5) * sc0, light = glow }) else nil
 	local art = meleeArt or WorldArt.clone("Drone_Guardian_T" .. tier, { size = Vector3.new(4.5, 3.6, 3.6) * sc0, light = glow })
 	if art then
@@ -175,7 +176,7 @@ local function buildModel(tier: number, kind: string?): (Model, BasePart)
 		return art, root
 	end
 	local m = Instance.new("Model")
-	local sc = 1 + (tier - 1) * 0.2
+	local sc = sc0
 	local dark = Color3.fromRGB(46, 48, 56)
 	local plate = if tier == 3 then Color3.fromRGB(60, 50, 80) elseif tier == 2 then Color3.fromRGB(90, 80, 70) else Color3.fromRGB(120, 124, 132)
 	local core = piece(m, "Part", Vector3.one * 3 * sc, CFrame.new(), plate, Enum.Material.Metal, Enum.PartType.Ball)

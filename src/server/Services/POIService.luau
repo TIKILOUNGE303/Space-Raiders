@@ -746,6 +746,7 @@ end
 -- Flat-topped rock plateau on a round body (Mars or another planet) so places sit level,
 -- with a sloped rock skirt all the way round down into the ground (Ryan, Dec 12: not a flat
 -- hat brim). Returns the top center (ground level).
+POIService.plateauDrops = {} :: { any }
 local function plateau(parent: Instance, body: any, x: number, z: number, diameter: number, color: Color3, skirtColor: Color3?): Vector3
 	local dx, dz = x - body.pos.X, z - body.pos.Z
 	local r = math.sqrt(dx * dx + dz * dz)
@@ -757,6 +758,7 @@ local function plateau(parent: Instance, body: any, x: number, z: number, diamet
 	local low = at(r + diameter / 2)
 	local topY = high + 2
 	local h = math.min(topY - low + 12, 2040)
+	table.insert(POIService.plateauDrops, { x = x, z = z, drop = topY - low })
 	local m = part(parent, {
 		Name = "Mesa",
 		Size = Vector3.new(h, diameter, diameter),
@@ -1552,7 +1554,7 @@ local function layoutAt(parent: Instance, lcf: CFrame, L: Layout, style: string,
 	local vaultSpots: { Vector3 }? = nil
 	for _, b in L.blocks do
 		local bcf = lcf * CFrame.new(b.x, 0, b.z)
-		local isVault = vault == true and vaultSpots == nil and b.s == 1 and not b.roof and not b.wh
+		local isVault = vault == true and vaultSpots == nil and not b.wh
 		local got = cityBuilding(parent, bcf, b.w, b.d, b.s, style, { roof = b.roof, warehouse = b.wh, simple = simple, lamp = not simple or rng:NextNumber() < 0.25, vault = isVault })
 		if isVault then
 			vaultSpots = got
@@ -1580,7 +1582,7 @@ end
 POIService.cities = {} :: { { name: string, pos: Vector3, body: any?, planet: string, radius: number? } }
 
 -- A city on the ground at `top` (plaza centre). Buildings ring the plaza with doors facing in.
-local function city(parent: Instance, top: Vector3, name: string, style: string, planetKey: string, body: any?, guardTier: number, big: boolean?)
+local function city(parent: Instance, top: Vector3, name: string, style: string, planetKey: string, body: any?, guardTier: number, big: boolean?, squeeze: number?)
 	local m = Instance.new("Model")
 	m.Name = "City_" .. name
 	m.Parent = parent
@@ -1598,8 +1600,8 @@ local function city(parent: Instance, top: Vector3, name: string, style: string,
 	-- big towns (Ryan, Dec 14: Ember and Crystalis felt small next to Mars) add an outer ring
 	-- Ryan, Dec 14: a planet without a big city gets two towns of 15-25 buildings each
 	local vaultSpots: { Vector3 }? = nil
-	local vaultFrom = rng:NextInteger(1, 4) -- a random building gets the vault
-	local rings: { { n: number, r: number } } = if big then { { n = rng:NextInteger(5, 7), r = 50 }, { n = rng:NextInteger(10, 18), r = 128 } } else { { n = rng:NextInteger(4, 6), r = 50 } }
+	local vaultFrom = rng:NextInteger(1, 2) -- a random building gets the vault
+	local rings: { { n: number, r: number } } = if big then { { n = if squeeze then rng:NextInteger(6, 7) else rng:NextInteger(5, 7), r = 50 }, { n = if squeeze then rng:NextInteger(9, 13) else rng:NextInteger(10, 18), r = 128 * (squeeze or 1) } } else { { n = rng:NextInteger(4, 6), r = 50 } }
 	for ri, ring in rings do
 		local off = if ri == 2 then math.pi / ring.n else 0
 		for i = 1, ring.n do
@@ -1634,23 +1636,34 @@ local CITY_DIAMETER = 230 -- room for the 20% bigger buildings (Ryan, Dec 15)
 local function planetCities(key: string, names: { string }, style: string, padDiameter: number, guardTier: number, color: Color3, cannonTier: number?, big: boolean?)
 	local b = POIService.BODIES[key]
 	local R = b.size / 2
+	local onMega = megaOn(key) ~= nil
+	-- beside a big city the towns must fit on the flat top (Ryan, Dec 15: towns at r780 hung off
+	-- the planet on giant support wings), so they are a little more compact there
 	local D = if big then CITY_DIAMETER * 1.8 else CITY_DIAMETER
 	local horiz = math.min(padDiameter / 2 + D / 2 + (if big then 60 else 30), R * 0.55)
+	-- a town that would poke past the planet's flat top goes compact (Crystalis and Ember are
+	-- small planets; next to a big city there's no room either)
+	local flatR = if b.flatTop then (b.flat or FLAT).r0 else R * 0.5
+	local compact = big and (onMega or horiz + D / 2 > flatR)
+	if compact then
+		D = 250
+		horiz = math.min(padDiameter / 2 + D / 2 + 60, flatR - D / 2)
+	end
 	local a0 = rng:NextNumber(0, math.pi * 2)
 	for i, name in names do
 		local a = a0 + (i - 1) / #names * math.pi * 2
 		local x, z = b.pos.X + math.cos(a) * horiz, b.pos.Z + math.sin(a) * horiz
 		-- a planet with a big city: towns sit round the city (spot 1 is its landing pad)
 		local rx, rz = POIService.ringSpot(key, i + 2)
-		if big and megaOn(key) then
-			-- big towns (15-25 buildings, Ryan Dec 15: Verdan's towns were tiny rings) sit out
-			-- past the big city's ring of places, still on the flattened top
-			x, z = b.pos.X + math.cos(a) * 780, b.pos.Z + math.sin(a) * 780
-		elseif rx and rz then
+		if rx and rz then
+			-- a ring spot next to the big city, nudged out a little so the town clears its streets
+			if big then
+				rx, rz = b.pos.X + (rx - b.pos.X) * 1.08, b.pos.Z + (rz - b.pos.Z) * 1.08
+			end
 			x, z = rx, rz
 		end
 		local top = plateau(folder, b, x, z, D, color, color:Lerp(Color3.new(0, 0, 0), 0.25))
-		city(folder, top, name, style, key, b, guardTier, big)
+		city(folder, top, name, style, key, b, guardTier, big, if compact then 0.72 else nil)
 		if cannonTier then
 			table.insert(POIService.cannons, { pos = top + Vector3.new(D / 2 - 10, 0, 0), tier = cannonTier })
 		end
