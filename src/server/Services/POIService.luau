@@ -1338,7 +1338,7 @@ local function cityBuilding(parent: Instance, bcf: CFrame, w: number, d: number,
 				local x = -side.len / 2 + CITY_SEG / 2 + k * CITY_SEG
 				local door = side.front and s == 0 and (k == doorAt or (warehouse and k == doorAt - 1 and n >= 6))
 				-- 30% fewer windows (Ryan, Dec 14)
-				local window = not door and k % 2 == 1 and k ~= 0 and k ~= n - 1 and not (warehouse and s == 0) and rng:NextNumber() > 0.3
+				local window = not door and k % 2 == 1 and k ~= 0 and k ~= n - 1 and not (warehouse and s == 0) and not o.vault and rng:NextNumber() > 0.3 -- vaults: no windows (Ryan)
 				local kind = if door then "door" elseif window then "window" else "wall"
 				if kind == "wall" and not wallArt then
 					run += 1
