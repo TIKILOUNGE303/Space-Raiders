@@ -368,7 +368,9 @@ local function addTiered(b: Base, line: string, mesh: string?)
 			name = (if line == "SP" then "" else lineName .. " ") .. b.name .. " T" .. t,
 			size = b.size,
 			mass = math.floor(b.mass * lighter(t) * 100 + 0.5) / 100,
-			health = math.floor(b.health * tougher(t)),
+			-- hulls are cheap filler for shapes (Ryan, Dec 15): 40% less health to match their 40%
+			-- lower cost, so stacking hulls never beats armor
+			health = math.floor(b.health * tougher(t) * (if b.type == "hull" then 0.6 else 1)),
 			thrust = math.floor((b.thrust or 0) * power(t) * 10 + 0.5) / 10,
 			power = if (b.power or 0) > 0
 				then math.floor((b.power :: number) * (1 + 0.4 * (t - 1)))

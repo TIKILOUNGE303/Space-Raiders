@@ -28,8 +28,40 @@ function ShipCost.materialTier(partTier: number): number
 	return math.clamp(math.ceil(partTier / 2), 1, 3)
 end
 
+-- Hulls are filler for cool shapes, so they cost 40% less (Ryan, Dec 15). Fractions add up
+-- over the whole ship and round up once.
+local DISCOUNT: { [string]: number } = { hull = 0.6 }
+
+local function rawCost(def: Parts.PartDef): Cost
+	local out: Cost = {}
+	if def.starter then
+		return out
+	end
+	local recipe = RECIPES[def.type] or RECIPES.hull
+	local cells = def.size[1] * def.size[2] * def.size[3]
+	local scale = math.max(1, math.floor(1 + math.log(cells, 4) + 0.5))
+	if def.type == "structure" then
+		scale = 1
+	end
+	local mt = ShipCost.materialTier(def.tier)
+	for key, n in recipe do
+		local id = key .. "_" .. mt
+		if Items.byId[id] then
+			out[id] = (out[id] or 0) + n * scale * (DISCOUNT[def.type] or 1)
+		end
+	end
+	return out
+end
+
 -- Cost of one part (empty for starter parts).
 function ShipCost.partCost(def: Parts.PartDef): Cost
+	if DISCOUNT[def.type] then
+		local out = rawCost(def)
+		for id, n in out do
+			out[id] = math.max(1, math.ceil(n - 1e-6))
+		end
+		return out
+	end
 	local out: Cost = {}
 	if def.starter then
 		return out
@@ -70,11 +102,14 @@ function ShipCost.designCost(design: any, have: { any }?): Cost
 			if (owned[p.id] or 0) > 0 then
 				owned[p.id] -= 1
 			else
-				for id, n in ShipCost.partCost(def) do
+				for id, n in rawCost(def) do
 					out[id] = (out[id] or 0) + n
 				end
 			end
 		end
+	end
+	for id, n in out do
+		out[id] = math.ceil(n - 1e-6)
 	end
 	return out
 end
