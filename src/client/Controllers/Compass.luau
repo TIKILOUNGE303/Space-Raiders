@@ -185,7 +185,7 @@ local function update()
 		for _, other in Players:GetPlayers() do
 			local ohrp = other ~= player and other:GetAttribute("PartyId") == myParty and other.Character and other.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if ohrp then
-				table.insert(list, { pos = ohrp.Position, dist = (ohrp.Position - here).Magnitude, event = true, text = other.DisplayName, color = Color3.fromRGB(110, 220, 255) })
+				table.insert(list, { pos = ohrp.Position, dist = (ohrp.Position - here).Magnitude, event = true, text = "SQUAD " .. other.DisplayName .. " " .. fmtDist((ohrp.Position - here).Magnitude), color = Color3.fromRGB(110, 220, 255) })
 			end
 		end
 	end)

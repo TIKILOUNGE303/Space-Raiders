@@ -130,10 +130,46 @@ function Guide.init()
 	refresh()
 end
 
--- Show the guide again (HUD "Help" button).
+-- Help window: short tips for kids (Ryan, Dec 15: the Help button did nothing once the guide
+-- was finished).
+local TIPS = {
+	{ "Fly", "Sit in your ship. W/S or the stick to fly, E and Q (or the up/down buttons) to go up and down." },
+	{ "Loot", "Open crates on foot. Floating crates in space: fly close and press Tractor Beam." },
+	{ "Bring it home", "Carry loot in your bag or ship hold. Stash it at your Storage Bay so it's safe." },
+	{ "Build your ship", "Walk into your hangar and use the console to open the Ship Builder." },
+	{ "Upgrade your base", "Stand on a yellow pad to upgrade, paint or change a building. Green pads build new ones." },
+	{ "Safe slots", "Drag small items onto gold safe slots. Raiders can't steal them." },
+	{ "Watch out", "Drones guard cities and wrecks. Other players can raid your Storage Bay." },
+	{ "Party up", "Tap Party to play with friends. Party members show on your compass." },
+}
+local helpWin: Frame? = nil
+local function openHelp()
+	if not helpWin then
+		local win, inner = Kit.window(gui, "How to Play", UDim2.new(0, 520, 0, 470))
+		local scroll = Kit.new("ScrollingFrame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 8, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = inner }, {
+			Kit.list(Enum.FillDirection.Vertical, 8),
+		})
+		for i, tip in TIPS do
+			local row = Kit.new("Frame", { Size = UDim2.new(1, -12, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = T.panel2, BorderSizePixel = 0, LayoutOrder = i, Parent = scroll }, {
+				Kit.corner(8),
+				Kit.list(Enum.FillDirection.Vertical, 2),
+			})
+			local pad = Instance.new("UIPadding")
+			pad.PaddingLeft, pad.PaddingRight, pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 10), UDim.new(0, 10), UDim.new(0, 6), UDim.new(0, 6)
+			pad.Parent = row
+			Kit.label(tip[1], { Size = UDim2.new(1, 0, 0, 22), Font = T.bold, TextSize = 17, TextColor3 = T.edge, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 1, Parent = row })
+			Kit.label(tip[2], { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextSize = 14, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 2, Parent = row })
+		end
+		helpWin = win
+	end
+	(helpWin :: Frame).Visible = true
+end
+
+-- Show the guide again (HUD "Help" button), and the tips window.
 function Guide.show()
 	hidden = false
 	refresh()
+	pcall(openHelp)
 end
 
 Guide._refresh = function()

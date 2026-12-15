@@ -55,7 +55,8 @@ end
 
 -- Restyle `model`. colors = { main = id, accent = id, light = id? }. mode = "ship" or "station".
 -- Returns how many parts changed.
-function PaintFx.apply(model: Model, colors: { [string]: string? }, mode: string): number
+-- `moduleId` (stations): only parts tagged with that ModuleId (a module painted on its own)
+function PaintFx.apply(model: Model, colors: { [string]: string? }, mode: string, moduleId: string?): number
 	local changed = 0
 	local pos: ((BasePart) -> number)? = nil
 	local rainbow = false
@@ -69,6 +70,9 @@ function PaintFx.apply(model: Model, colors: { [string]: string? }, mode: string
 			local a, b = Util.color(fx.a), Util.color(fx.b)
 			local tex = if fx.kind == "print" then texture((string.gsub(fx.name, " Print", ""))) else nil
 			for _, d in model:GetDescendants() do
+				if moduleId and d:GetAttribute("ModuleId") ~= moduleId then
+					continue
+				end
 				if d:IsA("BasePart") and d.Transparency < 1 and close(d.Color, base) and ((d.Material == Enum.Material.Neon) == isLight) then
 					local t = where(d)
 					changed += 1
@@ -232,7 +236,7 @@ local FACES = { Enum.NormalId.Top, Enum.NormalId.Bottom, Enum.NormalId.Left, Enu
 -- Pattern overlay (Ryan, Dec 14): shades a pattern over every part painted `mainHex`, so any
 -- color works with any pattern (pink Zebra, green Tiger, blue Multicam...). Plain colors
 -- only; special paints keep their own look. Returns how many parts changed.
-function PaintFx.pattern(model: Model, mainHex: string?, key: string?): number
+function PaintFx.pattern(model: Model, mainHex: string?, key: string?, moduleId: string?): number
 	local p = if type(key) == "string" then Patterns.byKey[key] else nil
 	if not p or type(mainHex) ~= "string" then
 		return 0
@@ -245,6 +249,9 @@ function PaintFx.pattern(model: Model, mainHex: string?, key: string?): number
 	local tile = Patterns.TILE[p.group] or 10
 	local changed = 0
 	for _, d in model:GetDescendants() do
+		if moduleId and d:GetAttribute("ModuleId") ~= moduleId then
+			continue
+		end
 		local match = false
 		if d:IsA("BasePart") and d.Transparency < 1 and d.Material ~= Enum.Material.Neon and not d:FindFirstChild("PatternOverlay") then
 			if d:GetAttribute("PaintMain") == mainHex then

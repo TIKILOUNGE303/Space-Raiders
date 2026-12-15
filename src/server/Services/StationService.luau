@@ -587,6 +587,28 @@ local function build(player: Player, data: any, slot: number): StationInfo
 	local model = Instance.new("Model")
 	model.Name = "Station_" .. player.Name
 	model:SetAttribute("OwnerId", player.UserId)
+	-- every part a module builds is tagged with its id, so painting one module (special paints,
+	-- patterns) only touches that module (Ryan, Dec 15: the armory paint changed the whole base)
+	local tagBefore: { [Instance]: boolean }? = nil
+	local function tagStart()
+		local seen = {}
+		for _, d in model:GetDescendants() do
+			seen[d] = true
+		end
+		tagBefore = seen
+	end
+	local function tagEnd(id: string)
+		local seen = tagBefore
+		tagBefore = nil
+		if not seen then
+			return
+		end
+		for _, d in model:GetDescendants() do
+			if not seen[d] and d:IsA("BasePart") then
+				d:SetAttribute("ModuleId", id)
+			end
+		end
+	end
 
 	-- core deck (top surface at local y = 0)
 	local deck = cylinder(model, cf * CFrame.new(0, -1, 0), 2, DECK_RADIUS * 2, main, Enum.Material.Metal)
@@ -663,6 +685,7 @@ local function build(player: Player, data: any, slot: number): StationInfo
 	local plate: BasePart? = nil
 	local hangarModule = StationConfig.module(st, "hangar")
 	if hangarModule then
+		tagStart()
 		local main, accent, light = modColors(hangarModule)
 		local hcf = padRot(cf, hangarModule.snap)
 		local g = Game.GRID
@@ -784,6 +807,7 @@ local function build(player: Player, data: any, slot: number): StationInfo
 		local repairConsole = console(model, hcf * CFrame.new(-(plateW / 2 + 1.5), 0, -(PAD_DIST + 13)) * CFrame.Angles(0, math.rad(-90), 0), accent, light)
 		prompt(repairConsole, "RepairShip", "Repair Ship", "Repair Bay", player)
 		hologram(repairConsole, "REPAIR", Color3.fromRGB(110, 255, 140))
+		tagEnd("hangar")
 	end
 
 	-- centre pedestals spread round the spire, between the walkways (Ryan, Dec 14: they were
@@ -851,6 +875,7 @@ local function build(player: Player, data: any, slot: number): StationInfo
 	local turrets: { BasePart } = {}
 	for _, m in st.modules do
 		local mm, ma, ml = modColors(m)
+		tagStart()
 		if m.id == "storage" then
 			storageTerminal = buildStorage(model, cf, m, mm, ma, ml, player)
 		elseif m.id == "workshop" then
@@ -862,6 +887,7 @@ local function build(player: Player, data: any, slot: number): StationInfo
 		elseif m.id == "defense" then
 			turrets = buildDefense(model, cf, m, ma, ml)
 		end
+		tagEnd(m.id)
 	end
 
 	-- walkways out to the build pads; an empty pad glows green (step on it to build there),
@@ -980,13 +1006,13 @@ local function build(player: Player, data: any, slot: number): StationInfo
 	pcall(PaintFx.apply, model, { main = st.main, accent = st.accent, light = st.light }, "station")
 	for _, m in st.modules do
 		if type(m.paint) == "table" then
-			pcall(PaintFx.apply, model, { main = m.paint.main, accent = m.paint.accent, light = m.paint.light }, "station")
+			pcall(PaintFx.apply, model, { main = m.paint.main, accent = m.paint.accent, light = m.paint.light }, "station", m.id)
 		end
 	end
 	-- pattern overlays (modules painted on their own first, then the deck's)
 	for _, m in st.modules do
 		if type(m.paint) == "table" and m.paint.pattern then
-			pcall(PaintFx.pattern, model, m.paint.main or st.main, m.paint.pattern)
+			pcall(PaintFx.pattern, model, m.paint.main or st.main, m.paint.pattern, m.id)
 		end
 	end
 	if st.pattern then
