@@ -1183,6 +1183,16 @@ local CITY_STYLES = {
 }
 local CITY_STORY = 12 -- taller rooms (Ryan, Dec 13: insides felt cramped)
 local CITY_SEG = 4
+-- every city building is built at normal size, then grown 20% (Ryan, Dec 15: scale)
+local BUILDING_SCALE = 1.2
+-- props scattered inside buildings (imported art if present, else a plain crate)
+local PROPS = {
+	{ names = { "POI_CrystalCluster" }, size = Vector3.new(3, 3, 3), color = Color3.fromRGB(150, 90, 220) },
+	{ names = { "POI_Ruins_Altar" }, size = Vector3.new(4, 3, 3), color = Color3.fromRGB(120, 140, 120) },
+	{ names = { "POI_FuelTanks" }, size = Vector3.new(4, 4.5, 3), color = Color3.fromRGB(90, 96, 104) },
+	{ names = { "Crate_S" }, size = Vector3.new(3, 2.4, 3), color = Color3.fromRGB(66, 74, 86) },
+	{ names = { "Crate_M" }, size = Vector3.new(3.6, 3, 3.6), color = Color3.fromRGB(66, 74, 86) },
+}
 local ART_WALL_H = 10 -- height of the imported city kit's wall and corner pieces
 
 -- One wall piece (4 wide, 10 tall, 1 thick) at `cf` (its -Z faces outside). kind = "wall",
@@ -1348,6 +1358,32 @@ local function cityBuilding(parent: Instance, bcf: CFrame, w: number, d: number,
 			end
 		end
 	end
+	-- a few props inside (Ryan, Dec 15): imported alien pieces, crates, tanks. 0-2 per floor,
+	-- front half of the room (ramps are at the back), never on a chest spot. Few parts: phones.
+	do
+		local floors = if warehouse then 1 else stories
+		for s = 0, floors - 1 do
+			local n = if o.simple then (if rng:NextNumber() < 0.5 then 1 else 0) else rng:NextInteger(0, 2)
+			for _ = 1, n do
+				local pick = PROPS[rng:NextInteger(1, #PROPS)]
+				if w > pick.size.X + 6 and d > pick.size.Z + 8 then
+					local px = rng:NextNumber(-w / 2 + pick.size.X / 2 + 2, w / 2 - pick.size.X / 2 - 2)
+					local pz = rng:NextNumber(-d / 2 + pick.size.Z / 2 + 2, -2)
+					local pcf = bcf * CFrame.new(px, s * CITY_STORY + pick.size.Y / 2, pz) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
+					local clear = math.abs(px) > 3 or pz < -6 -- keep the front door way open
+					for _, sp in spots do
+						if (sp - pcf.Position).Magnitude < 5 then
+							clear = false
+						end
+					end
+					if clear then
+						local base = part(m, { Name = "Prop", Size = pick.size, CFrame = pcf, Color = pick.color, Material = Enum.Material.Metal })
+						skin(m, pick.names, pcf, pick.size, { base }, pick.color)
+					end
+				end
+			end
+		end
+	end
 	if o.lamp ~= false then
 		local lamp = part(m, { Name = "Lamp", Size = Vector3.new(2, 0.3, 2), CFrame = bcf * CFrame.new(0, CITY_STORY - 1.2, -d / 4), Color = st.light, Material = Enum.Material.Neon, CanCollide = false })
 		local pl = Instance.new("PointLight")
@@ -1357,6 +1393,18 @@ local function cityBuilding(parent: Instance, bcf: CFrame, w: number, d: number,
 		pl.Parent = lamp
 	end
 	m.Parent = parent
+	-- everything 20% bigger (Ryan, Dec 15), grown from the building's ground centre
+	if BUILDING_SCALE ~= 1 then
+		local ok = pcall(function()
+			m.WorldPivot = bcf
+			m:ScaleTo(BUILDING_SCALE)
+		end)
+		if ok then
+			for i, sp in spots do
+				spots[i] = bcf.Position + (sp - bcf.Position) * BUILDING_SCALE
+			end
+		end
+	end
 	return spots
 end
 
@@ -1392,14 +1440,16 @@ local LAYOUTS: { Layout } = {
 	{ name = "Mini Mall", W = 36, D = 20, blocks = { { x = -12, z = 0, w = 12, d = 20, s = 1 }, { x = 0, z = 0, w = 12, d = 20, s = 1 }, { x = 12, z = 0, w = 12, d = 20, s = 1 } } },
 	{ name = "Warehouse Row", W = 56, D = 28, blocks = { { x = -14, z = 0, w = 28, d = 28, s = 1, wh = true }, { x = 14, z = 0, w = 28, d = 28, s = 1, wh = true } } },
 }
--- Everything twice as wide and deep as first built: 4x the room inside (Ryan, Dec 13)
+-- Everything twice as wide and deep as first built: 4x the room inside (Ryan, Dec 13).
+-- Lots and block spots grow another 20% to fit the bigger buildings (BUILDING_SCALE); the
+-- block sizes stay as built (the building model is scaled up afterwards).
 local LAYOUT_SCALE = 2
 for _, L in LAYOUTS do
-	L.W *= LAYOUT_SCALE
-	L.D *= LAYOUT_SCALE
+	L.W *= LAYOUT_SCALE * BUILDING_SCALE
+	L.D *= LAYOUT_SCALE * BUILDING_SCALE
 	for _, b in L.blocks do
-		b.x *= LAYOUT_SCALE
-		b.z *= LAYOUT_SCALE
+		b.x *= LAYOUT_SCALE * BUILDING_SCALE
+		b.z *= LAYOUT_SCALE * BUILDING_SCALE
 		b.w *= LAYOUT_SCALE
 		b.d *= LAYOUT_SCALE
 	end
@@ -1474,7 +1524,7 @@ local function city(parent: Instance, top: Vector3, name: string, style: string,
 	table.insert(POIService.cities, { name = name, pos = top, body = body, planet = planetKey, radius = if big then 180 else 100 })
 end
 
-local CITY_DIAMETER = 200
+local CITY_DIAMETER = 230 -- room for the 20% bigger buildings (Ryan, Dec 15)
 
 -- Cities on a round planet, spread around its top (clear of its landing pad).
 local function planetCities(key: string, names: { string }, style: string, padDiameter: number, guardTier: number, color: Color3, cannonTier: number?, big: boolean?)
@@ -1582,7 +1632,7 @@ local function buildMegaCity(c: any)
 			})
 		end
 	end
-	local AV = 18 -- half the avenue width
+	local AV = 18 * 1.05 -- half the avenue width (5% wider, Ryan Dec 15)
 	road(0, -Lz / 2, 0, Lz / 2, AV * 2)
 	road(0, -Lz / 2 + 5, 0, Lz / 2 - 5, 0.6, st.light, "Lane")
 	-- street lamps along the avenue (glow only, no real lights: cheaper on phones)
@@ -1675,7 +1725,7 @@ local function buildMegaCity(c: any)
 	for z = -Lz / 2 + 110, Lz / 2 - 80, 150 do
 		table.insert(streets, z)
 	end
-	local SW = 10 -- half a cross street's width
+	local SW = 10 * 1.05 -- half a cross street's width (5% wider)
 	local culX = W / 2 - 70
 	for _, zs in streets do
 		for _, sx in { -1, 1 } do
