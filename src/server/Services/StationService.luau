@@ -531,7 +531,7 @@ local function buildDefense(model: Model, cf: CFrame, module: any, accent: Color
 		-- imported turrets come in plain grey: paint them in the module's colours (Ryan, Dec 15)
 		local colors = { main = main or accent, accent = accent, trim = TRIM }
 		if baseArt then
-			local ok, art = pcall(WorldArt.skin, model, baseArt, tcf * CFrame.new(0, 1.25, 0), Vector3.new(3.95, 2.45, 3.95), { post })
+			local ok, art = pcall(WorldArt.skin, model, baseArt, tcf * CFrame.new(0, 1.25, 0), Vector3.new(3.95, 2.45, 3.95), { post }, light)
 			if ok and art then
 				pcall(WorldArt.paint, art, colors)
 			end

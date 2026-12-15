@@ -119,7 +119,7 @@ end
 function DroneUI.init()
 	local gui = Kit.screen("DroneBay", 11)
 	local inner
-	win, inner = Kit.window(gui, "Drone Bay", UDim2.new(0, 520, 0, 420))
+	win, inner = Kit.window(gui, "Drone Bay", UDim2.new(0, 520, 0, 540))
 	-- scrolls on small screens (three drone cards)
 	body = Kit.new("ScrollingFrame", {
 		Size = UDim2.fromScale(1, 1),
