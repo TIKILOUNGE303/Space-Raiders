@@ -1488,7 +1488,11 @@ local function planetCities(key: string, names: { string }, style: string, padDi
 		local x, z = b.pos.X + math.cos(a) * horiz, b.pos.Z + math.sin(a) * horiz
 		-- a planet with a big city: towns sit round the city (spot 1 is its landing pad)
 		local rx, rz = POIService.ringSpot(key, i + 2)
-		if rx and rz then
+		if big and megaOn(key) then
+			-- big towns (15-25 buildings, Ryan Dec 15: Verdan's towns were tiny rings) sit out
+			-- past the big city's ring of places, still on the flattened top
+			x, z = b.pos.X + math.cos(a) * 780, b.pos.Z + math.sin(a) * 780
+		elseif rx and rz then
 			x, z = rx, rz
 		end
 		local top = plateau(folder, b, x, z, D, color, color:Lerp(Color3.new(0, 0, 0), 0.25))
@@ -1508,8 +1512,8 @@ local function buildCities()
 		city(folder, top, name, "MARS", "mars", MARS_BODY, 1)
 	end
 	planetCities("ember", { "Cinder Town", "Lava Gate" }, "EMBER", 170, 2, Color3.fromRGB(110, 60, 40), nil, true)
-	planetCities("frostara", { "Snowcap", "Icehold" }, "FROST", 150, 2, Color3.fromRGB(215, 235, 250))
-	planetCities("verdan", { "Vine Town", "Leafport", "Mossville" }, "VERDAN", 170, 3, Color3.fromRGB(70, 120, 60))
+	planetCities("frostara", { "Snowcap", "Icehold" }, "FROST", 150, 2, Color3.fromRGB(215, 235, 250), nil, true)
+	planetCities("verdan", { "Vine Town", "Leafport", "Mossville" }, "VERDAN", 170, 3, Color3.fromRGB(70, 120, 60), nil, true)
 	planetCities("crystalis", { "Prism City", "Shardhaven" }, "CRYSTAL", 140, 3, Color3.fromRGB(70, 50, 110), 3, true)
 	-- Jovia: floating sky towns above the clouds
 	local b = POIService.BODIES.jovia
