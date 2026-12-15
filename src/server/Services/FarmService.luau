@@ -217,11 +217,28 @@ local function updatePlot(owner: Player, i: number, view: PlotView, entry: any, 
 	end
 end
 
--- Take the first seed from the bag, then the vault.
-local function takeSeed(data: any): string?
+-- Seed kinds you have (bag, Storage Bay, vault): { id -> count }.
+local function seedKinds(data: any): { [string]: number }
+	local out: { [string]: number } = {}
+	local seen: { [any]: boolean } = {}
+	for _, hold in { data.backpack, data.bay, data.vault } do
+		if hold and not seen[hold] then
+			seen[hold] = true
+			for _, e in hold.items do
+				if (Game.Farm.seeds :: any)[e.id] then
+					out[e.id] = (out[e.id] or 0) + e.n
+				end
+			end
+		end
+	end
+	return out
+end
+
+-- Take a seed (of kind `want`, or any) from the bag, then storage.
+local function takeSeed(data: any, want: string?): string?
 	for _, hold in { data.backpack, data.bay or data.vault, data.vault } do
 		for i, e in hold.items do
-			if (Game.Farm.seeds :: any)[e.id] then
+			if (Game.Farm.seeds :: any)[e.id] and (want == nil or e.id == want) then
 				local id = e.id
 				e.n -= 1
 				if e.n <= 0 then
@@ -232,6 +249,28 @@ local function takeSeed(data: any): string?
 		end
 	end
 	return nil
+end
+
+-- Plant seed kind `seedId` in your empty plot `i`.
+function FarmService.plant(owner: Player, i: number, seedId: string): (boolean, string)
+	local data = S.Data.get(owner)
+	if not data then
+		return false, "Still loading..."
+	end
+	data.farm = data.farm or {}
+	local key = tostring(i)
+	if data.farm[key] then
+		return false, "Something is already growing there."
+	end
+	local seed = takeSeed(data, seedId)
+	if not seed then
+		return false, "You don't have that seed any more."
+	end
+	data.farm[key] = { seed = seed, planted = os.time(), secs = growSeconds(seed, StationConfig.tier(data.station, "farm")) }
+	notify(owner, "Planted! Come back when it glows.", "good")
+	S.Data.push(owner)
+	FarmService.refresh(owner)
+	return true, "Planted!"
 end
 
 local function onPlot(owner: Player, i: number, who: Player)
@@ -254,15 +293,26 @@ local function onPlot(owner: Player, i: number, who: Player)
 			return
 		end
 	elseif not entry then
-		local seed = takeSeed(data)
-		if not seed then
-			notify(owner, "You need seeds (from loot crates) in your bag or vault.", "bad")
+		-- more than one kind of seed: let the player pick (Ryan, Dec 15)
+		local kinds = seedKinds(data)
+		local list = {}
+		for id, n in kinds do
+			table.insert(list, { id = id, n = n })
+		end
+		if #list == 0 then
+			notify(owner, "You need seeds (from loot crates) in your bag or storage.", "bad")
 			return
 		end
-		data.farm[key] = { seed = seed, planted = os.time(), secs = growSeconds(seed, StationConfig.tier(data.station, "farm")) }
-		notify(owner, "Planted! Come back when it glows.", "good")
-		S.Data.push(owner)
-		FarmService.refresh(owner)
+		if #list > 1 then
+			table.sort(list, function(a, b)
+				return a.id < b.id
+			end)
+			pcall(function()
+				Remotes.event("OpenUI"):FireClient(owner, "seeds", { plot = i, kinds = list })
+			end)
+			return
+		end
+		FarmService.plant(owner, i, list[1].id)
 		return
 	elseif g < 1 then
 		notify(owner, "Still growing (" .. math.floor(g * 100) .. "%).", "info")
@@ -485,6 +535,20 @@ function FarmService.init(services: any)
 	Players.PlayerRemoving:Connect(function(p)
 		views[p] = nil
 	end)
+	-- the seed picker's answer: only your own plot, and only while you stand near it
+	Remotes.func("PlantSeed").OnServerInvoke = function(player: Player, plot: any, seedId: any)
+		if type(plot) ~= "number" or type(seedId) ~= "string" then
+			return false, "Pick a seed."
+		end
+		local info = S.Station.get(player)
+		local cf = info and info.farmPlots and info.farmPlots[plot]
+		local char = player.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not cf or not hrp or (hrp.Position - cf.Position).Magnitude > 20 then
+			return false, "Walk up to the plot first."
+		end
+		return FarmService.plant(player, plot, seedId)
+	end
 	pcall(function()
 		local acc = 0
 		RunService.Heartbeat:Connect(function(dt: number)

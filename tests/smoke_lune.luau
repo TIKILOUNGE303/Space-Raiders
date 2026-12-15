@@ -533,6 +533,15 @@ do
 	for _, e in data.backpack.items do if e.id == "plant_glowmoss" then got = true end end
 	print("farm: planted, grew, harvested:", got, "plots:", #Station.get(p4).farmPlots)
 	assert(got and data.farm["1"] == nil, "harvest should put the plant in the bag")
+	-- two kinds of seed: tapping the plot asks which; planting the picked one works
+	local other
+	for id in req(Shared.Config.Game).Farm.seeds do if id ~= "seed_glowmoss" then other = id break end end
+	CG.add(data.backpack, 4, other, 1)
+	Farm._onPlot(p4, 2, p4)
+	assert(data.farm["2"] == nil, "two seed kinds: the picker opens instead of planting")
+	local okP = Farm.plant(p4, 2, other)
+	assert(okP and data.farm["2"].seed == other, "the picked seed is planted")
+	print("farm: seed picker planted", other)
 end
 
 -- base drones: upgrade the Cargo Drone, build the Farm Drone, auto-sell only at level 6
