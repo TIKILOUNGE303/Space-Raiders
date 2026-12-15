@@ -224,7 +224,10 @@ function ShipService.destroy(player: Player)
 			table.insert(drops, { id = e.id, n = e.n, data = e.data })
 		end
 		data.cargo.items = {}
-		data.builtShip = false
+		-- only your built ship is lost; losing the free Starter Skiff keeps it (Ryan, Dec 15)
+		if data.activeDesign ~= 0 then
+			data.builtShip = false
+		end
 	end
 	table.insert(drops, ShipService.rollWreckDrop(info.design))
 	local per = 3
@@ -392,11 +395,15 @@ function ShipService.launch(player: Player, slot: number, buyMissing: boolean?):
 		end
 		notify(player, "Built with " .. ShipCost.describe(cost) .. ".", "info")
 	end
-	local builtParts = {}
-	for _, p in design.parts do
-		table.insert(builtParts, { id = p.id })
+	-- remember the ship you built, so taking it out again (after leaving the game, or flying the
+	-- free Starter Skiff for a while) costs nothing until it's destroyed (Ryan, Dec 15)
+	if slot ~= 0 then
+		local builtParts = {}
+		for _, p in design.parts do
+			table.insert(builtParts, { id = p.id })
+		end
+		data.builtShip = builtParts
 	end
-	data.builtShip = builtParts
 	launching[player] = true
 	task.delay(1, function()
 		launching[player] = nil
