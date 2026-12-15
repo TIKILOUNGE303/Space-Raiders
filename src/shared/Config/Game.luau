@@ -259,7 +259,7 @@ end
 -- City vaults (Ryan, Dec 15): every city and town has one locked vault building. A Vault Key
 -- (found in that planet's city chests) opens its door for everyone for `openSeconds`; inside
 -- is one chest from the "vault" loot table that refills after `respawn`.
-Game.Vaults = { keyChance = 0.08, openSeconds = 45, respawn = 900 }
+Game.Vaults = { keyChance = 1 / 40, openSeconds = 45, respawn = 900 }
 
 -- Loot areas: how long until an emptied crate refills, and crystal deposits regrow.
 Game.Areas = {
