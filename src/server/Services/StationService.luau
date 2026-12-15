@@ -501,7 +501,7 @@ local function buildFarm(model: Model, cf: CFrame, module: any, main: Color3, ac
 end
 
 -- Defense turrets around the deck rim. Returns the turret heads.
-local function buildDefense(model: Model, cf: CFrame, module: any, accent: Color3, light: Color3): { BasePart }
+local function buildDefense(model: Model, cf: CFrame, module: any, accent: Color3, light: Color3, main: Color3?): { BasePart }
 	local count = StationConfig.EFFECTS.turrets[math.clamp(module.tier, 1, 5)]
 	local heads = {}
 	for i = 1, count do
@@ -524,11 +524,19 @@ local function buildDefense(model: Model, cf: CFrame, module: any, accent: Color
 		local line = StationConfig.lineOf(module).code
 		local baseArt = WorldArt.pick({ "Turret_Base_" .. line .. "_T" .. tier, "Turret_Base_T" .. tier })
 		local headArt = WorldArt.pick({ "Turret_Head_" .. line .. "_T" .. tier, "Turret_Head_T" .. tier })
+		-- imported turrets come in plain grey: paint them in the module's colours (Ryan, Dec 15)
+		local colors = { main = main or accent, accent = accent, trim = TRIM }
 		if baseArt then
-			pcall(WorldArt.skin, model, baseArt, tcf * CFrame.new(0, 1.25, 0), Vector3.new(3.95, 2.45, 3.95), { post })
+			local ok, art = pcall(WorldArt.skin, model, baseArt, tcf * CFrame.new(0, 1.25, 0), Vector3.new(3.95, 2.45, 3.95), { post })
+			if ok and art then
+				pcall(WorldArt.paint, art, colors)
+			end
 		end
 		if headArt then
-			pcall(WorldArt.skin, model, headArt, head.CFrame * CFrame.new(0, 0, -1.2), Vector3.new(3.65, 2.8, 6.9), { head, barrel, lamp }, light, head)
+			local ok, art = pcall(WorldArt.skin, model, headArt, head.CFrame * CFrame.new(0, 0, -1.2), Vector3.new(3.65, 2.8, 6.9), { head, barrel, lamp }, light, head)
+			if ok and art then
+				pcall(WorldArt.paint, art, colors)
+			end
 		end
 		table.insert(heads, head)
 	end
@@ -885,7 +893,7 @@ local function build(player: Player, data: any, slot: number): StationInfo
 		elseif m.id == "farm" then
 			farmPlots = buildFarm(model, cf, m, mm, ma, ml)
 		elseif m.id == "defense" then
-			turrets = buildDefense(model, cf, m, ma, ml)
+			turrets = buildDefense(model, cf, m, ma, ml, mm)
 		end
 		tagEnd(m.id)
 	end
