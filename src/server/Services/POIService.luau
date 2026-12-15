@@ -1582,11 +1582,51 @@ end
 POIService.cities = {} :: { { name: string, pos: Vector3, body: any?, planet: string, radius: number? } }
 
 -- A city on the ground at `top` (plaza centre). Buildings ring the plaza with doors facing in.
-local function city(parent: Instance, top: Vector3, name: string, style: string, planetKey: string, body: any?, guardTier: number, big: boolean?, squeeze: number?)
+-- Ground height samples under a lot of size w x d at `cf` (its x/z only).
+local function lotSpan(body: any, cf: CFrame, w: number, d: number): (number, number)
+	local hi, lo = -math.huge, math.huge
+	for _, cx in { -0.5, 0, 0.5 } do
+		for _, cz in { -0.5, 0, 0.5 } do
+			local q = cf * Vector3.new(cx * w, 0, cz * d)
+			local y = surfaceY(body, q.X, q.Z)
+			hi, lo = math.max(hi, y), math.min(lo, y)
+		end
+	end
+	return hi, lo
+end
+
+-- A town building that sits right on the planet (Ryan, Dec 15: "one planet unit, no
+-- outcropping"): level, on a ground-coloured foundation just big enough for the slope under
+-- it, with steps up to each door. Returns the levelled lot frame.
+local function seatLot(m: Instance, body: any, cf: CFrame, L: Layout, footing: Color3): CFrame
+	local hi, lo = lotSpan(body, cf, L.W, L.D)
+	local lcf = cf - Vector3.new(0, cf.Position.Y, 0) + Vector3.new(0, hi + 0.3, 0)
+	local fh = hi - lo + 4
+	part(m, { Name = "Foundation", Size = Vector3.new(L.W + 6, fh, L.D + 4), CFrame = lcf * CFrame.new(0, -fh / 2, 0), Color = footing, Material = Enum.Material.Ground })
+	for _, b in L.blocks do
+		local door = lcf * Vector3.new(b.x, 0, b.z - b.d * BUILDING_SCALE / 2)
+		local drop = hi + 0.3 - surfaceY(body, door.X, door.Z)
+		if drop > 1.5 then
+			local run = drop * 2
+			part(m, { ClassName = "WedgePart", Name = "Steps", Size = Vector3.new(8, drop + 1, run), CFrame = lcf * CFrame.new(b.x, -(drop + 1) / 2, b.z - b.d * BUILDING_SCALE / 2 - run / 2), Color = footing, Material = Enum.Material.Concrete })
+		end
+	end
+	return lcf
+end
+
+local function city(parent: Instance, top: Vector3, name: string, style: string, planetKey: string, body: any?, guardTier: number, big: boolean?, squeeze: number?, footing: Color3?)
 	local m = Instance.new("Model")
 	m.Name = "City_" .. name
 	m.Parent = parent
 	local st = CITY_STYLES[style]
+	-- `footing` given: the town hugs the planet (no plateau under it)
+	local hug = footing ~= nil and body ~= nil
+	if hug then
+		local hi, lo = lotSpan(body, CFrame.new(top), 70, 70)
+		top = Vector3.new(top.X, hi, top.Z)
+		local fh = hi - lo + 4
+		part(m, { Name = "PlazaBase", Size = Vector3.new(fh, 74, 74), CFrame = CFrame.new(top - Vector3.new(0, fh / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = footing, Material = Enum.Material.Ground, Shape = Enum.PartType.Cylinder })
+	end
 	local base = CFrame.new(top) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
 	-- plaza: glowing ring and a landing circle for ships
 	part(m, { Name = "Plaza", Size = Vector3.new(0.3, 70, 70), CFrame = base * CFrame.new(0, 0.1, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = st.floor, Material = Enum.Material.Concrete, Shape = Enum.PartType.Cylinder })
@@ -1608,6 +1648,9 @@ local function city(parent: Instance, top: Vector3, name: string, style: string,
 			local a = off + (i - 1) / ring.n * math.pi * 2 + rng:NextNumber(-0.12, 0.12)
 			local L = pickLayout(48, 48) :: Layout
 			local bcf = base * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, -(ring.r + L.D / 2)) * CFrame.Angles(0, math.pi, 0)
+			if hug then
+				bcf = seatLot(m, body, bcf, L, footing :: Color3)
+			end
 			local sp, _, vs = layoutAt(m, bcf, L, style, false, vaultSpots == nil and (ri > 1 or i >= vaultFrom))
 			for _, p2 in sp do
 				table.insert(allSpots, p2)
@@ -1662,8 +1705,13 @@ local function planetCities(key: string, names: { string }, style: string, padDi
 			end
 			x, z = rx, rz
 		end
-		local top = plateau(folder, b, x, z, D, color, color:Lerp(Color3.new(0, 0, 0), 0.25))
-		city(folder, top, name, style, key, b, guardTier, big, if compact then 0.72 else nil)
+		local top = Vector3.new(x, surfaceY(b, x, z), z)
+		local ground = color:Lerp(Color3.new(0, 0, 0), 0.15)
+		if not b.flatTop then
+			top = plateau(folder, b, x, z, D, color, color:Lerp(Color3.new(0, 0, 0), 0.25))
+			ground = nil :: any
+		end
+		city(folder, top, name, style, key, b, guardTier, big, if compact then 0.72 else nil, ground)
 		if cannonTier then
 			table.insert(POIService.cannons, { pos = top + Vector3.new(D / 2 - 10, 0, 0), tier = cannonTier })
 		end
@@ -1675,8 +1723,8 @@ local function buildCities()
 	for i, name in { "Red Rock City", "Dusty Port" } do
 		local rx, rz = POIService.ringSpot("mars", (POIService.marsRing or { 1, 2, 3, 4, 5 })[i + 3])
 		local x: number, z: number = rx or 520 * i, rz or 0
-		local top = mesa(folder, x, z, CITY_DIAMETER, Color3.fromRGB(176, 92, 56))
-		city(folder, top, name, "MARS", "mars", MARS_BODY, 1)
+		-- Mars towns hug the ground too (Ryan, Dec 15: no ledges)
+		city(folder, Vector3.new(x, marsY(x, z), z), name, "MARS", "mars", MARS_BODY, 1, nil, nil, Color3.fromRGB(150, 78, 48))
 	end
 	planetCities("ember", { "Cinder Town", "Lava Gate" }, "EMBER", 170, 2, Color3.fromRGB(110, 60, 40), nil, true)
 	planetCities("frostara", { "Snowcap", "Icehold" }, "FROST", 150, 2, Color3.fromRGB(215, 235, 250), nil, true)
