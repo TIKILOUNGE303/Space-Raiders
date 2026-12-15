@@ -485,7 +485,7 @@ function drawPatternPicker()
 	local mainHex = (design and design.colors.main) or "#3B4654"
 	local base = Util.color(Paints.baseHex(mainHex))
 	local function tile(order: number, key: string?, name: string)
-		local b = Kit.button("", { Size = UDim2.new(0, 120, 0, 92), BackgroundColor3 = base, LayoutOrder = order, Parent = patternGrid }, function()
+		local b = Kit.button("", { Size = UDim2.new(0, 96, 0, 76), BackgroundColor3 = base, LayoutOrder = order, Parent = patternGrid }, function()
 			design.colors.pattern = key
 			rebuildAll()
 			clearGhost()
@@ -1491,7 +1491,11 @@ local function buildUI()
 	end
 	-- Colors and patterns live in their own big pop-up (Ryan, Dec 14: the bottom bar was cramped)
 	local pinner
-	patternWin, pinner = Kit.window(gui, "Paint Your Ship", UDim2.new(0, 640, 0, 470))
+	patternWin, pinner = Kit.window(gui, "Paint Your Ship", UDim2.new(0, 340, 0, 560))
+	-- docked on the right and see-through, so you watch the ship change as you pick (Ryan)
+	patternWin.AnchorPoint = Vector2.new(1, 0)
+	patternWin.Position = UDim2.new(1, -8, 0, 8)
+	patternWin.BackgroundTransparency = 0.35
 	local paintScroll = Kit.new("ScrollingFrame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 8, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = pinner }, {
 		Kit.list(Enum.FillDirection.Vertical, 8),
 	}) :: any
