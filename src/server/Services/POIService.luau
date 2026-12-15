@@ -1633,6 +1633,14 @@ local function hasVault(planet: string, name: string): boolean
 end
 POIService.townBuildings = {} :: { [string]: number }
 POIService.townRadius = {} :: { [string]: number }
+-- A low round pad right on the ground (no plateau): crash sites (Ryan, Dec 15: no ledges)
+local function groundPad(parent: Instance, body: any, x: number, z: number, diameter: number, color: Color3): Vector3
+	local hi, lo = lotSpan(body, CFrame.new(x, 0, z), diameter * 0.8, diameter * 0.8)
+	local fh = hi - lo + 3
+	part(parent, { Name = "CrashPad", Size = Vector3.new(fh, diameter, diameter), CFrame = CFrame.new(x, hi - fh / 2 + 0.5, z) * CFrame.Angles(0, 0, math.rad(90)), Color = color, Material = Enum.Material.Ground, Shape = Enum.PartType.Cylinder })
+	return Vector3.new(x, hi + 0.5, z)
+end
+
 local function city(parent: Instance, top: Vector3, name: string, style: string, planetKey: string, body: any?, guardTier: number, big: boolean?, squeeze: number?, footing: Color3?)
 	local m = Instance.new("Model")
 	m.Name = "City_" .. name
@@ -1770,8 +1778,17 @@ local function planetCities(key: string, names: { string }, style: string, padDi
 			ground = nil :: any
 		end
 		city(folder, top, name, style, key, b, guardTier, big, if compact then 0.72 else nil, ground)
-		if cannonTier then
-			table.insert(POIService.cannons, { pos = top + Vector3.new(D / 2 - 10, 0, 0), tier = cannonTier })
+		-- planets without a big city: their cannons stand round the towns (Game.PlanetCannons)
+		local pc = Game.PlanetCannons[key]
+		if pc and not onMega then
+			local total = rng:NextInteger(pc.min, pc.max)
+			local n = math.floor(total / #names) + (if i <= total % #names then 1 else 0)
+			local rr = (POIService.townRadius[name] or D / 2) + 14
+			for k = 1, n do
+				local ca = k / n * math.pi * 2 + rng:NextNumber(-0.3, 0.3)
+				local cx, cz = top.X + math.cos(ca) * rr, top.Z + math.sin(ca) * rr
+				table.insert(POIService.cannons, { pos = Vector3.new(cx, surfaceY(b, cx, cz), cz), tier = pc.tier })
+			end
 		end
 	end
 end
@@ -1793,6 +1810,7 @@ local function buildCities()
 	local R = b.size / 2
 	local a0 = rng:NextNumber(0, math.pi * 2)
 	local SKY_D = CITY_DIAMETER * 1.9 -- big sky towns (15-25 buildings each, Ryan)
+	local joviaCannons = rng:NextInteger(Game.PlanetCannons.jovia.min, Game.PlanetCannons.jovia.max)
 	for i, name in { "Sky Harbor", "Stormview" } do
 		local a = a0 + (i - 1) * math.pi + math.pi / 3
 		local dir = Vector3.new(math.cos(a) * 0.77, 0.64, math.sin(a) * 0.77).Unit
@@ -1802,7 +1820,14 @@ local function buildCities()
 		local under = part(folder, { Name = "SkyHull", Size = Vector3.new(30, SKY_D * 0.75, SKY_D * 0.75), CFrame = CFrame.new(center - Vector3.new(0, 20, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(160, 150, 140), Material = Enum.Material.Metal, Shape = Enum.PartType.Cylinder })
 		local _ = under
 		city(folder, center, name, "SKY", "jovia", nil, 4, true)
-		table.insert(POIService.cannons, { pos = center + Vector3.new(0, 0, SKY_D / 2 - 10), tier = 3 })
+		-- Jovia has the most and strongest cannons (Game.PlanetCannons), round each sky disc's rim
+		local pc = Game.PlanetCannons.jovia
+		local n = joviaCannons
+		n = math.floor(n / 2) + (if i == 1 then n % 2 else 0)
+		for k = 1, n do
+			local ca = k / n * math.pi * 2 + rng:NextNumber(-0.2, 0.2)
+			table.insert(POIService.cannons, { pos = center + Vector3.new(math.cos(ca), 0, math.sin(ca)) * (SKY_D / 2 - 10), tier = pc.tier })
+		end
 	end
 end
 
@@ -2067,13 +2092,14 @@ local function buildMegaCity(c: any)
 		end
 	end
 	-- defense cannons round the edges shoot ships flying in (higher-level cities only)
-	local cn = c.cannons
+	local pc = Game.PlanetCannons[c.planet]
+	local cn = if pc then { tier = pc.tier, count = rng:NextInteger(pc.min, pc.max) } elseif c.planet == "mars" then nil else c.cannons
 	if cn then
 		-- up on rooftops so they can see ships coming (Ryan, Dec 13: they never fired)
 		-- a destroyed cannon comes back on a random rooftop, sometimes two (Ryan, Dec 13)
-		local pool = { spots = table.clone(roofTops), used = {}, alive = 0, max = cn.count + 2 }
-		-- a random number each server, around the city's usual count (Ryan: random keeps it fresh)
-		for _ = 1, if cn.count > 0 then rng:NextInteger(math.max(1, cn.count - 1), cn.count + 1) else 0 do
+		local pool = { spots = table.clone(roofTops), used = {}, alive = 0, max = if pc then pc.max else cn.count + 2 }
+		-- a random number each server (Ryan: random keeps it fresh)
+		for _ = 1, cn.count do
 			if #roofTops == 0 then
 				break
 			end
@@ -2139,14 +2165,23 @@ function POIService.startCrash(at: Vector3?): Model?
 				break
 			end
 		end
-		top = mesa(site, x, z, 80, Color3.fromRGB(120, 56, 36))
+		top = groundPad(site, MARS_BODY, x, z, 80, Color3.fromRGB(150, 78, 48))
 	elseif nearCity then
 		local c = nearCity :: any
-		local a = rng:NextNumber(0, math.pi * 2)
 		local far = (c.radius or 0) + 125
-		local spot = c.pos + Vector3.new(math.cos(a) * far, 0, math.sin(a) * far)
+		-- the side of the city nearest the planet's middle, so the wreck lands on the flat top
+		local spot = c.pos
+		local bestR = math.huge
+		for _ = 1, 12 do
+			local a = rng:NextNumber(0, math.pi * 2)
+			local s2 = c.pos + Vector3.new(math.cos(a) * far, 0, math.sin(a) * far)
+			local rr = if c.body then Vector2.new(s2.X - c.body.pos.X, s2.Z - c.body.pos.Z).Magnitude else 0
+			if rr < bestR then
+				spot, bestR = s2, rr
+			end
+		end
 		if c.body then
-			top = plateau(site, c.body, spot.X, spot.Z, 80, Color3.fromRGB(120, 56, 36))
+			top = groundPad(site, c.body, spot.X, spot.Z, 80, Color3.fromRGB(120, 72, 52))
 		else
 			top = slab(site, spot + Vector3.new(0, -8, 0), 70)
 		end

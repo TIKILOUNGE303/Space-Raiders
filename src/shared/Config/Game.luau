@@ -134,6 +134,16 @@ Game.Planets = {
 -- main planets, never out in space). Level lock and loot odds come from the planet.
 -- The city covers the middle of the planet top; the planet's other places sit round it.
 -- size = width (x) and length (z); cannons = defense cannons that shoot incoming ships.
+-- Defense cannons per planet (Ryan, Dec 15): a few weak ones on Mars, scaling up to the most
+-- and strongest on Jovia, the hardest planet. Mars has none. Each server rolls a random count.
+Game.PlanetCannons = {
+	ember = { tier = 1, min = 2, max = 4 },
+	frostara = { tier = 2, min = 3, max = 6 },
+	verdan = { tier = 3, min = 3, max = 8 },
+	crystalis = { tier = 3, min = 4, max = 9 },
+	jovia = { tier = 4, min = 4, max = 10 },
+} :: { [string]: { tier: number, min: number, max: number } }
+
 Game.MegaCities = {
 	{ key = "neoharbor", name = "Neo Harbor", planet = "mars", size = { 640, 800 }, style = "MARS", ground = "#8C5A41", guardTier = 1, cannons = { tier = 1, count = 0 } },
 	{ key = "ironbay", name = "Iron Bay", planet = "frostara", size = { 640, 800 }, style = "FROST", ground = "#B4C8D7", guardTier = 2, cannons = { tier = 2, count = 4 } },
@@ -325,10 +335,10 @@ Game.Drones = {
 	shipRange = 90, -- shoots piloted ships this close
 	shipMinTier = 3,
 	-- city defense cannons (Ryan, Dec 13): sit still and shoot piloted ships coming in
-	cannonHealth = { 200, 400, 650 },
-	cannonDamage = { 8, 14, 20 },
+	cannonHealth = { 200, 400, 650, 900 },
+	cannonDamage = { 8, 14, 20, 26 },
 	missChance = 0.25, -- drone and cannon shots that miss (Ryan, Dec 14)
-	cannonRange = { 300, 400, 500 },
+	cannonRange = { 300, 400, 500, 600 },
 	cannonInterval = 1.6,
 	cannonRespawn = 900, -- 15-20 min (Ryan) -- only drones this tier and up shoot ships (lower tiers: players on foot only)
 	-- melee drones: fly right at players on foot and bump them (fight back with the sword!)
