@@ -54,9 +54,9 @@ local patrols: { Patrol } = {}
 local PATROL_SPEED = 5 -- studs per second: a slow walk round the city
 local clock = 0
 
-local TIER_COLOR = { Color3.fromRGB(255, 70, 70), Color3.fromRGB(255, 150, 40), Color3.fromRGB(200, 80, 255) }
-local NAMES = { "Scout Drone", "Guard Drone", "Elite Drone" }
-local MELEE_NAMES = { "Bumper Drone", "Spike Drone", "Saw Drone" }
+local TIER_COLOR = { Color3.fromRGB(255, 70, 70), Color3.fromRGB(255, 150, 40), Color3.fromRGB(200, 80, 255), Color3.fromRGB(255, 200, 60) }
+local NAMES = { "Scout Drone", "Guard Drone", "Elite Drone", "Storm Drone" }
+local MELEE_NAMES = { "Bumper Drone", "Spike Drone", "Saw Drone", "Thunder Drone" }
 local guardCount = 0 -- counts guards made, so every Nth one is a melee drone
 
 local function getFolder(): Folder
@@ -149,8 +149,10 @@ local function buildModel(tier: number, kind: string?): (Model, BasePart)
 	local melee = kind == "melee"
 	-- size (Ryan, Dec 15): 5% bigger per tier (T6 = 1.25x T1); bump/melee drones 15% smaller
 	local sc0 = (1 + (tier - 1) * 0.05) * (if melee then 0.85 else 1)
-	local meleeArt = if melee then WorldArt.clone("Drone_Melee_T" .. tier, { size = Vector3.new(4.5, 4.5, 4.5) * sc0, light = glow }) else nil
-	local art = meleeArt or WorldArt.clone("Drone_Guardian_T" .. tier, { size = Vector3.new(4.5, 3.6, 3.6) * sc0, light = glow })
+	-- tier 4 has no art of its own yet: it borrows the tier 3 model with a gold glow
+	local artTier = math.min(tier, 3)
+	local meleeArt = if melee then WorldArt.clone("Drone_Melee_T" .. tier, { size = Vector3.new(4.5, 4.5, 4.5) * sc0, light = glow }) or WorldArt.clone("Drone_Melee_T" .. artTier, { size = Vector3.new(4.5, 4.5, 4.5) * sc0, light = glow }) else nil
+	local art = meleeArt or WorldArt.clone("Drone_Guardian_T" .. tier, { size = Vector3.new(4.5, 3.6, 3.6) * sc0, light = glow }) or WorldArt.clone("Drone_Guardian_T" .. artTier, { size = Vector3.new(4.5, 3.6, 3.6) * sc0, light = glow })
 	if art then
 		local root = art.PrimaryPart :: BasePart
 		-- the eye (_Light) must face the way the drone looks (-Z): imported drones came in
@@ -178,7 +180,7 @@ local function buildModel(tier: number, kind: string?): (Model, BasePart)
 	local m = Instance.new("Model")
 	local sc = sc0
 	local dark = Color3.fromRGB(46, 48, 56)
-	local plate = if tier == 3 then Color3.fromRGB(60, 50, 80) elseif tier == 2 then Color3.fromRGB(90, 80, 70) else Color3.fromRGB(120, 124, 132)
+	local plate = if tier >= 3 then Color3.fromRGB(60, 50, 80) elseif tier == 2 then Color3.fromRGB(90, 80, 70) else Color3.fromRGB(120, 124, 132)
 	local core = piece(m, "Part", Vector3.one * 3 * sc, CFrame.new(), plate, Enum.Material.Metal, Enum.PartType.Ball)
 	core.Name = "Core"
 	core.CanQuery = true
@@ -547,7 +549,7 @@ local function die(d: Drone)
 end
 
 function spawnDrone(home: Vector3, tier: number, respawn: boolean, kind: string?): Drone
-	tier = math.clamp(tier, 1, 3)
+	tier = math.clamp(tier, 1, 4)
 	local k = if kind == "melee" or kind == "cannon" then kind :: string else "gun"
 	local model, root = buildModel(tier, k)
 	local name = if k == "melee" then MELEE_NAMES[tier] elseif k == "cannon" then "Defense Cannon" else NAMES[tier]

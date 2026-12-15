@@ -316,10 +316,11 @@ Game.Raid = {
 
 -- Guardian drones that protect loot places (and crash sites). Index = drone tier 1-3.
 Game.Drones = {
-	health = { 60, 130, 240 },
-	footDamage = { 6, 9, 13 },
-	shipDamage = { 6, 12, 20 },
-	interval = { 1.5, 1.2, 0.9 },
+	-- tier 4 = Jovia only (Ryan, Dec 15: the top planet gets T4 drones)
+	health = { 60, 130, 240, 380 },
+	footDamage = { 6, 9, 13, 17 },
+	shipDamage = { 6, 12, 20, 28 },
+	interval = { 1.5, 1.2, 0.9, 0.8 },
 	range = 60, -- shoots players on foot this close
 	shipRange = 90, -- shoots piloted ships this close
 	shipMinTier = 3,
@@ -332,15 +333,15 @@ Game.Drones = {
 	cannonRespawn = 900, -- 15-20 min (Ryan) -- only drones this tier and up shoot ships (lower tiers: players on foot only)
 	-- melee drones: fly right at players on foot and bump them (fight back with the sword!)
 	meleeEvery = 3, -- every 3rd guard drone is a melee drone
-	meleeDamage = { 10, 15, 22 },
+	meleeDamage = { 10, 15, 22, 28 },
 	meleeInterval = 1.1, -- seconds between bumps
 	meleeReach = 6, -- studs: bump range
 	meleeLeash = 60, -- chases a bit further from home than shooters
-	meleeSpeed = { 3.0, 3.6, 4.2 }, -- how fast they close in (shooters use 1.5)
+	meleeSpeed = { 3.0, 3.6, 4.2, 4.6 }, -- how fast they close in (shooters use 1.5)
 	leash = 45, -- never chases further than this from home
 	respawn = 300, -- guards come back after 5-6 min (Ryan, Dec 13: was 2 min, too fast)
-	xp = { 20, 45, 90 },
-	loot = { "outpost", "cave", "ruins" },
+	xp = { 20, 45, 90, 150 },
+	loot = { "outpost", "cave", "ruins", "skyrig" },
 }
 
 -- Player progression

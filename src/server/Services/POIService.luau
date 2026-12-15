@@ -1095,7 +1095,7 @@ local function buildJovia()
 		local tank = part(m, { Name = "GasTank", Shape = Enum.PartType.Ball, Size = Vector3.one * 9, CFrame = base * CFrame.new(14, 4.5, 8), Color = Color3.fromRGB(235, 160, 70), Material = Enum.Material.Metal })
 		part(m, { Name = "TankGlow", Size = Vector3.new(9.4, 0.6, 9.4), CFrame = tank.CFrame, Color = Color3.fromRGB(255, 200, 90), Material = Enum.Material.Neon, CanCollide = false })
 		areaLoot({ (base * CFrame.new(-14, 0, 8)).Position, (base * CFrame.new(6, 0, -14)).Position, (base * CFrame.new(18, 0, -4)).Position }, m, "skyrig", Game.Areas.outpostRespawn, "Sky Rig Crate")
-		guards(top, 3, 2)
+		guards(top, 4, 2) -- Jovia: tier 4 drones (Ryan, Dec 15)
 	end
 	if first then
 		planetMarker(first :: Vector3, "jovia", Color3.fromRGB(235, 200, 150))
@@ -1695,7 +1695,7 @@ local function buildCities()
 		part(folder, { Name = "SkyRim", Size = Vector3.new(1, SKY_D + 1, SKY_D + 1), CFrame = disc.CFrame * CFrame.new(-2.6, 0, 0), Color = Color3.fromRGB(255, 200, 90), Material = Enum.Material.Neon, Shape = Enum.PartType.Cylinder, CanCollide = false })
 		local under = part(folder, { Name = "SkyHull", Size = Vector3.new(30, SKY_D * 0.75, SKY_D * 0.75), CFrame = CFrame.new(center - Vector3.new(0, 20, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(160, 150, 140), Material = Enum.Material.Metal, Shape = Enum.PartType.Cylinder })
 		local _ = under
-		city(folder, center, name, "SKY", "jovia", nil, 3, true)
+		city(folder, center, name, "SKY", "jovia", nil, 4, true)
 		table.insert(POIService.cannons, { pos = center + Vector3.new(0, 0, SKY_D / 2 - 10), tier = 3 })
 	end
 end
