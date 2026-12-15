@@ -155,7 +155,7 @@ add({
 	w = 2,
 	h = 2,
 	stack = 1,
-	value = 400,
+	value = 652, -- sells for 750 (Ryan, Dec 15)
 	crystals = 8,
 	weight = 1,
 	color = "#FFD34D",
