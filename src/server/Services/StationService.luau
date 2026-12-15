@@ -504,6 +504,10 @@ end
 local function buildDefense(model: Model, cf: CFrame, module: any, accent: Color3, light: Color3, main: Color3?): { BasePart }
 	local count = StationConfig.EFFECTS.turrets[math.clamp(module.tier, 1, 5)]
 	local heads = {}
+	local before: { [Instance]: boolean } = {}
+	for _, d in model:GetDescendants() do
+		before[d] = true
+	end
 	for i = 1, count do
 		local a = 30 + 60 * math.floor((i - 1) * 6 / count) -- between the walkways
 		local tcf = cf * CFrame.Angles(0, -math.rad(a), 0) * CFrame.new(0, 0, -(DECK_RADIUS - 3))
@@ -539,6 +543,12 @@ local function buildDefense(model: Model, cf: CFrame, module: any, accent: Color
 			end
 		end
 		table.insert(heads, head)
+	end
+	-- turrets follow the main base paint, not the Defense module's own paint (Ryan, Dec 15)
+	for _, d in model:GetDescendants() do
+		if not before[d] and d:IsA("BasePart") then
+			d:SetAttribute("BaseColors", true)
+		end
 	end
 	return heads
 end
@@ -612,7 +622,7 @@ local function build(player: Player, data: any, slot: number): StationInfo
 			return
 		end
 		for _, d in model:GetDescendants() do
-			if not seen[d] and d:IsA("BasePart") then
+			if not seen[d] and d:IsA("BasePart") and not d:GetAttribute("BaseColors") then
 				d:SetAttribute("ModuleId", id)
 			end
 		end
@@ -893,7 +903,7 @@ local function build(player: Player, data: any, slot: number): StationInfo
 		elseif m.id == "farm" then
 			farmPlots = buildFarm(model, cf, m, mm, ma, ml)
 		elseif m.id == "defense" then
-			turrets = buildDefense(model, cf, m, ma, ml, mm)
+			turrets = buildDefense(model, cf, m, accent, light, main) -- turrets wear the main base colours (Ryan)
 		end
 		tagEnd(m.id)
 	end
