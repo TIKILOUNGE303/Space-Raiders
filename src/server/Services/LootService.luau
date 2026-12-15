@@ -98,6 +98,10 @@ local function rollContents(tableName: string?, pos: Vector3?): { Content }
 		total += l.weight
 	end
 	local out: { Content } = {}
+	-- city chests sometimes hold a Vault Key (Ryan, Dec 15)
+	if tableName == "city" and rng:NextNumber() < Game.Vaults.keyChance then
+		table.insert(out, { id = "vault_key", n = 1 })
+	end
 	local gotBlueprint = false
 	local rolls = rng:NextInteger(lt.rolls[1], lt.rolls[2]) + (if rng:NextNumber() < zone then 1 else 0)
 	for _ = 1, rolls do

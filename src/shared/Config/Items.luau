@@ -265,6 +265,23 @@ add({
 	vaultable = true,
 })
 
+-- Vault Key (Ryan, Dec 15): found in city chests; opens one locked vault building in any
+-- city or town (it's used up). The vault holds a much better chest.
+add({
+	id = "vault_key",
+	name = "Vault Key",
+	category = "key",
+	tier = 4,
+	w = 1,
+	h = 1,
+	stack = 5,
+	value = 60,
+	crystals = 0,
+	weight = 0.1,
+	color = "#FFC233",
+	vaultable = true,
+})
+
 -- Coins found in loot boxes (Ryan, Dec 14): a gold stack you can see in the box.
 -- Moving it into your bag, ship or vault turns it into real coins.
 add({
@@ -366,6 +383,19 @@ Items.LOOT_TABLES = {
 		{ id = "blueprint", weight = 2, min = 1, max = 1 },
 		{ id = "paint_can", weight = 3, min = 1, max = 1 },
 		{ id = "bp_chip", weight = 1, min = 1, max = 1 },
+	} :: { LootEntry }) },
+	-- city vaults (opened with a Vault Key): more and better loot
+	vault = { rolls = { 4, 6 }, list = ({
+		{ id = "metal_2", weight = 8, min = 2, max = 4 },
+		{ id = "cogs_2", weight = 8, min = 2, max = 4 },
+		{ id = "wires_2", weight = 8, min = 2, max = 4 },
+		{ id = "fuel_2", weight = 6, min = 1, max = 3 },
+		{ id = "glass_2", weight = 5, min = 1, max = 2 },
+		{ id = "part", weight = 9, min = 1, max = 1, tiers = { 2, 4 } },
+		{ id = "blueprint", weight = 6, min = 1, max = 1 },
+		{ id = "paint_can", weight = 5, min = 1, max = 1 },
+		{ id = "crystal_shard", weight = 4, min = 1, max = 2 },
+		{ id = "bp_chip", weight = 3, min = 1, max = 1 },
 	} :: { LootEntry }) },
 	-- Verdan's jungle: seeds and plant-y things
 	jungle = { rolls = { 2, 4 }, list = ({

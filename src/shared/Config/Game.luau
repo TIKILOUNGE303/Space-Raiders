@@ -256,6 +256,11 @@ function Game.lootZone(pos: Vector3?): number
 	return math.clamp((d - L.homeRadius) / (L.farRadius - L.homeRadius), 0, 0.6)
 end
 
+-- City vaults (Ryan, Dec 15): every city and town has one locked vault building. A Vault Key
+-- (found in that planet's city chests) opens its door for everyone for `openSeconds`; inside
+-- is one chest from the "vault" loot table that refills after `respawn`.
+Game.Vaults = { keyChance = 0.08, openSeconds = 45, respawn = 900 }
+
 -- Loot areas: how long until an emptied crate refills, and crystal deposits regrow.
 Game.Areas = {
 	-- slow refills, 10-15 minutes (Ryan, Dec 13: don't farm the same 2 chests; go explore)

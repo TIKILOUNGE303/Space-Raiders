@@ -284,6 +284,7 @@ do
 	-- cities: 13 towns, each with buildings and chests on their floors
 	assert(#POI.cities == 16, "13 towns + 3 big cities")
 	print("big city buildings:", POI.megaBuildings)
+	do local vd = 0 for _, d in game.Workspace:GetDescendants() do if d.Name == "VaultDoor" then vd += 1 end end print("vault doors:", vd) assert(vd >= 15, "every city should have a vault") end
 	assert(POI.megaBuildings >= 120, "big cities have lots of buildings")
 	local cityParts = 0
 	for _, d in game.Workspace:GetDescendants() do

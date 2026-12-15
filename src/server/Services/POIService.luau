@@ -1229,7 +1229,74 @@ end
 --   simple     fewer parts (big cities): plain side and back walls, one piece per side
 --   lamp       a light inside (big cities light only some buildings)
 -- Returns chest spots (one per floor, plus the rooftop).
-type BuildOpts = { roof: boolean?, warehouse: boolean?, simple: boolean?, lamp: boolean? }
+type BuildOpts = { roof: boolean?, warehouse: boolean?, simple: boolean?, lamp: boolean?, vault: boolean? }
+
+-- Vault doors (Ryan, Dec 15): a Vault Key from the bag or ship hold opens one for everyone
+-- for a while, then it shuts again.
+local function takeKey(data: any): boolean
+	for _, hold in { data.backpack, data.cargo } do
+		if type(hold) == "table" and type(hold.items) == "table" then
+			for i, e in hold.items do
+				if e.id == "vault_key" then
+					e.n -= 1
+					if e.n <= 0 then
+						table.remove(hold.items, i)
+					end
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+local function vaultDoor(door: BasePart)
+	local pp = Instance.new("ProximityPrompt")
+	pp.ActionText = "Unlock"
+	pp.ObjectText = "Vault (needs a Vault Key)"
+	pp.HoldDuration = 0.6
+	pp.MaxActivationDistance = 10
+	pp.RequiresLineOfSight = false
+	pp.Parent = door
+	local open = false
+	pp.Triggered:Connect(function(player: Player)
+		if open or not S then
+			return
+		end
+		local data = S.Data.get(player)
+		local function say(msg: string, kind: string)
+			pcall(function()
+				Remotes.event("Notify"):FireClient(player, msg, kind)
+			end)
+		end
+		if not data then
+			return
+		end
+		local locked = Game.lockedPlanetAt(door.Position, data.level or 1)
+		if locked then
+			say("Reach level " .. locked.level .. " to open vaults on " .. locked.name .. "!", "bad")
+			return
+		end
+		if not takeKey(data) then
+			say("You need a Vault Key. Look for one in city chests!", "bad")
+			return
+		end
+		open = true
+		pp.Enabled = false
+		door.Transparency = 0.85
+		door.CanCollide = false
+		pcall(S.Data.push, player)
+		say("Vault open! Grab the loot before it shuts.", "good")
+		if S.Drones and S.Drones.alert then
+			pcall(S.Drones.alert, door.Position, player)
+		end
+		task.delay(Game.Vaults.openSeconds, function()
+			open = false
+			door.Transparency = 0
+			door.CanCollide = true
+			pp.Enabled = true
+		end)
+	end)
+end
 local function cityBuilding(parent: Instance, bcf: CFrame, w: number, d: number, stories: number, style: string, opts: BuildOpts?): { Vector3 }
 	local o: BuildOpts = opts or {}
 	local st = CITY_STYLES[style]
@@ -1358,6 +1425,19 @@ local function cityBuilding(parent: Instance, bcf: CFrame, w: number, d: number,
 			end
 		end
 	end
+	-- a vault: windows are solid and a locked door fills the doorway
+	if o.vault then
+		for _, d2 in m:GetDescendants() do
+			if d2:IsA("BasePart") and d2.Name == "WindowPane" then
+				d2.CanCollide = true
+			end
+		end
+		local n = w // CITY_SEG
+		local x = -w / 2 + CITY_SEG / 2 + (n // 2) * CITY_SEG
+		local door = part(m, { Name = "VaultDoor", Size = Vector3.new(CITY_SEG, 9, 1.4), CFrame = bcf * CFrame.new(x, 4.5, -d / 2), Color = Color3.fromRGB(200, 160, 40), Material = Enum.Material.DiamondPlate })
+		part(m, { Name = "VaultLight", Size = Vector3.new(CITY_SEG + 0.4, 0.4, 1.6), CFrame = bcf * CFrame.new(x, 9.2, -d / 2), Color = Color3.fromRGB(255, 70, 70), Material = Enum.Material.Neon, CanCollide = false })
+		vaultDoor(door :: BasePart)
+	end
 	-- a few props inside (Ryan, Dec 15): imported alien pieces, crates, tanks. 0-2 per floor,
 	-- front half of the room (ramps are at the back), never on a chest spot. Few parts: phones.
 	do
@@ -1458,15 +1538,23 @@ POIService.LAYOUTS = LAYOUTS
 
 -- Build one layout on a lot. `lcf` = lot centre (front faces -Z). Returns chest spots and how
 -- many building blocks went up.
-local function layoutAt(parent: Instance, lcf: CFrame, L: Layout, style: string, simple: boolean): ({ Vector3 }, number)
+-- `vault`: make one single-story block a locked vault; its chest spots come back third.
+local function layoutAt(parent: Instance, lcf: CFrame, L: Layout, style: string, simple: boolean, vault: boolean?): ({ Vector3 }, number, { Vector3 }?)
 	local spots = {}
+	local vaultSpots: { Vector3 }? = nil
 	for _, b in L.blocks do
 		local bcf = lcf * CFrame.new(b.x, 0, b.z)
-		for _, sp in cityBuilding(parent, bcf, b.w, b.d, b.s, style, { roof = b.roof, warehouse = b.wh, simple = simple, lamp = not simple or rng:NextNumber() < 0.25 }) do
-			table.insert(spots, sp)
+		local isVault = vault == true and vaultSpots == nil and b.s == 1 and not b.roof and not b.wh
+		local got = cityBuilding(parent, bcf, b.w, b.d, b.s, style, { roof = b.roof, warehouse = b.wh, simple = simple, lamp = not simple or rng:NextNumber() < 0.25, vault = isVault })
+		if isVault then
+			vaultSpots = got
+		else
+			for _, sp in got do
+				table.insert(spots, sp)
+			end
 		end
 	end
-	return spots, #L.blocks
+	return spots, #L.blocks, vaultSpots
 end
 
 -- A random layout that fits in `maxW` x `maxD`.
@@ -1501,6 +1589,8 @@ local function city(parent: Instance, top: Vector3, name: string, style: string,
 	local allSpots: { Vector3 } = {}
 	-- big towns (Ryan, Dec 14: Ember and Crystalis felt small next to Mars) add an outer ring
 	-- Ryan, Dec 14: a planet without a big city gets two towns of 15-25 buildings each
+	local vaultSpots: { Vector3 }? = nil
+	local vaultFrom = rng:NextInteger(1, 4) -- a random building gets the vault
 	local rings: { { n: number, r: number } } = if big then { { n = rng:NextInteger(5, 7), r = 50 }, { n = rng:NextInteger(10, 18), r = 128 } } else { { n = rng:NextInteger(4, 6), r = 50 } }
 	for ri, ring in rings do
 		local off = if ri == 2 then math.pi / ring.n else 0
@@ -1508,14 +1598,20 @@ local function city(parent: Instance, top: Vector3, name: string, style: string,
 			local a = off + (i - 1) / ring.n * math.pi * 2 + rng:NextNumber(-0.12, 0.12)
 			local L = pickLayout(48, 48) :: Layout
 			local bcf = base * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, -(ring.r + L.D / 2)) * CFrame.Angles(0, math.pi, 0)
-			local sp = layoutAt(m, bcf, L, style, false)
+			local sp, _, vs = layoutAt(m, bcf, L, style, false, vaultSpots == nil and (ri > 1 or i >= vaultFrom))
 			for _, p2 in sp do
 				table.insert(allSpots, p2)
+			end
+			if vs and #vs > 0 then
+				vaultSpots = vs
 			end
 		end
 	end
 	-- 5-10 chests in random buildings and floors (a fresh number every refill, Ryan); big towns 10-18
 	areaLoot(allSpots, m, "city", Game.Areas.cityRespawn, name .. " Chest", 6, if big then { 10, 18 } else { 5, 10 })
+	if vaultSpots then
+		areaLoot(vaultSpots, m, "vault", Game.Vaults.respawn, name .. " Vault Chest", 6, { 1, 1 })
+	end
 	marker(top + Vector3.new(0, 4, 0), name, st.light, "poi")
 	guards(top, guardTier, 2, true)
 	if big then
@@ -1667,6 +1763,9 @@ local function buildMegaCity(c: any)
 	end
 	local spots: { Vector3 } = {}
 	local roofTops: { Vector3 } = {} -- plain roofs of tall buildings (cannon spots)
+	-- one locked vault building somewhere in the city (Ryan, Dec 15)
+	local megaVault: { Vector3 }? = nil
+	local vaultAfter = rng:NextInteger(10, 60)
 	local buildings = 0
 	-- a layout on a lot (`lc` in the city's own x/z): level, on a foundation that fills the
 	-- slope underneath
@@ -1686,22 +1785,25 @@ local function buildMegaCity(c: any)
 		part(m, { Name = "Foundation", Size = Vector3.new(L.W + 8, fh, L.D + 4), CFrame = lcf * CFrame.new(0, -fh / 2, 0), Color = footing, Material = Enum.Material.Ground })
 		-- a ramp from the street up to each front door when the slope leaves it high
 		for _, b in L.blocks do
-			local door = lc * Vector3.new(b.x, 0, b.z - b.d / 2)
+			local door = lc * Vector3.new(b.x, 0, b.z - b.d * BUILDING_SCALE / 2)
 			local drop = hi + 0.3 - ground(door.X, door.Z).Y
 			if drop > 1.5 then
 				local run = drop * 2
-				part(m, { ClassName = "WedgePart", Name = "Steps", Size = Vector3.new(8, drop + 1, run), CFrame = lcf * CFrame.new(b.x, -(drop + 1) / 2, b.z - b.d / 2 - run / 2), Color = footing, Material = Enum.Material.Concrete })
+				part(m, { ClassName = "WedgePart", Name = "Steps", Size = Vector3.new(8, drop + 1, run), CFrame = lcf * CFrame.new(b.x, -(drop + 1) / 2, b.z - b.d * BUILDING_SCALE / 2 - run / 2), Color = footing, Material = Enum.Material.Concrete })
 			end
 		end
-		local sp, n = layoutAt(m, lcf, L, c.style, true)
+		local sp, n, vs = layoutAt(m, lcf, L, c.style, true, megaVault == nil and buildings >= vaultAfter)
 		buildings += n
+		if vs and #vs > 0 then
+			megaVault = vs
+		end
 		for _, b in L.blocks do
 			if b.s >= 2 and not b.roof and not b.wh then
-				table.insert(roofTops, (lcf * CFrame.new(b.x, b.s * CITY_STORY + 1, b.z)).Position)
+				table.insert(roofTops, (lcf * CFrame.new(b.x, b.s * CITY_STORY * BUILDING_SCALE + 1, b.z)).Position)
 			end
 			-- tall buildings with a plain roof sometimes get a mast, dish or tanks up top
 			if b.s >= 2 and not b.roof and not b.wh and rng:NextNumber() < 0.35 then
-				roofProp(lcf * CFrame.new(b.x + rng:NextNumber(-b.w / 4, b.w / 4), b.s * CITY_STORY + 1, b.z + rng:NextNumber(-b.d / 4, b.d / 4)) * CFrame.Angles(0, rng:NextNumber(0, 6), 0))
+				roofProp(lcf * CFrame.new(b.x + rng:NextNumber(-b.w / 4, b.w / 4), b.s * CITY_STORY * BUILDING_SCALE + 1, b.z + rng:NextNumber(-b.d / 4, b.d / 4)) * CFrame.Angles(0, rng:NextNumber(0, 6), 0))
 			end
 		end
 		for _, p in sp do
@@ -1802,6 +1904,9 @@ local function buildMegaCity(c: any)
 	end
 	-- 20-45 chests in random spots, a fresh number every refill (Ryan, Dec 13)
 	areaLoot(spots, m, "city", Game.Areas.cityRespawn, c.name .. " Chest", 6, { 20, 45 })
+	if megaVault then
+		areaLoot(megaVault, m, "vault", Game.Vaults.respawn, c.name .. " Vault Chest", 6, { 1, 1 })
+	end
 	-- guards walk the streets close to the ground and slowly patrol the whole city
 	-- (Ryan, Dec 14): a street map of the avenue and every cross street out to its cul-de-sac
 	local nodes, links = {}, {}

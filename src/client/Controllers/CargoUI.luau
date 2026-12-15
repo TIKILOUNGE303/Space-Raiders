@@ -31,7 +31,7 @@ local CELL = 44
 local COLS = 5
 local GRID_W = COLS * CELL + 10
 local VISIBLE_ROWS = 6
-local ICONS = { material = "⚙", seed = "🌱", crystal = "💎", blueprint = "📘", plant = "🌿", part = "🔧", paint = "🎨", pattern = "🦓", coin = "🪙" }
+local ICONS = { material = "⚙", seed = "🌱", crystal = "💎", blueprint = "📘", plant = "🌿", part = "🔧", paint = "🎨", pattern = "🦓", coin = "🪙", key = "🔑" }
 local TITLES = { bag = "Bag (on you)", ship = "Ship Hold", vault = "Vault (safe)", bay = "Storage Bay (raiders can steal)", crate = "Storage Crate", loot = "Loot Box" }
 local COLUMN_ORDER = { "loot", "bag", "ship", "vault", "bay", "crate" }
 local StationConfig = require(Config:WaitForChild("Station"))
