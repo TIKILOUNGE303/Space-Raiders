@@ -1208,8 +1208,12 @@ local function wallPiece(parent: Instance, cf: CFrame, kind: string, style: stri
 		block(0, 3.5)
 		block(8.5, CITY_STORY)
 		-- invisible pane: drones can't see or shoot through windows (Ryan, Dec 14)
-		-- closed glass (Ryan, Dec 15: windows were open holes you could walk through)
-		part(parent, { Name = "WindowPane", Size = Vector3.new(CITY_SEG, 5, 0.3), CFrame = cf * CFrame.new(0, 6, 0), Transparency = 0.55, CanCollide = true, Color = Color3.fromRGB(150, 200, 230), Material = Enum.Material.Glass })
+		-- about 60% open holes you can climb through, the rest closed glass (Ryan, Dec 15)
+		if rng:NextNumber() < 0.6 then
+			part(parent, { Name = "WindowPane", Size = Vector3.new(CITY_SEG, 5, 0.3), CFrame = cf * CFrame.new(0, 6, 0), Transparency = 1, CanCollide = false, Color = st.wall })
+		else
+			part(parent, { Name = "WindowPane", Size = Vector3.new(CITY_SEG, 5, 0.3), CFrame = cf * CFrame.new(0, 6, 0), Transparency = 0.55, CanCollide = true, Color = Color3.fromRGB(150, 200, 230), Material = Enum.Material.Glass })
+		end
 	else
 		block(0, CITY_STORY)
 	end
