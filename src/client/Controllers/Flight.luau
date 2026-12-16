@@ -212,7 +212,7 @@ local function buildTouchPad()
 	})
 	touchPad = pad
 	-- Ryan (Dec 16): joysticks instead of arrow buttons. Right thumb: a round stick for
-	-- thrust (up/down) and turning (left/right). Left thumb: an up/down stick and Exit.
+	-- thrust (up/down) and turning (left/right). Left thumb: UP / DOWN buttons and Exit.
 	local function stick(parent: Instance, size: number, pos: UDim2, anchor: Vector2, vertical: boolean, onMove: (number, number) -> ())
 		local base = Kit.new("Frame", {
 			Size = if vertical then UDim2.new(0, size * 0.55, 0, size) else UDim2.new(0, size, 0, size),
@@ -286,10 +286,38 @@ local function buildTouchPad()
 		BackgroundTransparency = 1,
 		Parent = pad,
 	})
-	-- round like the right one (Ryan); only up/down is used
-	stick(left, S, UDim2.new(0, 0, 1, 0), Vector2.new(0, 1), false, function(_, y)
-		touchInput.lift = y
-	end)
+	-- big UP and DOWN buttons (Ryan, Dec 16: a d-pad is easier than a stick for climbing);
+	-- hold to climb or dive
+	local function liftButton(text: string, dir: number, y: number)
+		local b = Kit.button(text, {
+			Size = UDim2.new(0, S, 0, math.floor(S * 0.46)),
+			Position = UDim2.new(0, 0, 0, y),
+			TextSize = 24,
+			BackgroundColor3 = Color3.fromRGB(20, 50, 75),
+			Parent = left,
+		})
+		local held = false
+		b.InputBegan:Connect(function(input: InputObject)
+			if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+				held = true
+				touchInput.lift = dir
+				b.BackgroundColor3 = Color3.fromRGB(40, 120, 170)
+			end
+		end)
+		b.InputEnded:Connect(function(input: InputObject)
+			if held and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1) then
+				held = false
+				if touchInput.lift == dir then
+					touchInput.lift = 0
+				end
+				b.BackgroundColor3 = Color3.fromRGB(20, 50, 75)
+			end
+		end)
+	end
+	local gap = 6
+	local bh = math.floor(S * 0.46)
+	liftButton("UP", 1, S + 52 - bh * 2 - gap)
+	liftButton("DOWN", -1, S + 52 - bh)
 	Kit.button("Exit", { Size = UDim2.new(0, 94, 0, 44), Position = UDim2.new(0, 0, 0, 0), TextSize = 20, Parent = left }, function()
 		Remotes.event("ExitShip"):FireServer()
 	end)
