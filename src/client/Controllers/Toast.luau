@@ -50,9 +50,10 @@ end
 
 function Toast.init()
 	local gui = Kit.screen("Toasts", 50)
+	gui.IgnoreGuiInset = true -- just under the compass, which now sits in the top bar (Ryan, Dec 16)
 	holder = Kit.new("Frame", {
 		Size = UDim2.new(1, 0, 0, 300),
-		Position = UDim2.new(0, 0, 0, 70),
+		Position = UDim2.new(0, 0, 0, 80),
 		BackgroundTransparency = 1,
 		Parent = gui,
 	}, { Kit.list(Enum.FillDirection.Vertical, 6, Enum.HorizontalAlignment.Center) })
