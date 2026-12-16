@@ -40,7 +40,14 @@ function Sprint.init()
 			Parent = gui,
 		}, function()
 			touchOn = not touchOn
-			btn.BackgroundColor3 = if touchOn then Color3.fromRGB(60, 170, 80) else Color3.fromRGB(30, 70, 40)
+			btn.BackgroundColor3 = if touchOn then Color3.fromRGB(60, 200, 90) else Color3.fromRGB(30, 70, 40)
+			btn.Text = if touchOn then "SPRINT ON" else "SPRINT"
+			local st = btn:FindFirstChildOfClass("UIStroke")
+			if st then -- bright rim while on, so you can tell at a glance
+				st.Color = if touchOn then Color3.fromRGB(180, 255, 190) else Kit.Theme.edge
+				st.Thickness = if touchOn then 3 else 1
+				st.Transparency = if touchOn then 0 else 0.6
+			end
 		end)
 	end
 	RunService.Heartbeat:Connect(function()
