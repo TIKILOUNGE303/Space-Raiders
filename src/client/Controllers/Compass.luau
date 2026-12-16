@@ -183,9 +183,15 @@ local function update()
 			return
 		end
 		for _, other in Players:GetPlayers() do
-			local ohrp = other ~= player and other:GetAttribute("PartyId") == myParty and other.Character and other.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-			if ohrp then
-				table.insert(list, { pos = ohrp.Position, dist = (ohrp.Position - here).Magnitude, event = true, text = "SQUAD " .. other.DisplayName .. " " .. fmtDist((ohrp.Position - here).Magnitude), color = Color3.fromRGB(110, 220, 255) })
+			if other ~= player and other:GetAttribute("PartyId") == myParty then
+				-- their own body when it's near, else the spot the server shares (far away they
+				-- aren't loaded on this device)
+				local ohrp = other.Character and other.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				local pos = if ohrp then ohrp.Position else other:GetAttribute("WorldPos") :: Vector3?
+				if typeof(pos) == "Vector3" then
+					-- name once; the distance is added when it's placed on the bar
+					table.insert(list, { pos = pos, dist = (pos - here).Magnitude, event = true, text = other.DisplayName, color = Color3.fromRGB(110, 220, 255) })
+				end
 			end
 		end
 	end)

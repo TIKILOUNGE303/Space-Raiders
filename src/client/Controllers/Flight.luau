@@ -53,6 +53,9 @@ local function stopPiloting()
 	HUD.setSpeed(nil)
 	if touchPad then
 		touchPad.Visible = false
+		pcall(function()
+			game:GetService("GuiService").TouchControlsEnabled = true
+		end)
 	end
 	firing = false
 	if fireBtn then
@@ -91,6 +94,10 @@ local function startPiloting(seat: Seat)
 	HUD.setHint("W/S thrust · A/D turn · Space/E up · Q down · F leave seat" .. (if guns > 0 then " · Click to fire" else ""))
 	if touchPad then
 		touchPad.Visible = true
+		-- hide Roblox's own walk stick and jump button while flying (our sticks replace them)
+		pcall(function()
+			game:GetService("GuiService").TouchControlsEnabled = false
+		end)
 	end
 	if fireBtn then
 		fireBtn.Visible = guns > 0
@@ -192,39 +199,93 @@ local function buildTouchPad()
 	end
 	local gui = Kit.screen("FlightTouch", 5)
 	local pad = Kit.new("Frame", {
-		Size = UDim2.new(0, 260, 0, 180),
-		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -20, 1, -90),
+		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		Visible = false,
 		Parent = gui,
 	})
 	touchPad = pad
-	local function hold(text: string, pos: UDim2, field: string, value: number)
-		local b = Kit.button(text, { Size = UDim2.new(0, 70, 0, 52), Position = pos, TextSize = 22, Parent = pad })
-		b.InputBegan:Connect(function(input)
-			if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
-				(touchInput :: any)[field] = value
+	-- Ryan (Dec 16): joysticks instead of arrow buttons. Right thumb: a round stick for
+	-- thrust (up/down) and turning (left/right). Left thumb: an up/down stick and Exit.
+	local function stick(parent: Instance, size: number, pos: UDim2, anchor: Vector2, vertical: boolean, onMove: (number, number) -> ())
+		local base = Kit.new("Frame", {
+			Size = if vertical then UDim2.new(0, size * 0.55, 0, size) else UDim2.new(0, size, 0, size),
+			AnchorPoint = anchor,
+			Position = pos,
+			BackgroundColor3 = Color3.fromRGB(20, 30, 50),
+			BackgroundTransparency = 0.45,
+			Active = true,
+			Parent = parent,
+		}, { Kit.corner(if vertical then size else size), Kit.stroke(Color3.fromRGB(120, 210, 255), 2, 0.3) })
+		local knob = Kit.new("Frame", {
+			Size = UDim2.new(0, size * 0.42, 0, size * 0.42),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			BackgroundColor3 = Color3.fromRGB(120, 210, 255),
+			BackgroundTransparency = 0.15,
+			Parent = base,
+		}, { Kit.corner(size) })
+		local active: InputObject? = nil
+		local function update(p: Vector3)
+			local c = base.AbsolutePosition + base.AbsoluteSize / 2
+			local half = base.AbsoluteSize / 2
+			local dx = if vertical then 0 else math.clamp((p.X - c.X) / half.X, -1, 1)
+			local dy = math.clamp((p.Y - c.Y) / half.Y, -1, 1)
+			local m = math.sqrt(dx * dx + dy * dy)
+			if m > 1 then
+				dx, dy = dx / m, dy / m
+			end
+			knob.Position = UDim2.fromScale(0.5 + dx * 0.3, 0.5 + dy * (if vertical then 0.36 else 0.3))
+			-- a small dead zone so a resting thumb doesn't drift
+			local function dz(v: number): number
+				return if math.abs(v) < 0.15 then 0 else v
+			end
+			onMove(dz(dx), dz(-dy))
+		end
+		base.InputBegan:Connect(function(input)
+			if active == nil and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1) then
+				active = input
+				update(input.Position)
 			end
 		end)
-		b.InputEnded:Connect(function()
-			(touchInput :: any)[field] = 0
+		UserInputService.InputChanged:Connect(function(input)
+			if active and ((input :: any) == active or (input.UserInputType == Enum.UserInputType.MouseMovement and active.UserInputType == Enum.UserInputType.MouseButton1)) then
+				update(input.Position)
+			end
 		end)
+		UserInputService.InputEnded:Connect(function(input)
+			if active and ((input :: any) == active or (input.UserInputType == Enum.UserInputType.MouseButton1 and active.UserInputType == Enum.UserInputType.MouseButton1)) then
+				active = nil
+				knob.Position = UDim2.fromScale(0.5, 0.5)
+				onMove(0, 0)
+			end
+		end)
+		return base
 	end
-	hold("▲", UDim2.new(0, 95, 0, 0), "throttle", 1)
-	hold("▼", UDim2.new(0, 95, 0, 120), "throttle", -1)
-	hold("◀", UDim2.new(0, 10, 0, 60), "turn", 1)
-	hold("▶", UDim2.new(0, 180, 0, 60), "turn", -1)
-	hold("Up", UDim2.new(0, -80, 0, 0), "lift", 1)
-	hold("Dn", UDim2.new(0, -80, 0, 60), "lift", -1)
-	Kit.button("Exit", { Size = UDim2.new(0, 70, 0, 44), Position = UDim2.new(0, -80, 0, 124), Parent = pad }, function()
+	-- right thumb: fly stick
+	stick(pad, 170, UDim2.new(1, -30, 1, -40), Vector2.new(1, 1), false, function(x, y)
+		touchInput.throttle = y
+		touchInput.turn = -x
+	end)
+	-- left thumb: up/down stick and Exit
+	local left = Kit.new("Frame", {
+		Size = UDim2.new(0, 120, 0, 240),
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 24, 1, -40),
+		BackgroundTransparency = 1,
+		Parent = pad,
+	})
+	stick(left, 170, UDim2.new(0, 0, 1, 0), Vector2.new(0, 1), true, function(_, y)
+		touchInput.lift = y
+	end)
+	Kit.button("Exit", { Size = UDim2.new(0, 94, 0, 44), Position = UDim2.new(0, 0, 0, 0), TextSize = 20, Parent = left }, function()
 		Remotes.event("ExitShip"):FireServer()
 	end)
 	-- big FIRE button on the left thumb side (hold to keep firing; aim assist helps)
 	local fb = Kit.button("FIRE", {
-		Size = UDim2.new(0, 120, 0, 120),
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 30, 1, -150),
+		Size = UDim2.new(0, 110, 0, 110),
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -60, 1, -230), -- above the fly stick (left thumb has up/down now)
 		TextSize = 28,
 		BackgroundColor3 = Color3.fromRGB(140, 30, 45),
 		Visible = false,

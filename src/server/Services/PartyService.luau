@@ -188,6 +188,21 @@ actions.state = function(p)
 end
 
 function PartyService.init(_services: any)
+	-- Squad mates far away can be streamed out on your device, so their spot is shared as an
+	-- attribute (Ryan, Dec 16: friends must show on the compass out to 2k+).
+	task.spawn(function()
+		while true do
+			task.wait(0.5)
+			for _, p in Players:GetPlayers() do
+				if p:GetAttribute("PartyId") ~= nil then
+					local hrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+					if hrp then
+						p:SetAttribute("WorldPos", hrp.Position)
+					end
+				end
+			end
+		end
+	end)
 	pcall(function()
 		Remotes.func("PartyAction").OnServerInvoke = function(player: Player, action: any, a: any)
 			if type(action) ~= "string" or not actions[action] then
