@@ -33,12 +33,12 @@ function Sprint.init()
 		local small = cam ~= nil and cam.ViewportSize.Y < 500
 		local btn: TextButton
 		btn = Kit.button("SPRINT", {
-			Size = if small then UDim2.new(0, 84, 0, 44) else UDim2.new(0, 96, 0, 56),
+			Size = if small then UDim2.new(0, 72, 0, 42) else UDim2.new(0, 96, 0, 56), -- 25% smaller on phones (Ryan)
 			AnchorPoint = Vector2.new(1, 1),
 			-- stacked above BOOST (the bottom middle is the tool bar); on small phones a bit lower
 			-- and further right, between BOOST and the jump button (Ryan's iPhone check, Dec 16)
 			Position = if small then UDim2.new(1, -150, 1, -104) else UDim2.new(1, -190, 1, -116),
-			TextSize = 18,
+			TextSize = if small then 15 else 18,
 			BackgroundColor3 = Color3.fromRGB(30, 70, 40),
 			Parent = gui,
 		}, function()
