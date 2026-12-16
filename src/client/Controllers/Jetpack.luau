@@ -98,8 +98,10 @@ function Jetpack.init()
 	bar = Kit.bar("Booster", barFrame)
 	if UserInputService.TouchEnabled then
 		-- touch screens: jump with the normal jump button, then hold BOOST
+		local cam = workspace.CurrentCamera
+		local small = cam ~= nil and cam.ViewportSize.Y < 500
 		local boostBtn = Kit.button("BOOST", {
-			Size = UDim2.new(0, 96, 0, 96),
+			Size = if small then UDim2.new(0, 82, 0, 82) else UDim2.new(0, 96, 0, 96), -- 15% smaller on phones (Ryan)
 			AnchorPoint = Vector2.new(1, 1),
 			Position = UDim2.new(1, -190, 1, -12), -- bottom row, left of the jump button (Ryan, Dec 16)
 			TextSize = 20,
