@@ -399,8 +399,10 @@ end
 
 -- Sell one stack from any grid (at your station).
 actions.sellItem = function(player, data, cname, index)
-	if not atStorage(player) then
-		return false, "Sell at your station's storage bay."
+	-- at the storage terminal, or right from one of your own storage crates (Ryan, Dec 16;
+	-- container() checks you're standing at that crate)
+	if cname ~= "crate" and not atStorage(player) then
+		return false, "Sell at your station's storage bay or a storage crate."
 	end
 	local hold, _, why = container(player, data, cname)
 	if not hold then

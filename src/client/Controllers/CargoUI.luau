@@ -713,10 +713,29 @@ local function drawInfo(d: any, visible: { [string]: boolean })
 				end
 			end)
 		end
-		if storageMode and (def.value > 0 or def.crystals > 0) then
-			btn("Sell", 16, function()
+		-- sell at the storage terminal, or straight from one of your storage crates (Ryan, Dec 16).
+		-- Two taps: the first asks "Tap again to sell", so nobody sells by accident.
+		if (storageMode or s.kind == "crate") and (def.value > 0 or def.crystals > 0) then
+			local price = Items.sellPrice(def) * (e.n or 1)
+			local armed = false
+			local sellBtn: TextButton
+			sellBtn = Kit.button("Sell for " .. Util.formatNumber(price) .. " coins", { Size = UDim2.new(1, 0, 0, 44), TextSize = 15, LayoutOrder = 16, BackgroundColor3 = Color3.fromRGB(60, 50, 14), Parent = infoFrame }, function()
+				if not armed then
+					armed = true
+					sellBtn.Text = "Tap again to sell"
+					sellBtn.BackgroundColor3 = Color3.fromRGB(150, 110, 20)
+					task.delay(3, function()
+						if armed and sellBtn.Parent then
+							armed = false
+							sellBtn.Text = "Sell for " .. Util.formatNumber(price) .. " coins"
+							sellBtn.BackgroundColor3 = Color3.fromRGB(60, 50, 14)
+						end
+					end)
+					return
+				end
+				armed = false
 				act("sellItem", s.kind, s.index)
-			end, Color3.fromRGB(60, 50, 14))
+			end)
 		end
 		if s.kind ~= "vault" then
 			btn("Drop", 17, function()
