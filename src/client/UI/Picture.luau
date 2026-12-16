@@ -61,16 +61,19 @@ function Picture.tile(names: { string }, parent: GuiObject, o: Opts): Frame
 		end
 		model:Destroy()
 	end
-	-- one word per line, so small tiles never split a word ("Comma/nd")
-	Kit.label((string.gsub(o.label, " ", "\n")), {
+	-- one word per line at a fixed size, so small tiles never split a word ("Comma/nd");
+	-- NoFit: auto-scaled text wraps inside words here
+	local cap = Kit.label((string.gsub(o.label, " ", "\n")), {
 		Size = UDim2.new(1, -6, 1, -6),
 		Position = UDim2.new(0, 3, 0, 3),
 		TextWrapped = false,
-		TextSize = 13,
+		TextSize = 11,
 		Font = Kit.Theme.bold,
 		TextColor3 = o.glow,
-		Parent = tile,
+		TextXAlignment = Enum.TextXAlignment.Center,
 	})
+	cap:SetAttribute("NoFit", true)
+	cap.Parent = tile
 	return tile
 end
 
