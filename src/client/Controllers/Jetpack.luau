@@ -36,9 +36,8 @@ local function setFlames(character: Model, on: boolean)
 		return
 	end
 	for _, d in pack:GetDescendants() do
-		if d:IsA("BasePart") and d.Name == "Flame" then
-			d.LocalTransparencyModifier = if on then 0 else 1
-			d.Transparency = if on then 0.15 else 1
+		if d:IsA("ParticleEmitter") and d.Parent and d.Parent.Name == "Flame" then
+			d.Enabled = on -- smoke stream + nozzle glow (the flame part itself stays hidden)
 		end
 	end
 end

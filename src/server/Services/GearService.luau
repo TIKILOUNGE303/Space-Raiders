@@ -230,6 +230,41 @@ function GearService.attachPack(player: Player, character: Model)
 		piece("Nozzle", Vector3.new(0.4, 0.5, 0.5) * s, back * CFrame.new(sx * s, -1.05 * s, 0.25) * up, dark, Enum.Material.Metal, Enum.PartType.Cylinder)
 		local flame = piece("Flame", Vector3.new(1.2 + tier * 0.15, 0.4, 0.4), back * CFrame.new(sx * s, -1.8 * s - tier * 0.07, 0.25) * up, glow:Lerp(Color3.fromRGB(255, 160, 60), 0.5), Enum.Material.Neon, Enum.PartType.Cylinder)
 		flame.Transparency = 1
+		-- exhaust is a stream of smoke with a warm glow at the nozzle (Ryan, Dec 16: the
+		-- neon cylinder looked like a white tube). The part stays invisible; Jetpack.luau
+		-- switches these emitters on while you boost. Small and subtle (Ryan: "nothing crazy"), low rates for phones.
+		local hot = glow:Lerp(Color3.fromRGB(255, 150, 50), 0.6)
+		local fire = Instance.new("ParticleEmitter")
+		fire.Name = "ExhaustGlow"
+		fire.Texture = "rbxasset://textures/particles/fire_main.dds"
+		fire.EmissionDirection = Enum.NormalId.Left -- the flame's -X points down out of the nozzle
+		fire.Color = ColorSequence.new(hot)
+		fire.LightEmission = 1
+		fire.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0.05) })
+		fire.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
+		fire.Lifetime = NumberRange.new(0.12, 0.2)
+		fire.Rate = 20
+		fire.Speed = NumberRange.new(7, 9)
+		fire.SpreadAngle = Vector2.new(6, 6)
+		fire.Enabled = false
+		fire.Parent = flame
+		local smoke = Instance.new("ParticleEmitter")
+		smoke.Name = "ExhaustSmoke"
+		smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		smoke.EmissionDirection = Enum.NormalId.Left
+		smoke.Color = ColorSequence.new(Color3.fromRGB(215, 215, 220):Lerp(glow, 0.15), Color3.fromRGB(150, 150, 158))
+		smoke.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 0.8 + tier * 0.05) })
+		smoke.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 1) })
+		smoke.Lifetime = NumberRange.new(0.45, 0.7)
+		smoke.Rate = 10
+		smoke.Speed = NumberRange.new(5, 8)
+		smoke.Drag = 2.5
+		smoke.Acceleration = Vector3.new(0, 1.5, 0) -- puffs slow down and drift a little
+		smoke.RotSpeed = NumberRange.new(-60, 60)
+		smoke.Rotation = NumberRange.new(0, 360)
+		smoke.SpreadAngle = Vector2.new(5, 5)
+		smoke.Enabled = false
+		smoke.Parent = flame
 		if tier >= 3 then
 			-- little stabilizer wings
 			piece("Wing", Vector3.new(0.15, 0.9, 0.9 + (tier - 3) * 0.2), back * CFrame.new(sx * (1.05 + tier * 0.05), 0.2, 0.1) * CFrame.Angles(0, 0, math.rad(sx * 20)), bodyColor, Enum.Material.Metal)
