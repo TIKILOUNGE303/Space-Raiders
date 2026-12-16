@@ -53,6 +53,9 @@ local function stopPiloting()
 	HUD.setSpeed(nil)
 	if touchPad then
 		touchPad.Visible = false
+		if HUD.setFlying then
+			pcall(HUD.setFlying :: any, false)
+		end
 		pcall(function()
 			game:GetService("GuiService").TouchControlsEnabled = true
 		end)
@@ -94,6 +97,9 @@ local function startPiloting(seat: Seat)
 	HUD.setHint("W/S thrust · A/D turn · Space/E up · Q down · F leave seat" .. (if guns > 0 then " · Click to fire" else ""))
 	if touchPad then
 		touchPad.Visible = true
+		if HUD.setFlying then
+			pcall(HUD.setFlying :: any, true)
+		end
 		-- hide Roblox's own walk stick and jump button while flying (our sticks replace them)
 		pcall(function()
 			game:GetService("GuiService").TouchControlsEnabled = false
@@ -263,19 +269,20 @@ local function buildTouchPad()
 		return base
 	end
 	-- right thumb: fly stick
-	stick(pad, 170, UDim2.new(1, -30, 1, -40), Vector2.new(1, 1), false, function(x, y)
+	stick(pad, 150, UDim2.new(1, -24, 1, -24), Vector2.new(1, 1), false, function(x, y)
 		touchInput.throttle = y
 		touchInput.turn = -x
 	end)
 	-- left thumb: up/down stick and Exit
 	local left = Kit.new("Frame", {
-		Size = UDim2.new(0, 120, 0, 240),
+		Size = UDim2.new(0, 150, 0, 210),
 		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 24, 1, -40),
+		Position = UDim2.new(0, 24, 1, -24),
 		BackgroundTransparency = 1,
 		Parent = pad,
 	})
-	stick(left, 170, UDim2.new(0, 0, 1, 0), Vector2.new(0, 1), true, function(_, y)
+	-- round like the right one (Ryan); only up/down is used
+	stick(left, 150, UDim2.new(0, 0, 1, 0), Vector2.new(0, 1), false, function(_, y)
 		touchInput.lift = y
 	end)
 	Kit.button("Exit", { Size = UDim2.new(0, 94, 0, 44), Position = UDim2.new(0, 0, 0, 0), TextSize = 20, Parent = left }, function()
@@ -283,9 +290,9 @@ local function buildTouchPad()
 	end)
 	-- big FIRE button on the left thumb side (hold to keep firing; aim assist helps)
 	local fb = Kit.button("FIRE", {
-		Size = UDim2.new(0, 110, 0, 110),
+		Size = UDim2.new(0, 100, 0, 100),
 		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -60, 1, -230), -- above the fly stick (left thumb has up/down now)
+		Position = UDim2.new(1, -190, 1, -30), -- just left of the fly stick (left thumb has up/down now)
 		TextSize = 28,
 		BackgroundColor3 = Color3.fromRGB(140, 30, 45),
 		Visible = false,

@@ -19,6 +19,7 @@ HUD.onCargo = nil :: (() -> ())?
 HUD.onPaint = nil :: (() -> ())?
 HUD.onBuilder = nil :: (() -> ())?
 HUD.onHelp = nil :: (() -> ())?
+HUD.setFlying = nil :: ((boolean) -> ())?
 HUD.onStation = nil :: (() -> ())?
 HUD.onParty = nil :: (() -> ())?
 HUD.onGear = nil :: (() -> ())?
@@ -72,6 +73,26 @@ function HUD.init()
 		BackgroundTransparency = 1,
 		Parent = gui,
 	}, { Kit.list(Enum.FillDirection.Vertical, 8, Enum.HorizontalAlignment.Right) })
+	-- Phone/iPad (Ryan, Dec 16): the menu sits up in the top right, smaller, so the thumb
+	-- sticks don't cover it; while flying it keeps only Bag, Gear and Party.
+	local touch = game:GetService("UserInputService").TouchEnabled
+	HUD.setFlying = function(flying: boolean)
+		if not touch then
+			return
+		end
+		menu.AnchorPoint = Vector2.new(1, 0)
+		menu.Position = UDim2.new(1, -10, 0, 54)
+		for _, b in menu:GetChildren() do
+			if b:IsA("GuiButton") then
+				local keep = b.Text == "Bag  [C]" or b.Text == "Gear" or b.Text == "Party"
+				b.Visible = keep or not flying
+				b.Size = UDim2.new(0, 130, 0, 34)
+			end
+		end
+	end
+	task.defer(function()
+		(HUD.setFlying :: any)(false) -- phones/iPads start with the menu up top
+	end)
 	local cargoBtn = Kit.button("Bag  [C]", { Size = UDim2.new(0, 170, 0, 44), LayoutOrder = 1, Parent = menu }, function()
 		if HUD.onCargo then
 			(HUD.onCargo :: () -> ())()
