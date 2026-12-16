@@ -31,7 +31,7 @@ local function paintButton(slot: string, hex: string, row: Frame)
 	b:SetAttribute("Hex", hex)
 	PaintFx.swatch(b, hex)
 	-- every color shows its name (Ryan, Dec 14)
-	Kit.label(if fx then fx.name else Items.paintName(hex), { Size = UDim2.new(1, -2, 0, 18), Position = UDim2.new(0, 1, 1, -19), TextSize = 11, Font = T.bold, TextWrapped = true, BackgroundTransparency = 0.3, BackgroundColor3 = Color3.new(0, 0, 0), ZIndex = 5, Parent = b })
+	Kit.label(if fx then fx.name else Items.paintName(hex), { Size = UDim2.new(1, -2, 0, 28), Position = UDim2.new(0, 1, 1, -29), TextSize = 12, Font = T.bold, TextWrapped = true, BackgroundTransparency = 0.3, BackgroundColor3 = Color3.new(0, 0, 0), ZIndex = 5, Parent = b })
 	return b
 end
 

@@ -90,7 +90,7 @@ function Guide.init()
 	banner = Kit.new("Frame", {
 		Name = "Banner",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 112), -- below the compass labels (Ryan's phone, Dec 16)
+		Position = UDim2.new(0.5, 0, 0, 134), -- below the compass labels (Ryan's phone, Dec 16)
 		Size = UDim2.new(0.9, 0, 0, 70),
 		BackgroundColor3 = Color3.fromRGB(14, 40, 26),
 		BackgroundTransparency = 0.15,

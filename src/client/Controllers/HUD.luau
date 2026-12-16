@@ -76,7 +76,9 @@ function HUD.init()
 	-- Phone/iPad (Ryan, Dec 16): the menu sits up in the top right, smaller, so the thumb
 	-- sticks don't cover it; while flying it keeps only Bag, Gear and Party.
 	local touch = game:GetService("UserInputService").TouchEnabled
+	local isFlying = false
 	HUD.setFlying = function(flying: boolean)
+		isFlying = flying
 		if not touch then
 			return
 		end
@@ -92,6 +94,29 @@ function HUD.init()
 	end
 	task.defer(function()
 		(HUD.setFlying :: any)(false) -- phones/iPads start with the menu up top
+	end)
+	-- While a big window (or the Ship Builder) is open, everything else steps aside so
+	-- nothing shows on top of it or through it: this menu, Roblox's jump button, tool bar,
+	-- player list and prompts (Ryan's phone check, Dec 16)
+	local covered: boolean? = nil
+	task.spawn(function()
+		while true do
+			local now = Kit.anyWindowOpen()
+			if now ~= covered then
+				covered = now
+				menu.Visible = not now
+				pcall(function()
+					local SG = game:GetService("StarterGui")
+					SG:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, not now)
+					SG:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, not now)
+					game:GetService("ProximityPromptService").Enabled = not now
+					if touch then
+						game:GetService("GuiService").TouchControlsEnabled = not now and not isFlying
+					end
+				end)
+			end
+			task.wait(0.25)
+		end
 	end)
 	local cargoBtn = Kit.button(if UserInputService.TouchEnabled then "Bag" else "Bag  [C]", { Size = UDim2.new(0, 170, 0, 44), LayoutOrder = 1, Parent = menu }, function()
 		if HUD.onCargo then

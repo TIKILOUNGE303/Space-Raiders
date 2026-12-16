@@ -61,10 +61,11 @@ function Picture.tile(names: { string }, parent: GuiObject, o: Opts): Frame
 		end
 		model:Destroy()
 	end
-	Kit.label(o.label, {
+	-- one word per line, so small tiles never split a word ("Comma/nd")
+	Kit.label((string.gsub(o.label, " ", "\n")), {
 		Size = UDim2.new(1, -6, 1, -6),
 		Position = UDim2.new(0, 3, 0, 3),
-		TextWrapped = true,
+		TextWrapped = false,
 		TextSize = 13,
 		Font = Kit.Theme.bold,
 		TextColor3 = o.glow,

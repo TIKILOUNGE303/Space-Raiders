@@ -110,6 +110,7 @@ local function placeOnBar(label: TextLabel, angle: number, text: string, here: V
 	y = math.clamp(y, 0, BAR_H - LABEL_H)
 	table.insert(placed, { x = px, y = y, dir = dir })
 	label.Position = UDim2.new(0.5 + x * 0.5, 0, 0, y)
+	label.AnchorPoint = Vector2.new(0.5 + x * 0.5, 0) -- edge labels stay inside the bar
 	label.Visible = true
 end
 
