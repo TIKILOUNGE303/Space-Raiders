@@ -712,6 +712,7 @@ local function build(player: Player, data: any, slot: number): StationInfo
 		part(model, hcf * CFrame.new(0, -0.6, padZ), Vector3.new(plateW + 12, 1.2, plateL + 12), main, Enum.Material.Metal)
 		local thePlate = part(model, hcf * CFrame.new(0, 0.1, padZ), Vector3.new(plateW, 0.2, plateL), TRIM, Enum.Material.DiamondPlate)
 		thePlate.Name = "BuildPlate"
+		thePlate.Transparency = 0.5 -- the pad's paint and pattern show through (Ryan, Dec 16)
 		plate = thePlate
 		-- hangar dressing: landing outline, hazard stripes, side walls and gantry arches
 		local HAZARD = Color3.fromRGB(255, 194, 51)
