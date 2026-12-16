@@ -97,7 +97,19 @@ local function startPiloting(seat: Seat)
 	end
 end
 
+local lastSeatCheck = 0
 local function step(dt: number)
+	-- sat in the pilot seat but not flying? (Save & Launch seats you while the new ship is
+	-- still arriving, so the Seated event could come before the ship was ready: Ryan, Dec 16
+	-- had to jump out and back in.) Check again a few times a second.
+	if (not ship or not root or not root.Parent) and os.clock() - lastSeatCheck > 0.25 then
+		lastSeatCheck = os.clock()
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		local seat = hum and hum.SeatPart
+		if seat and seat.Name == "PilotSeat" and seat:IsA("Seat") then
+			startPiloting(seat)
+		end
+	end
 	if not ship or not root or not root.Parent then
 		return
 	end
