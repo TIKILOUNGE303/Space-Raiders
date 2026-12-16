@@ -117,6 +117,16 @@ function HUD.init()
 					end
 				end)
 			end
+			-- speed + key-help rows sit above Roblox's tool bar (Blaster slots) when it shows;
+			-- the tool bar is fixed in screen pixels, our screen is scaled, so convert
+			pcall(function()
+				local bp = game:GetService("StarterGui"):GetCoreGuiEnabled(Enum.CoreGuiType.Backpack)
+				local sc = gui:FindFirstChildOfClass("UIScale")
+				local k = if sc and sc.Scale > 0 then sc.Scale else 1
+				local base = if bp then 82 / k else 16
+				hintLabel.Position = UDim2.new(0.5, 0, 1, -base)
+				speedLabel.Position = UDim2.new(0.5, 0, 1, -base - 26)
+			end)
 			task.wait(0.25)
 		end
 	end)
