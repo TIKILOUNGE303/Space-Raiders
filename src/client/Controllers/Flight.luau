@@ -277,12 +277,14 @@ local function buildTouchPad()
 		touchInput.throttle = y
 		touchInput.turn = -x
 	end)
-	-- left thumb: up/down stick and Exit
+	-- left thumb: UP / DOWN at the far left edge, Exit beside DOWN (Ryan's phone check, Dec 16);
+	-- short enough to stay under the You/Ship bars on small phones
+	local bh = math.floor(S * 0.46)
+	local gap = 6
 	local left = Kit.new("Frame", {
-		Size = UDim2.new(0, S, 0, S + 52),
+		Size = UDim2.new(0, S + 104, 0, bh * 2 + gap),
 		AnchorPoint = Vector2.new(0, 1),
-		-- right of the health bars (top-left, 232 wide) so nothing sits on them
-		Position = UDim2.new(0, 250, 1, -12),
+		Position = UDim2.new(0, 16, 1, -12),
 		BackgroundTransparency = 1,
 		Parent = pad,
 	})
@@ -314,11 +316,9 @@ local function buildTouchPad()
 			end
 		end)
 	end
-	local gap = 6
-	local bh = math.floor(S * 0.46)
-	liftButton("UP", 1, S + 52 - bh * 2 - gap)
-	liftButton("DOWN", -1, S + 52 - bh)
-	Kit.button("Exit", { Size = UDim2.new(0, 94, 0, 44), Position = UDim2.new(0, 0, 0, 0), TextSize = 20, Parent = left }, function()
+	liftButton("UP", 1, 0)
+	liftButton("DOWN", -1, bh + gap)
+	Kit.button("Exit", { Size = UDim2.new(0, 94, 0, bh), Position = UDim2.new(0, S + 10, 0, bh + gap), TextSize = 20, Parent = left }, function()
 		Remotes.event("ExitShip"):FireServer()
 	end)
 	-- big FIRE button on the left thumb side (hold to keep firing; aim assist helps)
