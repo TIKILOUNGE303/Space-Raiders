@@ -53,15 +53,7 @@ end
 
 -- Ryan (Dec 15): the step box covered window title bars, so it hides while a window is open.
 local function windowOpen(): boolean
-	for _, w in (Kit :: any)._windows or {} do
-		if w.Visible then
-			return true
-		end
-	end
-	-- the Ship Builder is its own full screen, not a Kit window
-	local pg = game:GetService("Players").LocalPlayer:FindFirstChild("PlayerGui")
-	local b = pg and pg:FindFirstChild("Builder")
-	return b ~= nil and (b :: ScreenGui).Enabled
+	return Kit.anyWindowOpen()
 end
 
 local function refresh()
@@ -98,7 +90,7 @@ function Guide.init()
 	banner = Kit.new("Frame", {
 		Name = "Banner",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 84),
+		Position = UDim2.new(0.5, 0, 0, 112), -- below the compass labels (Ryan's phone, Dec 16)
 		Size = UDim2.new(0.9, 0, 0, 70),
 		BackgroundColor3 = Color3.fromRGB(14, 40, 26),
 		BackgroundTransparency = 0.15,

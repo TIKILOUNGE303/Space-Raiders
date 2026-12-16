@@ -125,7 +125,7 @@ function Jetpack.init()
 		RunService.Heartbeat:Connect(function()
 			local character = player.Character
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-			boostBtn.Visible = humanoid ~= nil and not humanoid.Sit
+			boostBtn.Visible = humanoid ~= nil and not humanoid.Sit and not Kit.anyWindowOpen()
 		end)
 	end
 	RunService.Heartbeat:Connect(step)

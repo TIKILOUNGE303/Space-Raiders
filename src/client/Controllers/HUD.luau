@@ -93,7 +93,7 @@ function HUD.init()
 	task.defer(function()
 		(HUD.setFlying :: any)(false) -- phones/iPads start with the menu up top
 	end)
-	local cargoBtn = Kit.button("Bag  [C]", { Size = UDim2.new(0, 170, 0, 44), LayoutOrder = 1, Parent = menu }, function()
+	local cargoBtn = Kit.button(if UserInputService.TouchEnabled then "Bag" else "Bag  [C]", { Size = UDim2.new(0, 170, 0, 44), LayoutOrder = 1, Parent = menu }, function()
 		if HUD.onCargo then
 			(HUD.onCargo :: () -> ())()
 		end
@@ -184,7 +184,7 @@ function HUD.init()
 			end
 		end
 		local total = (p.backpackRows or p.cargoRows or 4) * 5
-		cargoBtn.Text = string.format("Bag %d/%d  [C]", used, total)
+		cargoBtn.Text = string.format(if UserInputService.TouchEnabled then "Bag %d/%d" else "Bag %d/%d  [C]", used, total)
 		cargoBtn.TextColor3 = if used >= total then T.bad elseif used >= total * 0.75 then T.warn else T.text
 		if p.loadError then
 			level.Text = "Your save couldn't load (it is safe, not saving now): " .. tostring(p.loadError)

@@ -291,9 +291,6 @@ local function refreshStats()
 		local text = if okHint and hint then hint else ""
 		modelHint.Text = text
 		modelHint.Visible = text ~= ""
-		if statsPanel then
-			statsPanel.Size = UDim2.new(0, 290, 0, if text ~= "" then 510 else 420)
-		end
 	end
 end
 
@@ -973,6 +970,10 @@ function Builder.close()
 	end
 	isOpen = false
 	gui.Enabled = false
+	pcall(function() -- tool bar (Blaster) back
+		game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, true)
+		game:GetService("ProximityPromptService").Enabled = true
+	end)
 	clearGhost()
 	for _, m in models do
 		m:Destroy()
@@ -1026,6 +1027,10 @@ local function openInner()
 		return
 	end
 	isOpen = true
+	pcall(function() -- the tool bar (Blaster) sat on top of the bottom buttons
+		game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+		game:GetService("ProximityPromptService").Enabled = false -- no "Ship Builder" prompt behind the panels
+	end)
 	design = emptyDesign()
 	origin = ShipAssembler.gridOrigin(plate :: BasePart)
 	local f = Instance.new("Folder")
@@ -1339,8 +1344,18 @@ local function buildUI()
 	}, { Kit.list(Enum.FillDirection.Vertical, 6) })
 
 	-- right: stats
-	local right = Kit.panel({ Size = UDim2.new(0, 290, 0, 470), Position = UDim2.new(1, -302, 0, 12), Parent = gui })
-	statsPanel = right
+	-- as tall as the parts panel (stops above the bottom bar) and scrolls on short screens
+	local rightPanel = Kit.panel({ Size = UDim2.new(0, 290, 1, -150), Position = UDim2.new(1, -302, 0, 12), ClipsDescendants = true, Parent = gui })
+	statsPanel = rightPanel
+	local right = Kit.new("ScrollingFrame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 6,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(),
+		Parent = rightPanel,
+	})
 	Kit.padding(14).Parent = right
 	Kit.list(Enum.FillDirection.Vertical, 6).Parent = right
 	Kit.label("SHIP STATS", { Font = T.bold, TextColor3 = T.edge, TextSize = 18, LayoutOrder = 0, Parent = right })
@@ -1373,7 +1388,8 @@ local function buildUI()
 	statusLabel = Kit.label("", {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 14),
-		Size = UDim2.new(0, 560, 0, 30),
+		Size = UDim2.new(1, -640, 0, 44), -- between the two side panels, never over them
+		TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Font = T.bold,
 		TextSize = 18,
@@ -1383,10 +1399,11 @@ local function buildUI()
 
 	debugLabel = Kit.label("", {
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 44),
-		Size = UDim2.new(0, 560, 0, 18),
+		Position = UDim2.new(0.5, 0, 0, 60),
+		Size = UDim2.new(1, -640, 0, 18),
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextSize = 12,
+		Visible = (pcall(function() return RunService:IsStudio() end) and RunService:IsStudio()) and not UserInputService.TouchEnabled, -- test info, Studio only
 		TextColor3 = T.dim,
 		TextStrokeTransparency = 0.5,
 		Parent = gui,
@@ -1534,12 +1551,14 @@ local function buildUI()
 	-- action buttons
 	local actions = Kit.new("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 10), Size = UDim2.new(0, 560, 0, 104), BackgroundTransparency = 1, Parent = bottom })
 	Kit.new("UIGridLayout", { CellSize = UDim2.new(0, 134, 0, 48), CellPadding = UDim2.new(0, 6, 0, 6), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Right, Parent = actions })
-	Kit.button("Rotate  [R]", { LayoutOrder = 1, Parent = actions }, function()
+	local touch = UserInputService.TouchEnabled
+	local delOff = if touch then "Delete: Off" else "Delete: Off  [X]"
+	Kit.button(if touch then "Rotate" else "Rotate  [R]", { LayoutOrder = 1, Parent = actions }, function()
 		rotation = (rotation + 1) % 4
 	end)
-	deleteBtn = Kit.button("Delete: Off  [X]", { LayoutOrder = 2, Parent = actions }, function()
+	deleteBtn = Kit.button(delOff, { LayoutOrder = 2, Parent = actions }, function()
 		deleteMode = not deleteMode
-		deleteBtn.Text = if deleteMode then "Delete: ON" else "Delete: Off  [X]"
+		deleteBtn.Text = if deleteMode then "Delete: ON" else delOff
 		deleteBtn.TextColor3 = if deleteMode then T.bad else T.text
 	end)
 	Kit.button("New Ship", { LayoutOrder = 3, BackgroundColor3 = Color3.fromRGB(60, 24, 34), Parent = actions }, function()

@@ -47,7 +47,7 @@ function Sprint.init()
 		local character = player.Character
 		local hum = character and character:FindFirstChildOfClass("Humanoid")
 		if sprintGui then
-			sprintGui.Enabled = hum ~= nil and not hum.Sit -- hidden while flying
+			sprintGui.Enabled = hum ~= nil and not hum.Sit and not Kit.anyWindowOpen() -- hidden while flying or a window is open
 		end
 		if not hum or hum.Sit then
 			return

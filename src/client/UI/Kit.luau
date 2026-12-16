@@ -172,6 +172,53 @@ function Kit.bar(title: string, parent: Instance, order: number?): Bar
 	}
 end
 
+-- Text never spills out of its box: every label and button in a Kit screen shrinks its
+-- text to fit (never bigger than the TextSize it was given). Phones with a larger
+-- "text size" setting were blowing text past buttons (Ryan's phone check, Dec 16).
+-- Set the attribute NoFit on a label to opt out; auto-sized labels are left alone.
+local function fitOne(o: Instance)
+	if not (o:IsA("TextLabel") or o:IsA("TextButton")) then
+		return
+	end
+	local t = o :: any
+	if t.TextScaled or t:GetAttribute("NoFit") or t.AutomaticSize ~= Enum.AutomaticSize.None then
+		return
+	end
+	local c = Instance.new("UITextSizeConstraint")
+	c.MaxTextSize = math.max(1, t.TextSize)
+	c.MinTextSize = math.min(8, c.MaxTextSize)
+	c.Parent = t
+	t.TextScaled = true
+	pcall(function()
+		t:GetPropertyChangedSignal("TextSize"):Connect(function()
+			c.MaxTextSize = math.max(1, t.TextSize)
+			c.MinTextSize = math.min(8, c.MaxTextSize)
+		end)
+	end)
+end
+
+function Kit.fitText(root: Instance)
+	for _, d in root:GetDescendants() do
+		fitOne(d)
+	end
+	pcall(function()
+		root.DescendantAdded:Connect(fitOne)
+	end)
+end
+
+-- Is a big window (or the Ship Builder) open? Corner buttons hide while one is,
+-- so nothing sits on top of it.
+function Kit.anyWindowOpen(): boolean
+	for _, w in (Kit :: any)._windows or {} do
+		if w.Visible then
+			return true
+		end
+	end
+	local pg = Players.LocalPlayer:FindFirstChild("PlayerGui")
+	local b = pg and pg:FindFirstChild("Builder")
+	return b ~= nil and b:IsA("ScreenGui") and b.Enabled
+end
+
 -- A ScreenGui that survives respawns.
 function Kit.screen(name: string, order: number?): ScreenGui
 	local player = Players.LocalPlayer
@@ -184,6 +231,7 @@ function Kit.screen(name: string, order: number?): ScreenGui
 	})
 	local playerGui = player:WaitForChild("PlayerGui")
 	gui.Parent = playerGui
+	Kit.fitText(gui)
 	-- scale every window to the screen so phones and tablets fit
 	local scale = Instance.new("UIScale")
 	scale.Parent = gui
