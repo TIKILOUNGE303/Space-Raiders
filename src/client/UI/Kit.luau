@@ -152,6 +152,29 @@ end
 function Kit.paintBucket(props: { [string]: any }, onClick: () -> ()): (TextButton, (Color3) -> ())
 	local b = Kit.button("", props, onClick)
 	b.BackgroundColor3 = Color3.fromRGB(30, 50, 70)
+	-- the game's own Paint Can icon (Ryan, Dec 16: the drawn one looked like a lock)
+	local okIcon, img = pcall(function()
+		local ItemIcons = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ItemIcons")) :: any
+		return ItemIcons.get("paint_can")
+	end)
+	if okIcon and type(img) == "string" and img ~= "" then
+		Kit.new("ImageLabel", {
+			Size = UDim2.fromScale(0.84, 0.84),
+			Position = UDim2.fromScale(0.08, 0.08),
+			BackgroundTransparency = 1,
+			ScaleType = Enum.ScaleType.Fit,
+			Image = img,
+			Parent = b,
+		})
+		local stroke = b:FindFirstChildOfClass("UIStroke")
+		return b, function(c: Color3)
+			if stroke then
+				stroke.Color = c -- the rim shows the color you're wearing
+				stroke.Thickness = 3
+				stroke.Transparency = 0
+			end
+		end
+	end
 	local function bit(size: UDim2, pos: UDim2, color: Color3, z: number, round: number?): Frame
 		local f = Kit.new("Frame", { Size = size, Position = pos, BackgroundColor3 = color, BorderSizePixel = 0, ZIndex = z, Parent = b })
 		Kit.new("UICorner", { CornerRadius = UDim.new(round or 0.2, 0), Parent = f })
