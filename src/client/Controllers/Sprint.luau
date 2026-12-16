@@ -22,16 +22,18 @@ local function mult(): number
 end
 
 function Sprint.init()
+	local sprintGui: ScreenGui? = nil
 	if UserInputService.TouchEnabled then
 		local gui = Instance.new("ScreenGui")
 		gui.Name = "SprintGui"
 		gui.ResetOnSpawn = false
 		gui.Parent = player:WaitForChild("PlayerGui")
+		sprintGui = gui
 		local btn: TextButton
 		btn = Kit.button("SPRINT", {
 			Size = UDim2.new(0, 96, 0, 56),
 			AnchorPoint = Vector2.new(1, 1),
-			Position = UDim2.new(1, -110, 1, -12), -- lower and to the right, beside the jump button (Ryan, Dec 16)
+			Position = UDim2.new(1, -296, 1, -12), -- bottom row, left of BOOST, clear of the jump button (Ryan, Dec 16)
 			TextSize = 18,
 			BackgroundColor3 = Color3.fromRGB(30, 70, 40),
 			Parent = gui,
@@ -43,6 +45,9 @@ function Sprint.init()
 	RunService.Heartbeat:Connect(function()
 		local character = player.Character
 		local hum = character and character:FindFirstChildOfClass("Humanoid")
+		if sprintGui then
+			sprintGui.Enabled = hum ~= nil and not hum.Sit -- hidden while flying
+		end
 		if not hum or hum.Sit then
 			return
 		end

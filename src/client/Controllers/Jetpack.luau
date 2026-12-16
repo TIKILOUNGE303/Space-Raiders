@@ -101,7 +101,7 @@ function Jetpack.init()
 		local boostBtn = Kit.button("BOOST", {
 			Size = UDim2.new(0, 96, 0, 96),
 			AnchorPoint = Vector2.new(1, 1),
-			Position = UDim2.new(1, -150, 1, -40),
+			Position = UDim2.new(1, -190, 1, -12), -- bottom row, left of the jump button (Ryan, Dec 16)
 			TextSize = 20,
 			BackgroundColor3 = Color3.fromRGB(20, 60, 90),
 			Parent = gui,

@@ -94,7 +94,7 @@ local function startPiloting(seat: Seat)
 	end, false, Enum.KeyCode.F, Enum.KeyCode.ButtonB)
 	player.CameraMinZoomDistance = 28
 	local guns = (model:GetAttribute("Weapons") :: number?) or 0
-	HUD.setHint("W/S thrust · A/D turn · Space/E up · Q down · F leave seat" .. (if guns > 0 then " · Click to fire" else ""))
+	HUD.setHint(if UserInputService.TouchEnabled then nil else "W/S thrust · A/D turn · Space/E up · Q down · F leave seat" .. (if guns > 0 then " · Click to fire" else ""))
 	if touchPad then
 		touchPad.Visible = true
 		if HUD.setFlying then
@@ -268,21 +268,26 @@ local function buildTouchPad()
 		end)
 		return base
 	end
+	-- smaller sticks on small phones (Ryan's iPhone check, Dec 16)
+	local cam = workspace.CurrentCamera
+	local vpY = if cam then cam.ViewportSize.Y else 600
+	local S = math.clamp(math.floor(vpY * 0.3), 100, 150)
 	-- right thumb: fly stick
-	stick(pad, 150, UDim2.new(1, -24, 1, -24), Vector2.new(1, 1), false, function(x, y)
+	stick(pad, S, UDim2.new(1, -24, 1, -24), Vector2.new(1, 1), false, function(x, y)
 		touchInput.throttle = y
 		touchInput.turn = -x
 	end)
 	-- left thumb: up/down stick and Exit
 	local left = Kit.new("Frame", {
-		Size = UDim2.new(0, 150, 0, 210),
+		Size = UDim2.new(0, S, 0, S + 52),
 		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 24, 1, -24),
+		-- right of the health bars (top-left, 232 wide) so nothing sits on them
+		Position = UDim2.new(0, 250, 1, -12),
 		BackgroundTransparency = 1,
 		Parent = pad,
 	})
 	-- round like the right one (Ryan); only up/down is used
-	stick(left, 150, UDim2.new(0, 0, 1, 0), Vector2.new(0, 1), false, function(_, y)
+	stick(left, S, UDim2.new(0, 0, 1, 0), Vector2.new(0, 1), false, function(_, y)
 		touchInput.lift = y
 	end)
 	Kit.button("Exit", { Size = UDim2.new(0, 94, 0, 44), Position = UDim2.new(0, 0, 0, 0), TextSize = 20, Parent = left }, function()

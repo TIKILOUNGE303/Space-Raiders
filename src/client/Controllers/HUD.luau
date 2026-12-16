@@ -81,10 +81,10 @@ function HUD.init()
 			return
 		end
 		menu.AnchorPoint = Vector2.new(1, 0)
-		menu.Position = UDim2.new(1, -10, 0, 54)
+		menu.Position = UDim2.new(1, -10, 0, 66) -- below Roblox's player-list badge
 		for _, b in menu:GetChildren() do
 			if b:IsA("GuiButton") then
-				local keep = b.Text == "Bag  [C]" or b.Text == "Gear" or b.Text == "Party"
+				local keep = b:GetAttribute("FlyKeep") == true
 				b.Visible = keep or not flying
 				b.Size = UDim2.new(0, 130, 0, 34)
 			end
@@ -98,12 +98,14 @@ function HUD.init()
 			(HUD.onCargo :: () -> ())()
 		end
 	end)
+	cargoBtn:SetAttribute("FlyKeep", true)
 	-- no Ship Builder button or B key: it opens only from the hangar's builder console (Ryan, Dec 14)
-	Kit.button("Gear", { Size = UDim2.new(0, 170, 0, 40), LayoutOrder = 3, Parent = menu }, function()
+	local gearBtn = Kit.button("Gear", { Size = UDim2.new(0, 170, 0, 40), LayoutOrder = 3, Parent = menu }, function()
 		if HUD.onGear then
 			(HUD.onGear :: () -> ())()
 		end
 	end)
+	gearBtn:SetAttribute("FlyKeep", true)
 	local musicOn = true
 	local musicBtn: TextButton
 	musicBtn = Kit.button("Music: On", { Size = UDim2.new(0, 170, 0, 40), LayoutOrder = 4, Parent = menu }, function()
@@ -113,11 +115,12 @@ function HUD.init()
 			(HUD.onMusic :: (boolean) -> ())(musicOn)
 		end
 	end)
-	Kit.button("Party", { Size = UDim2.new(0, 170, 0, 40), LayoutOrder = 5, Parent = menu }, function()
+	local partyBtn = Kit.button("Party", { Size = UDim2.new(0, 170, 0, 40), LayoutOrder = 5, Parent = menu }, function()
 		if HUD.onParty then
 			(HUD.onParty :: () -> ())()
 		end
 	end)
+	partyBtn:SetAttribute("FlyKeep", true)
 	Kit.button("Help", { Size = UDim2.new(0, 170, 0, 40), LayoutOrder = 6, BackgroundColor3 = Color3.fromRGB(20, 70, 40), Parent = menu }, function()
 		if HUD.onHelp then
 			(HUD.onHelp :: () -> ())()
