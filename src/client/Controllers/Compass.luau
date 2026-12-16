@@ -259,7 +259,7 @@ function Compass.init()
 	bar = Kit.new("Frame", {
 		Name = "Bar",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 10),
+		Position = UDim2.new(0.5, 0, 0, 2),
 		Size = UDim2.new(0, BAR_W, 0, BAR_H),
 		BackgroundColor3 = T.panel,
 		BackgroundTransparency = 0.35,
