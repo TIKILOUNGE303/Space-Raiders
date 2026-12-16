@@ -823,7 +823,7 @@ local function build(player: Player, data: any, slot: number): StationInfo
 		prompt(launchConsole, "Launch", "Launch Ship", "Hangar", player)
 		hologram(launchConsole, "LAUNCH", Color3.fromRGB(76, 255, 122))
 		-- repair bay: fixes the parked ship for coins, or metal when coins run short (Ryan)
-		local repairConsole = console(model, hcf * CFrame.new(-(plateW / 2 + 1.5), 0, -(PAD_DIST + 13)) * CFrame.Angles(0, math.rad(-90), 0), accent, light)
+		local repairConsole = console(model, hcf * CFrame.new(-(plateW / 2 + 1.5), 0, -(PAD_DIST + 26)) * CFrame.Angles(0, math.rad(-90), 0), accent, light)
 		prompt(repairConsole, "RepairShip", "Repair Ship", "Repair Bay", player)
 		hologram(repairConsole, "REPAIR", Color3.fromRGB(110, 255, 140))
 		tagEnd("hangar")
