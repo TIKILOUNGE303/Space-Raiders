@@ -4,6 +4,8 @@
 --
 -- size  = cells on the build grid {x, y, z} before rotation (1 cell = 2 studs)
 -- power = positive supplies power (reactors), negative draws power
+-- (Ryan, Dec 16: two engines should need only a few reactors of their tier; engine draw
+-- cut ~25-40%, Small Reactor 4 -> 6)
 -- thrust is in "mass units" so thrust / mass = thrust-to-weight ratio (TWR)
 
 export type PartDef = {
@@ -130,10 +132,10 @@ local BASE: { Base } = {
 	{ type = "reactor", kind = "reactor_s", name = "Small Reactor", size = { 1, 1, 1 }, mass = 0.8, health = 15, power = 6, price = 0.5, look = "reactor", mesh = "Reactor_S_SM_T%d" },
 	{ type = "reactor", kind = "reactor", name = "Reactor", size = { 2, 2, 2 }, mass = 2, health = 40, power = 10, mesh = "Reactor_SM_T%d" },
 	{ type = "reactor", kind = "reactor_big", name = "Big Reactor", size = { 3, 3, 3 }, mass = 5, health = 110, power = 30, price = 2.5, look = "reactor", mesh = "Reactor_Big_SM_T%d" },
-	{ type = "engine", kind = "small", name = "Small Engine", size = { 1, 1, 2 }, mass = 1, health = 30, thrust = 8, power = -2, price = 0.6, mesh = "Engine_SM_Small_T%d" },
-	{ type = "engine", kind = "single", name = "Engine", size = { 2, 2, 4 }, mass = 2, health = 50, thrust = 18, power = -4, mesh = "Engine_SM_T%d" },
-	{ type = "engine", kind = "dual", name = "Dual Engine", size = { 3, 2, 4 }, mass = 3.5, health = 90, thrust = 40, power = -8, price = 1.8, mesh = "Engine_SM_Dual_T%d" },
-	{ type = "engine", kind = "quad", name = "Quad Engine", size = { 3, 3, 4 }, mass = 7, health = 160, thrust = 90, power = -16, price = 3, mesh = "Engine_SM_Quad_T%d" },
+	{ type = "engine", kind = "small", name = "Small Engine", size = { 1, 1, 2 }, mass = 1, health = 30, thrust = 8, power = -1.5, price = 0.6, mesh = "Engine_SM_Small_T%d" },
+	{ type = "engine", kind = "single", name = "Engine", size = { 2, 2, 4 }, mass = 2, health = 50, thrust = 18, power = -3, mesh = "Engine_SM_T%d" },
+	{ type = "engine", kind = "dual", name = "Dual Engine", size = { 3, 2, 4 }, mass = 3.5, health = 90, thrust = 40, power = -5, price = 1.8, mesh = "Engine_SM_Dual_T%d" },
+	{ type = "engine", kind = "quad", name = "Quad Engine", size = { 3, 3, 4 }, mass = 7, health = 160, thrust = 90, power = -10, price = 3, mesh = "Engine_SM_Quad_T%d" },
 	-- cargo blocks are hull blocks with storage inside: they add cargo slots but are weaker
 	{ type = "cargo", kind = "cargo_s", name = "Cargo Hull", size = { 2, 2, 2 }, mass = 1, health = 30, cargo = 5, price = 0.6, look = "cargo", mesh = "Cargo_Hull_SM_T%d" },
 	{ type = "cargo", kind = "cargo", name = "Long Cargo Hull", size = { 2, 2, 4 }, mass = 2, health = 55, cargo = 10, look = "cargo", mesh = "Cargo_Hull_Long_SM_T%d" },
@@ -150,7 +152,7 @@ local BASE: { Base } = {
 	{ type = "utility", kind = "shield_s", name = "Mini Shield", size = { 1, 1, 1 }, mass = 0.6, health = 15, power = -3, shield = 15, price = 0.8, look = "shield", mesh = "Shield_S_SM_T%d" },
 	{ type = "utility", kind = "shield", name = "Shield Emitter", size = { 2, 2, 2 }, mass = 1.5, health = 30, power = -6, shield = 25, price = 1.5, mesh = "Shield_SM_T%d" },
 	{ type = "weapon", kind = "laser", name = "Laser Cannon", size = { 1, 1, 4 }, mass = 1.5, health = 40, power = -2, damage = 10, price = 1.5, mesh = "Gun_L_SM_T%d" },
-	{ type = "weapon", kind = "laser_twin", name = "Twin Laser", size = { 2, 1, 4 }, mass = 2.8, health = 70, power = -8, damage = 22, price = 2.5, look = "laser_twin", mesh = "Twin_Laser_SM_T%d" },
+	{ type = "weapon", kind = "laser_twin", name = "Twin Laser", size = { 2, 1, 4 }, mass = 2.8, health = 70, power = -6, damage = 22, price = 2.5, look = "laser_twin", mesh = "Twin_Laser_SM_T%d" },
 	{ type = "weapon", kind = "missile", name = "Missile Pod", size = { 2, 2, 3 }, mass = 3, health = 60, power = -3, damage = 30, price = 3, look = "missile", mesh = "Missile_Pod_SM_T%d" },
 }
 
