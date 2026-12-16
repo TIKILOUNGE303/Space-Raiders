@@ -114,8 +114,8 @@ Game.BaseDrones = {
 Game.StationRings = {
 	{ around = "mars", count = 12, radius = 820, ys = { 360, 620, -1750, 420, 820, -1650 }, minLevel = 1 },
 	{ around = "mars", count = 10, radius = 1900, ys = { 360, -1100, 900, -400, 1300 }, minLevel = 1 },
-	{ around = "ember", count = 14, radius = 1200, ys = { 150, 750, -700, 400, -250, 1000, 0 }, minLevel = 5 },
-	{ around = "frostara", count = 14, radius = 1480, ys = { 150, 850, -850, 450, -300, 1150, 0 }, minLevel = 10 },
+	{ around = "ember", count = 14, radius = 1200, ys = { 150, 750, -700, 400, -250, 1000, 0 }, minLevel = 8 },
+	{ around = "frostara", count = 14, radius = 1480, ys = { 150, 850, -850, 450, -300, 1150, 0 }, minLevel = 16 },
 }
 
 -- How much each extra ship shield adds (strongest first): 1, 1.5, 1.75 ... 2x at 6 (Ryan).
@@ -128,11 +128,11 @@ Game.GunStack = { 1, 0.6, 0.4, 0.3, 0.2, 0.15 }
 Game.ShieldRegen = { delay = 10, fillSeconds = 30 }
 
 Game.Planets = {
-	{ key = "jovia", name = "Jovia", level = 25, heading = 0, dist = 4500, y = 450, size = 2048, color = "#D6AA78", t6 = 235, boost = 3.1, kind = "gas" },
-	{ key = "frostara", name = "Frostara", level = 10, heading = 75, dist = 3600, y = 350, size = 2048, color = "#BEE1F5", t6 = 950, boost = 1.43, kind = "ice" },
-	{ key = "ember", name = "Ember", level = 5, heading = 180, dist = 3600, y = 150, size = 1500, color = "#AA4628", t6 = 950, boost = 1.17, kind = "lava" },
-	{ key = "verdan", name = "Verdan", level = 15, heading = 245, dist = 3800, y = 300, size = 2048, color = "#469650", t6 = 750, boost = 1.9, kind = "jungle" },
-	{ key = "crystalis", name = "Crystalis", level = 20, heading = 305, dist = 3900, y = 500, size = 1200, color = "#7850BE", t6 = 260, boost = 2.32, kind = "crystal" },
+	{ key = "jovia", name = "Jovia", level = 40, heading = 0, dist = 4500, y = 450, size = 2048, color = "#D6AA78", t6 = 235, boost = 3.1, kind = "gas" },
+	{ key = "frostara", name = "Frostara", level = 16, heading = 75, dist = 3600, y = 350, size = 2048, color = "#BEE1F5", t6 = 950, boost = 1.43, kind = "ice" },
+	{ key = "ember", name = "Ember", level = 8, heading = 180, dist = 3600, y = 150, size = 1500, color = "#AA4628", t6 = 950, boost = 1.17, kind = "lava" },
+	{ key = "verdan", name = "Verdan", level = 24, heading = 245, dist = 3800, y = 300, size = 2048, color = "#469650", t6 = 750, boost = 1.9, kind = "jungle" },
+	{ key = "crystalis", name = "Crystalis", level = 32, heading = 305, dist = 3900, y = 500, size = 1200, color = "#7850BE", t6 = 260, boost = 2.32, kind = "crystal" },
 }
 -- Big cities (Ryan, Dec 13): about 100 buildings each, sitting on a planet top (only on the
 -- main planets, never out in space). Level lock and loot odds come from the planet.
@@ -192,7 +192,7 @@ function Game.depositTier(pos: Vector3, roll: number): number
 	local base = 2
 	for _, p in Game.Planets do
 		if (pos - Game.planetPos(p)).Magnitude < p.size / 2 + 200 then
-			base = if p.level >= 20 then 4 elseif p.level >= 10 then 3 else 2
+			base = if p.level >= 32 then 4 elseif p.level >= 16 then 3 else 2
 		end
 	end
 	if base < 4 and roll < 0.2 then
@@ -273,7 +273,7 @@ function Game.lootZone(pos: Vector3?): number
 	-- level 5 planet got all the gold chests). Ember 0.6 ... Jovia 1.
 	for _, pl in Game.Planets do
 		if (pos - Game.planetPos(pl)).Magnitude < pl.size / 2 + 250 then
-			return math.clamp(0.6 + 0.4 * (pl.level - 5) / 20, 0, 1)
+			return math.clamp(0.6 + 0.4 * (pl.level - 8) / 32, 0, 1)
 		end
 	end
 	local L = Game.Loot
