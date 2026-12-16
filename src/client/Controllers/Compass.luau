@@ -254,10 +254,12 @@ end
 
 function Compass.init()
 	gui = Kit.screen("Compass", 2)
+	-- sit up in the top bar's empty middle (Ryan, Dec 16: move it up on phone and PC)
+	gui.IgnoreGuiInset = true
 	bar = Kit.new("Frame", {
 		Name = "Bar",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 6),
+		Position = UDim2.new(0.5, 0, 0, 10),
 		Size = UDim2.new(0, BAR_W, 0, BAR_H),
 		BackgroundColor3 = T.panel,
 		BackgroundTransparency = 0.35,
