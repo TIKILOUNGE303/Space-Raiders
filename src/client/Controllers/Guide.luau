@@ -58,7 +58,10 @@ local function windowOpen(): boolean
 			return true
 		end
 	end
-	return false
+	-- the Ship Builder is its own full screen, not a Kit window
+	local pg = game:GetService("Players").LocalPlayer:FindFirstChild("PlayerGui")
+	local b = pg and pg:FindFirstChild("Builder")
+	return b ~= nil and (b :: ScreenGui).Enabled
 end
 
 local function refresh()

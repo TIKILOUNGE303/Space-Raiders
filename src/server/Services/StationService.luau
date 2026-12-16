@@ -178,7 +178,7 @@ local function moduleShell(parent: Model, out: CFrame, kind: string, m: any, w0:
 	shell.Name = "Shell_" .. kind
 	shell.Parent = parent
 	local sig = LINE_COLOR[line] or light
-	local wallColor = if line == "NN" then main:Lerp(Color3.fromRGB(240, 236, 250), 0.65) else main
+	local wallColor = main -- walls wear the Main paint on every design so paints and patterns cover them (Ryan, Dec 16)
 	local wallMat = if line == "NN" then Enum.Material.SmoothPlastic elseif line == "CC" then Enum.Material.Slate else Enum.Material.Metal
 	local dw = math.min(doorW * fs, w - 4)
 	local dh = math.min(h - 2, 9 + tier * 0.6)
@@ -651,7 +651,7 @@ local function build(player: Player, data: any, slot: number): StationInfo
 		spire.Name = "Shell_command"
 		spire.Parent = model
 		local hgt = 12 + (ct - 1) * 4
-		local wallColor = if line == "NN" then main:Lerp(Color3.fromRGB(240, 236, 250), 0.65) else main
+		local wallColor = main -- walls wear the Main paint on every design so paints and patterns cover them (Ryan, Dec 16)
 		cylinder(spire, cf * CFrame.new(0, hgt / 2, 0), hgt, 8, wallColor, if line == "CC" then Enum.Material.Slate else Enum.Material.Metal)
 		for i = 1, ct do
 			local y = 4 + (i - 1) * (hgt - 4) / math.max(1, ct)
