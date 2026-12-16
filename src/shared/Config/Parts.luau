@@ -127,7 +127,7 @@ local BASE: { Base } = {
 	{ type = "hull", kind = "hull", name = "Hull Frame", size = { 2, 2, 2 }, mass = 1, health = 50, price = 0.3, mesh = "Hull_SM_Large_T%d" },
 	{ type = "hull", kind = "hull_long", name = "Long Hull", size = { 2, 2, 4 }, mass = 2, health = 100, price = 0.5, look = "hull", mesh = "Hull_SM_Xl_T%d" },
 	{ type = "hull", kind = "hull_wide", name = "Wide Hull", size = { 4, 2, 4 }, mass = 4, health = 200, price = 0.9, look = "hull", mesh = "Hull_Wide_SM_T%d" },
-	{ type = "reactor", kind = "reactor_s", name = "Small Reactor", size = { 1, 1, 1 }, mass = 0.8, health = 15, power = 4, price = 0.5, look = "reactor", mesh = "Reactor_S_SM_T%d" },
+	{ type = "reactor", kind = "reactor_s", name = "Small Reactor", size = { 1, 1, 1 }, mass = 0.8, health = 15, power = 6, price = 0.5, look = "reactor", mesh = "Reactor_S_SM_T%d" },
 	{ type = "reactor", kind = "reactor", name = "Reactor", size = { 2, 2, 2 }, mass = 2, health = 40, power = 10, mesh = "Reactor_SM_T%d" },
 	{ type = "reactor", kind = "reactor_big", name = "Big Reactor", size = { 3, 3, 3 }, mass = 5, health = 110, power = 30, price = 2.5, look = "reactor", mesh = "Reactor_Big_SM_T%d" },
 	{ type = "engine", kind = "small", name = "Small Engine", size = { 1, 1, 2 }, mass = 1, health = 30, thrust = 8, power = -2, price = 0.6, mesh = "Engine_SM_Small_T%d" },
@@ -373,7 +373,7 @@ local function addTiered(b: Base, line: string, mesh: string?)
 			health = math.floor(b.health * tougher(t) * (if b.type == "hull" then 0.6 else 1)),
 			thrust = math.floor((b.thrust or 0) * power(t) * 10 + 0.5) / 10,
 			power = if (b.power or 0) > 0
-				then math.floor((b.power :: number) * (1 + 0.4 * (t - 1)))
+				then math.floor((b.power :: number) * (1 + 0.4 * (t - 1)) + 0.5) -- rounded (floor cut small reactors short)
 				else -math.floor(-(b.power or 0) * efficient(t) * 10 + 0.5) / 10,
 			cargo = if b.cargo then (b.cargo :: number) + 2 * (t - 1) else 0,
 			shield = math.floor((b.shield or 0) * SHIELD_TIER[t]), -- T1 Shield Emitter = 25 (Ryan)
