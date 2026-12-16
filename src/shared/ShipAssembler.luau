@@ -393,7 +393,7 @@ function ShipAssembler.assemble(design: any, origin: CFrame): (Model, Seat?)
 	pcall(PaintFx.apply, ship, { main = colors.main, accent = colors.accent }, "ship")
 	-- pattern overlay shading over the Main color (Ryan, Dec 14)
 	if colors.pattern then
-		pcall(PaintFx.pattern, ship, colors.main, colors.pattern)
+		pcall(PaintFx.pattern, ship, colors.main, colors.pattern, nil, true)
 	end
 
 	return ship, seat

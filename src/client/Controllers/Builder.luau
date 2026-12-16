@@ -191,7 +191,7 @@ local function makeModel(p: any): Model?
 	local m = PartVisuals.create(def, design.colors, { noSeat = true })
 	m:PivotTo(ShipAssembler.cellCFrame(origin, def, p))
 	if design.colors.pattern then
-		pcall(PaintFx.pattern, m, design.colors.main, design.colors.pattern)
+		pcall(PaintFx.pattern, m, design.colors.main, design.colors.pattern, nil, true)
 	end
 	anchorAll(m)
 	m.Parent = folder

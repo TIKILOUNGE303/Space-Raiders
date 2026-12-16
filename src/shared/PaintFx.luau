@@ -236,7 +236,7 @@ local FACES = { Enum.NormalId.Top, Enum.NormalId.Bottom, Enum.NormalId.Left, Enu
 -- Pattern overlay (Ryan, Dec 14): shades a pattern over every part painted `mainHex`, so any
 -- color works with any pattern (pink Zebra, green Tiger, blue Multicam...). Plain colors
 -- only; special paints keep their own look. Returns how many parts changed.
-function PaintFx.pattern(model: Model, mainHex: string?, key: string?, moduleId: string?): number
+function PaintFx.pattern(model: Model, mainHex: string?, key: string?, moduleId: string?, onShip: boolean?): number
 	local p = if type(key) == "string" then Patterns.byKey[key] else nil
 	if not p or type(mainHex) ~= "string" then
 		return 0
@@ -246,6 +246,7 @@ function PaintFx.pattern(model: Model, mainHex: string?, key: string?, moduleId:
 	-- top plate is Main mixed with white)
 	local tones = { base, base:Lerp(Color3.new(1, 1, 1), 0.35), base:Lerp(Color3.new(1, 1, 1), 0.65), base:Lerp(Color3.new(0, 0, 0), 0.25) }
 	local img = patternImage(p.key)
+	local shade = if onShip and Patterns.SOFT[p.key] then Patterns.SHIP_SHADE_SOFT else Patterns.SHADE
 	local tile = Patterns.TILE[p.group] or 10
 	local changed = 0
 	for _, d in model:GetDescendants() do
@@ -269,7 +270,7 @@ function PaintFx.pattern(model: Model, mainHex: string?, key: string?, moduleId:
 			-- dark colors the pattern goes lighter instead, or it wouldn't show
 			local c = part.Color
 			local lum = c.R * 0.3 + c.G * 0.59 + c.B * 0.11
-			local dark = if lum < 0.18 then c:Lerp(Color3.new(1, 1, 1), 0.3) else c:Lerp(Color3.new(0, 0, 0), 1 - Patterns.SHADE)
+			local dark = if lum < 0.18 then c:Lerp(Color3.new(1, 1, 1), 0.3) else c:Lerp(Color3.new(0, 0, 0), 1 - shade)
 			changed += 1
 			if img then
 				for _, face in FACES do

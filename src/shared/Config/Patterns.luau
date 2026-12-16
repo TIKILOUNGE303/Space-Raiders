@@ -92,6 +92,13 @@ Patterns.FOUNDER_OPEN = true
 
 -- How dark the pattern shades the base color (0 = black, 1 = no change).
 Patterns.SHADE = 0.5
+-- Soft, many-tone patterns (Cloud most of all) barely show on small ship parts at 50%, so on
+-- ships they shade up to 75% darker (Ryan, Dec 16; bases keep 50%, they looked good there).
+Patterns.SHIP_SHADE_SOFT = 0.25
+Patterns.SOFT = {
+	Cloud = true, Swamp = true, UrbanShatter = true, DesertStorm = true,
+	Puzzle = true, NightOps = true, SplinterShards = true, CelShade = true,
+}
 
 -- Chance a paint can found in loot is a Pattern Can instead.
 Patterns.CAN_CHANCE = 0.25
