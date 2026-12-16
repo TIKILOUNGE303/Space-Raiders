@@ -5,7 +5,10 @@ local Game = {}
 Game.CELL = 2 -- studs per build grid cell (matches the Blender part pipeline)
 
 -- Ship build volume, in cells (x = width, y = height, z = length; z = 0 is the nose)
-Game.GRID = { x = 18, y = 10, z = 26 }
+-- Ryan (Dec 16): 30% bigger build area/hangar for bigger ships (was 18 x 10 x 26). Old saved
+-- designs are moved by GRID_SHIFT so they stay in the middle (DataService "gridV2").
+Game.GRID = { x = 24, y = 13, z = 34 }
+Game.GRID_SHIFT = { x = 3, z = 4 }
 
 -- Flight feel (thrust-to-weight bands are hidden from players behind the Speed bar)
 Game.Flight = {

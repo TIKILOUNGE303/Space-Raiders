@@ -210,6 +210,7 @@ function DataService.load(player: Player): any
 	local template = DataService.defaults()
 	if type(data) ~= "table" then
 		data = template
+		data.gridV2 = true -- a new save already uses the bigger build grid
 	else
 		reconcile(data, template)
 		-- starter parts added later (like the starter Laser Cannon) unlock for old saves too
@@ -250,6 +251,21 @@ function DataService.load(player: Player): any
 		data.bay.width = Game.Progress.bayWidth
 		-- the safe vault shrank (Ryan, Dec 14): repack it narrower, most valuable first; what
 		-- doesn't fit moves to the Storage Bay (or stays in a taller vault if the bay is full too)
+		-- the build grid grew (Ryan, Dec 16): move saved ships so they stay centred
+		if data.gridV2 ~= true then
+			data.gridV2 = true
+			local sh = Game.GRID_SHIFT
+			for _, d in (data.designs or {}) :: { any } do
+				if type(d) == "table" and type(d.parts) == "table" then
+					for _, pt in d.parts do
+						if type(pt) == "table" and type(pt.x) == "number" and type(pt.z) == "number" then
+							pt.x += sh.x
+							pt.z += sh.z
+						end
+					end
+				end
+			end
+		end
 		if data.vaultV3 ~= true then
 			data.vaultV3 = true
 			local old = data.vault.items
