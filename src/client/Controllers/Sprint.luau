@@ -24,20 +24,18 @@ end
 function Sprint.init()
 	local sprintGui: ScreenGui? = nil
 	if UserInputService.TouchEnabled then
-		local gui = Instance.new("ScreenGui")
-		gui.Name = "SprintGui"
-		gui.ResetOnSpawn = false
-		gui.Parent = player:WaitForChild("PlayerGui")
+		-- same scaled screen as BOOST so the two line up on every phone
+		local gui = Kit.screen("SprintGui", 2)
 		sprintGui = gui
 		local cam = workspace.CurrentCamera
 		local small = cam ~= nil and cam.ViewportSize.Y < 500
 		local btn: TextButton
 		btn = Kit.button("SPRINT", {
-			Size = if small then UDim2.new(0, 82, 0, 40) else UDim2.new(0, 96, 0, 56), -- 25% smaller on phones (Ryan)
+			Size = if small then UDim2.new(0, 82, 0, 48) else UDim2.new(0, 96, 0, 56), -- 25% smaller on phones (Ryan)
 			AnchorPoint = Vector2.new(1, 1),
 			-- stacked right above BOOST, same width and lined up with it (Ryan's iPhone check, Dec 16)
 			Position = if small then UDim2.new(1, -190, 1, -100) else UDim2.new(1, -190, 1, -116),
-			TextSize = if small then 15 else 18,
+			TextSize = if small then 20 else 18,
 			BackgroundColor3 = Color3.fromRGB(30, 70, 40),
 			Parent = gui,
 		}, function()
