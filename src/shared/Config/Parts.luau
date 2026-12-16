@@ -152,7 +152,7 @@ local BASE: { Base } = {
 	{ type = "utility", kind = "shield_s", name = "Mini Shield", size = { 1, 1, 1 }, mass = 0.6, health = 15, power = -3, shield = 15, price = 0.8, look = "shield", mesh = "Shield_S_SM_T%d" },
 	{ type = "utility", kind = "shield", name = "Shield Emitter", size = { 2, 2, 2 }, mass = 1.5, health = 30, power = -6, shield = 25, price = 1.5, mesh = "Shield_SM_T%d" },
 	{ type = "weapon", kind = "laser", name = "Laser Cannon", size = { 1, 1, 4 }, mass = 1.5, health = 40, power = -1.5, damage = 10, price = 1.5, mesh = "Gun_L_SM_T%d" },
-	{ type = "weapon", kind = "laser_twin", name = "Twin Laser", size = { 2, 1, 4 }, mass = 2.8, health = 70, power = -4, damage = 22, price = 2.5, look = "laser_twin", mesh = "Twin_Laser_SM_T%d" },
+	{ type = "weapon", kind = "laser_twin", name = "Twin Laser", size = { 2, 1, 4 }, mass = 2.8, health = 70, power = -3.5, damage = 22, price = 2.5, look = "laser_twin", mesh = "Twin_Laser_SM_T%d" },
 	{ type = "weapon", kind = "missile", name = "Missile Pod", size = { 2, 2, 3 }, mass = 3, health = 60, power = -2.5, damage = 30, price = 3, look = "missile", mesh = "Missile_Pod_SM_T%d" },
 }
 
