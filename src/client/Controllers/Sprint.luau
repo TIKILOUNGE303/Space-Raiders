@@ -33,7 +33,7 @@ function Sprint.init()
 		btn = Kit.button("SPRINT", {
 			Size = UDim2.new(0, 96, 0, 56),
 			AnchorPoint = Vector2.new(1, 1),
-			Position = UDim2.new(1, -296, 1, -12), -- bottom row, left of BOOST, clear of the jump button (Ryan, Dec 16)
+			Position = UDim2.new(1, -190, 1, -116), -- stacked above BOOST: the bottom middle is the tool bar (Ryan, Dec 16)
 			TextSize = 18,
 			BackgroundColor3 = Color3.fromRGB(30, 70, 40),
 			Parent = gui,

@@ -94,10 +94,11 @@ end
 
 function Guide.init()
 	gui = Kit.screen("Guide", 3)
+	gui.IgnoreGuiInset = true -- right under the compass (Ryan, Dec 16)
 	banner = Kit.new("Frame", {
 		Name = "Banner",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 116),
+		Position = UDim2.new(0.5, 0, 0, 84),
 		Size = UDim2.new(0.9, 0, 0, 70),
 		BackgroundColor3 = Color3.fromRGB(14, 40, 26),
 		BackgroundTransparency = 0.15,
