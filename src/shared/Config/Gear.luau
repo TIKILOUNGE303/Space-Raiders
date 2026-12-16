@@ -48,8 +48,8 @@ Gear.STATS = {
 		air = { 32, 36, 40, 44, 48, 54 },
 		regen = { 30, 34, 38, 42, 46, 52 },
 	},
-	-- sprint speed x walk speed (Ryan, Dec 16: 1.5x at tier 1 up to 3x at max; 1.1 felt like nothing)
-	boots = { sprint = { 1.5, 1.8, 2.1, 2.4, 2.7, 3.0 } },
+	-- sprint speed x walk speed (Ryan, Dec 16: 1.5x at tier 1 up to 2.5x at max; 1.1 felt like nothing)
+	boots = { sprint = { 1.5, 1.7, 1.9, 2.1, 2.3, 2.5 } },
 }
 
 Gear.TIER_GLOW = {

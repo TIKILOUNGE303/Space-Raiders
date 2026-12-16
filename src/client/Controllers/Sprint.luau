@@ -108,7 +108,7 @@ local function watchGlows()
 				local flat = Vector3.new(v.X, 0, v.Z).Magnitude
 				local ratio = flat / WALK
 				if ratio > 1.3 and not hum.Sit and hum.FloorMaterial ~= Enum.Material.Air then
-					setGlow(char, math.clamp(math.floor((ratio - 1.5) / 0.3 + 0.5) + 1, 1, 6))
+					setGlow(char, math.clamp(math.floor((ratio - 1.5) / 0.2 + 0.5) + 1, 1, 6))
 				elseif glows[char] then
 					clearGlow(char)
 				end
