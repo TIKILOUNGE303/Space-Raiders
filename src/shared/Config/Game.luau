@@ -98,7 +98,7 @@ Game.Events = {
 -- (level 1 comes with Storage Bay Tier 2). Farm Drone: plants per run, seconds between runs,
 -- build/upgrade cost; auto-sell from level 6.
 Game.BaseDrones = {
-	cargo = { squares = { 15, 25, 40, 60, 90, 140 }, cost = { 0, 1000, 2500, 5000, 10000, 20000 }, flySeconds = 2.2 },
+	cargo = { squares = { 15, 25, 40, 60, 90, 140 }, cost = { 0, 1000, 2500, 5000, 10000, 20000 }, flySeconds = 3.1 }, -- 40% slower trips, but it keeps going until the hold is empty (Ryan, Dec 16)
 	farm = { plants = { 1, 2, 3, 4, 6, 6 }, every = { 60, 50, 40, 32, 25, 20 }, cost = { 1500, 3000, 6000, 10000, 16000, 25000 }, autoSellLevel = 6 },
 	-- Scout guard drones (Ryan, Dec 15): up to 3, all level 1; fly round the base and shoot
 	-- raiders on foot (same rule as the turrets: on the deck, or anywhere near during a raid)

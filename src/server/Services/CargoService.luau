@@ -241,7 +241,7 @@ actions.lock = function(player, data, fromName, index, owner, slot)
 end
 
 -- unlock: safe slot `slot` of `owner` -> grid `toName` (default: the owner's own grid).
-actions.unlock = function(player, data, owner, slot, toName)
+actions.unlock = function(player, data, owner, slot, toName, pos)
 	if owner ~= "bag" and owner ~= "ship" then
 		return false, "Bad request"
 	end
@@ -265,13 +265,21 @@ actions.unlock = function(player, data, owner, slot, toName)
 	if not e then
 		return false, "Safe slot is empty"
 	end
-	if target == "vault" then
+	if target == "vault" or target == "bay" then
 		local def = Items.byId[e.id]
-		if not def or not def.vaultable then
-			return false, "The vault holds materials and seeds only."
+		if not def or def.vaultable == false then
+			return false, "That can't go in storage."
 		end
 	end
-	local x, y, r = CargoGrid.findSpot(to, toRows, e.id)
+	-- where you dropped it if it fits there, otherwise the first free spot (Ryan, Dec 16:
+	-- safe slots move straight anywhere, no bag stop first)
+	local x: number?, y: number?, r: number?
+	local p = if pos ~= nil then readPos(pos) else nil
+	if p and CargoGrid.fits(to, toRows, e.id, p.x, p.y, p.r) then
+		x, y, r = p.x, p.y, p.r
+	else
+		x, y, r = CargoGrid.findSpot(to, toRows, e.id)
+	end
 	if not x then
 		return false, "No room there"
 	end
@@ -279,6 +287,37 @@ actions.unlock = function(player, data, owner, slot, toName)
 	table.insert(to.items, e)
 	hold.safe[slot] = false
 	return true, "Unlocked."
+end
+
+-- safe slot -> another safe slot (bag <-> ship, or a different slot of the same one)
+actions.safeMove = function(player, data, owner, slot, toOwner, toSlot)
+	if (owner ~= "bag" and owner ~= "ship") or (toOwner ~= "bag" and toOwner ~= "ship") then
+		return false, "Bad request"
+	end
+	local hold, _, why = container(player, data, owner)
+	if not hold then
+		return false, why :: string
+	end
+	local to, _, why2 = container(player, data, toOwner)
+	if not to then
+		return false, why2 :: string
+	end
+	if type(slot) ~= "number" or type(toSlot) ~= "number" or to.safe[toSlot] == nil then
+		return false, "No such safe slot"
+	end
+	local e = hold.safe[slot]
+	if not e then
+		return false, "Safe slot is empty"
+	end
+	if hold == to and slot == toSlot then
+		return true, ""
+	end
+	if to.safe[toSlot] ~= false then
+		return false, "Safe slot is full"
+	end
+	to.safe[toSlot] = e
+	hold.safe[slot] = false
+	return true, "Moved to the other safe slot."
 end
 
 actions.fromSafe = function(player, data, slot)

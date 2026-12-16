@@ -246,9 +246,9 @@ local function finishDrag(pos: Vector2)
 		if col.root.Visible and col.safe then
 			for _, slot in (col.safe :: Frame):GetChildren() do
 				if slot:IsA("Frame") and inside(slot, pos) then
-					if safeOwner(d.kind) then
-						Toast.show("Drag it onto a grid first.", "bad")
-						CargoUI.refresh()
+					local from = safeOwner(d.kind)
+					if from then
+						act("safeMove", from, d.index, owner, slot.LayoutOrder)
 					else
 						act("lock", d.kind, d.index, owner, slot.LayoutOrder)
 					end
@@ -260,15 +260,15 @@ local function finishDrag(pos: Vector2)
 	-- onto a grid?
 	for name, col in columns do
 		if col.root.Visible and inside(col.grid, pos) then
-			local owner = safeOwner(d.kind)
-			if owner then
-				act("unlock", owner, d.index, name)
-				return
-			end
 			local px = cellPixels(col.grid)
 			local rel = pos - col.grid.AbsolutePosition + col.grid.CanvasPosition - d.grab
 			local x = math.floor(rel.X / px + 0.5)
 			local y = math.floor(rel.Y / px + 0.5)
+			local owner = safeOwner(d.kind)
+			if owner then
+				act("unlock", owner, d.index, name, { x = x, y = y, r = d.r or 0 })
+				return
+			end
 			if name == d.kind then
 				act("move", name, d.index, { x = x, y = y, r = d.r })
 			else

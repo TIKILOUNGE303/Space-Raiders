@@ -347,6 +347,15 @@ end
 
 -- One Cargo Drone trip: moves whole stacks from the ship hold, up to `squares` cells' worth.
 -- Returns items moved, items that had no room, and whether something was too big to carry.
+local function safeLeft(data: any): boolean
+	for _, e in (data.cargo and data.cargo.safe) or {} do
+		if type(e) == "table" then
+			return true
+		end
+	end
+	return false
+end
+
 local function cargoTrip(player: Player, data: any, squares: number): (number, number, number, boolean)
 	-- best things into the small safe vault first, then the Storage Bay, then crates (Ryan)
 	local targets: { { hold: any, rows: number, vault: boolean } } = { { hold = data.vault, rows = S.Data.vaultRows(data), vault = true } }
@@ -372,9 +381,9 @@ local function cargoTrip(player: Player, data: any, squares: number): (number, n
 		if def and e.n > 0 then
 			local w, h = CargoGrid.size(def, 0)
 			local cells = w * h
-			if cells > squares then
-				tooBig = true
-			elseif cells <= budget then
+			-- an item bigger than one load rides alone on its own trip (Ryan, Dec 16: unload
+			-- everything, however many trips it takes)
+			if cells <= budget or (cells > squares and budget == squares) then
 				local before = e.n
 				for _, t in targets do
 					if e.n <= 0 then
@@ -403,6 +412,28 @@ local function cargoTrip(player: Player, data: any, squares: number): (number, n
 			table.remove(data.cargo.items, i)
 		end
 	end
+	-- the ship's safe slots go into the safe vault too, while it has room (Ryan, Dec 16)
+	if budget > 0 and type(data.cargo.safe) == "table" then
+		for i, e in data.cargo.safe do
+			if budget <= 0 then
+				break
+			end
+			if type(e) == "table" and e.n and e.n > 0 then
+				local def = Items.byId[e.id]
+				if def and def.vaultable ~= false then
+					local got = CargoGrid.add(data.vault, S.Data.vaultRows(data), e.id, e.n, e.data)
+					if got > 0 then
+						moved += got
+						e.n -= got
+						budget -= 1
+						if e.n <= 0 then
+							data.cargo.safe[i] = false
+						end
+					end
+				end
+			end
+		end
+	end
 	return moved, noRoom, toCrates, tooBig
 end
 
@@ -420,7 +451,7 @@ function BaseDroneService.unload(player: Player): (boolean, string)
 	if not ship or not ship.root or not info.plate or (ship.root.Position - info.plate.Position).Magnitude > 70 then
 		return false, "Park your ship on your hangar pad first."
 	end
-	if #data.cargo.items == 0 then
+	if #data.cargo.items == 0 and not safeLeft(data) then
 		return false, "Your ship hold is empty."
 	end
 	ensure(player)
@@ -440,7 +471,7 @@ function BaseDroneService.unload(player: Player): (boolean, string)
 		local total, trips, crates = 0, 0, 0
 		local noRoom, tooBig = 0, false
 		local ok = pcall(function()
-			while trips < 40 and player.Parent and bot.model.Parent do
+			while trips < 100 and player.Parent and bot.model.Parent do
 				local s = S.Ship and S.Ship.get(player)
 				if not s or not s.root or (s.root.Position - info.plate.Position).Magnitude > 70 then
 					break
@@ -459,7 +490,7 @@ function BaseDroneService.unload(player: Player): (boolean, string)
 				fly(bot, dest, B.cargo.flySeconds)
 				S.Data.push(player)
 				task.wait(0.4)
-				if #data.cargo.items == 0 then
+				if #data.cargo.items == 0 and not safeLeft(data) then
 					break
 				end
 			end
