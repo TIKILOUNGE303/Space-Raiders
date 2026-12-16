@@ -98,16 +98,18 @@ function HUD.init()
 	-- While a big window (or the Ship Builder) is open, everything else steps aside so
 	-- nothing shows on top of it or through it: this menu, Roblox's jump button, tool bar,
 	-- player list and prompts (Ryan's phone check, Dec 16)
-	local covered: boolean? = nil
+	local lastKey: string? = nil
 	task.spawn(function()
 		while true do
 			local now = Kit.anyWindowOpen()
-			if now ~= covered then
-				covered = now
+			local key = tostring(now) .. tostring(isFlying)
+			if key ~= lastKey then
+				lastKey = key
 				menu.Visible = not now
 				pcall(function()
 					local SG = game:GetService("StarterGui")
-					SG:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, not now)
+					-- the tool bar also hides while flying: it ran into the speed readout on phones
+					SG:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, not now and not isFlying)
 					SG:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, not now)
 					game:GetService("ProximityPromptService").Enabled = not now
 					if touch then
