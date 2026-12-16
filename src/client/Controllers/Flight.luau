@@ -284,7 +284,7 @@ local function buildTouchPad()
 	local left = Kit.new("Frame", {
 		Size = UDim2.new(0, S + 104, 0, bh * 2 + gap),
 		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 16, 1, -12),
+		Position = UDim2.new(0, 24, 1, -24), -- same gap from the edge as the right stick (Ryan)
 		BackgroundTransparency = 1,
 		Parent = pad,
 	})
