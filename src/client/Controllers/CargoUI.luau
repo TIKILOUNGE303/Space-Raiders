@@ -441,6 +441,39 @@ local function itemTile(parent: Instance, e: any, pos: UDim2, size: UDim2, isSel
 		if partPicture(Parts.byId[e.data] :: Parts.PartDef, tile) then
 			icon = "part"
 		end
+	elseif def.id == "vault_key" then
+		-- Ryan (Dec 15): the key on the tile was too small, so draw a big gold key that fills it
+		icon = "key"
+		local gold = Color3.fromRGB(255, 194, 51)
+		local keyArt = Kit.new("Frame", {
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, -8, 1, -8),
+			Position = UDim2.new(0, 4, 0, 4),
+			Rotation = -35,
+			Parent = tile,
+		})
+		Kit.new("Frame", { -- ring
+			BackgroundTransparency = 1,
+			Size = UDim2.new(0.42, 0, 0.42, 0),
+			Position = UDim2.new(0.02, 0, 0.29, 0),
+			Parent = keyArt,
+		}, { Kit.corner(100), Kit.stroke(gold, 5, 0) })
+		Kit.new("Frame", { -- shaft
+			BackgroundColor3 = gold,
+			BorderSizePixel = 0,
+			Size = UDim2.new(0.56, 0, 0.13, 0),
+			Position = UDim2.new(0.42, 0, 0.435, 0),
+			Parent = keyArt,
+		})
+		for _, tx in { 0.72, 0.86 } do -- teeth
+			Kit.new("Frame", {
+				BackgroundColor3 = gold,
+				BorderSizePixel = 0,
+				Size = UDim2.new(0.09, 0, 0.17, 0),
+				Position = UDim2.new(tx, 0, 0.56, 0),
+				Parent = keyArt,
+			})
+		end
 	elseif icon then
 		Kit.new("ImageLabel", {
 			Image = icon,

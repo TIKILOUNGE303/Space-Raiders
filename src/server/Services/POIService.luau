@@ -1256,6 +1256,20 @@ local function takeKey(data: any): boolean
 			end
 		end
 	end
+	-- a key kept in a safe slot counts too (and is used up the same way)
+	for _, hold in { data.backpack, data.cargo } do
+		if type(hold) == "table" and type(hold.safe) == "table" then
+			for i, e in hold.safe do
+				if type(e) == "table" and e.id == "vault_key" then
+					e.n -= 1
+					if e.n <= 0 then
+						hold.safe[i] = false
+					end
+					return true
+				end
+			end
+		end
+	end
 	return false
 end
 local function vaultDoor(door: BasePart)
