@@ -90,7 +90,7 @@ function Jetpack.init()
 	barFrame = Kit.new("Frame", {
 		Size = UDim2.new(0, 220, 0, 46),
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -84),
+		Position = UDim2.new(0.5, 0, 1, -100), -- clear of the tool bar (Blaster)
 		BackgroundTransparency = 1,
 		Visible = false,
 		Parent = gui,
