@@ -31,7 +31,7 @@ function Sprint.init()
 		btn = Kit.button("SPRINT", {
 			Size = UDim2.new(0, 96, 0, 56),
 			AnchorPoint = Vector2.new(1, 1),
-			Position = UDim2.new(1, -150, 1, -146),
+			Position = UDim2.new(1, -110, 1, -12), -- lower and to the right, beside the jump button (Ryan, Dec 16)
 			TextSize = 18,
 			BackgroundColor3 = Color3.fromRGB(30, 70, 40),
 			Parent = gui,
