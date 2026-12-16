@@ -100,7 +100,8 @@ local function rollContents(tableName: string?, pos: Vector3?): { Content }
 	local out: { Content } = {}
 	-- city chests sometimes hold a Vault Key (Ryan, Dec 15)
 	if tableName == "city" and rng:NextNumber() < Game.Vaults.keyChance then
-		table.insert(out, { id = "vault_key", n = 1 })
+		-- the key only opens vaults on the planet it came from (Ryan, Dec 16)
+		table.insert(out, { id = "vault_key", n = 1, data = if pos then Game.planetKeyAt(pos) else "mars" })
 	end
 	local gotBlueprint = false
 	local rolls = rng:NextInteger(lt.rolls[1], lt.rolls[2]) + (if rng:NextNumber() < zone then 1 else 0)

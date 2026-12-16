@@ -465,6 +465,16 @@ local function itemTile(parent: Instance, e: any, pos: UDim2, size: UDim2, isSel
 			Position = UDim2.new(0.42, 0, 0.435, 0),
 			Parent = keyArt,
 		})
+		if type(e.data) == "string" then
+			Kit.label(Game.planetName(e.data), {
+				Size = UDim2.new(1, -4, 0, 12),
+				Position = UDim2.new(0, 2, 0, 1),
+				TextScaled = true,
+				Font = T.bold,
+				TextColor3 = gold,
+				Parent = tile,
+			})
+		end
 		for _, tx in { 0.72, 0.86 } do -- teeth
 			Kit.new("Frame", {
 				BackgroundColor3 = gold,
@@ -637,6 +647,8 @@ local function drawInfo(d: any, visible: { [string]: boolean })
 		title = "Paint Can: " .. Items.paintName(e.data)
 	elseif def.category == "pattern" and type(e.data) == "string" and Patterns.byKey[e.data] then
 		title = "Pattern Can: " .. Patterns.byKey[e.data].name
+	elseif def.id == "vault_key" and type(e.data) == "string" then
+		title = Game.planetName(e.data) .. " Vault Key (opens a vault on " .. Game.planetName(e.data) .. ")"
 	end
 	Kit.label(title, { Font = T.bold, TextSize = 17, TextWrapped = true, Size = UDim2.new(1, 0, 0, 40), LayoutOrder = 0, Parent = infoFrame })
 	if shown then

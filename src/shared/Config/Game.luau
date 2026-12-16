@@ -204,6 +204,25 @@ function Game.depositTier(pos: Vector3, roll: number): number
 	return base
 end
 
+-- Which planet a spot is on or near ("mars" for Mars and open space). Vault Keys belong to
+-- the planet they were found on (Ryan, Dec 16: a Mars key won't open a Frostara vault).
+function Game.planetKeyAt(pos: Vector3): string
+	for _, p in Game.Planets do
+		if (pos - Game.planetPos(p)).Magnitude < p.size / 2 + 400 then
+			return p.key
+		end
+	end
+	return "mars"
+end
+function Game.planetName(key: string?): string
+	for _, p in Game.Planets do
+		if p.key == key then
+			return p.name
+		end
+	end
+	return "Mars"
+end
+
 function Game.lockedPlanetAt(pos: Vector3, level: number): any?
 	for _, p in Game.Planets do
 		if level < p.level and (pos - Game.planetPos(p)).Magnitude < p.size / 2 + Game.PLANET_LOCK_MARGIN then

@@ -1242,11 +1242,11 @@ type BuildOpts = { roof: boolean?, warehouse: boolean?, simple: boolean?, lamp: 
 
 -- Vault doors (Ryan, Dec 15): a Vault Key from the bag or ship hold opens one for everyone
 -- for a while, then it shuts again.
-local function takeKey(data: any): boolean
+local function takeKey(data: any, planet: string): boolean
 	for _, hold in { data.backpack, data.cargo } do
 		if type(hold) == "table" and type(hold.items) == "table" then
 			for i, e in hold.items do
-				if e.id == "vault_key" then
+				if e.id == "vault_key" and (e.data == nil or e.data == planet) then
 					e.n -= 1
 					if e.n <= 0 then
 						table.remove(hold.items, i)
@@ -1260,7 +1260,7 @@ local function takeKey(data: any): boolean
 	for _, hold in { data.backpack, data.cargo } do
 		if type(hold) == "table" and type(hold.safe) == "table" then
 			for i, e in hold.safe do
-				if type(e) == "table" and e.id == "vault_key" then
+				if type(e) == "table" and e.id == "vault_key" and (e.data == nil or e.data == planet) then
 					e.n -= 1
 					if e.n <= 0 then
 						hold.safe[i] = false
@@ -1299,8 +1299,9 @@ local function vaultDoor(door: BasePart)
 			say("Reach level " .. locked.level .. " to open vaults on " .. locked.name .. "!", "bad")
 			return
 		end
-		if not takeKey(data) then
-			say("You need a Vault Key. Look for one in city chests!", "bad")
+		local planet = Game.planetKeyAt(door.Position)
+		if not takeKey(data, planet) then
+			say("You need a " .. Game.planetName(planet) .. " Vault Key. Look in city chests on " .. Game.planetName(planet) .. "!", "bad")
 			return
 		end
 		open = true
