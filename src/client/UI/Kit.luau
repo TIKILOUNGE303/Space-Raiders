@@ -147,6 +147,34 @@ function Kit.button(text: string, props: { [string]: any }?, onClick: (() -> ())
 	return b
 end
 
+-- Paint bucket button (Ryan, Dec 16: one look everywhere you paint, no words to spill out).
+-- Drawn from frames; setColor(c) tints the paint to what you're wearing now.
+function Kit.paintBucket(props: { [string]: any }, onClick: () -> ()): (TextButton, (Color3) -> ())
+	local b = Kit.button("", props, onClick)
+	b.BackgroundColor3 = Color3.fromRGB(30, 50, 70)
+	local function bit(size: UDim2, pos: UDim2, color: Color3, z: number, round: number?): Frame
+		local f = Kit.new("Frame", { Size = size, Position = pos, BackgroundColor3 = color, BorderSizePixel = 0, ZIndex = z, Parent = b })
+		Kit.new("UICorner", { CornerRadius = UDim.new(round or 0.2, 0), Parent = f })
+		return f
+	end
+	local handle = Kit.new("Frame", { Size = UDim2.fromScale(0.42, 0.42), Position = UDim2.fromScale(0.29, 0.14), BackgroundTransparency = 1, ZIndex = 2, Parent = b })
+	Kit.new("UICorner", { CornerRadius = UDim.new(0.5, 0), Parent = handle })
+	Kit.new("UIStroke", { Thickness = 3, Color = Color3.fromRGB(200, 210, 222), Parent = handle })
+	bit(UDim2.fromScale(0.5, 0.42), UDim2.fromScale(0.25, 0.42), Color3.fromRGB(215, 222, 232), 3, 0.15) -- can
+	bit(UDim2.fromScale(0.58, 0.08), UDim2.fromScale(0.21, 0.38), Color3.fromRGB(150, 160, 175), 4, 0.5) -- rim
+	local paint = {
+		bit(UDim2.fromScale(0.5, 0.12), UDim2.fromScale(0.25, 0.45), T.good, 4, 0.1), -- paint band
+		bit(UDim2.fromScale(0.12, 0.26), UDim2.fromScale(0.25, 0.5), T.good, 5, 0.5), -- drip
+		bit(UDim2.fromScale(0.36, 0.08), UDim2.fromScale(0.32, 0.86), T.good, 2, 0.5), -- puddle
+	}
+	local function setColor(c: Color3)
+		for _, f in paint do
+			f.BackgroundColor3 = c
+		end
+	end
+	return b, setColor
+end
+
 export type Bar = { frame: Frame, set: (fill: number, color: Color3, text: string) -> () }
 
 -- A labeled meter, e.g. the Speed and Power bars in the ship builder.

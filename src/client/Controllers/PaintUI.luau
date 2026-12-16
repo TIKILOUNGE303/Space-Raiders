@@ -19,7 +19,7 @@ local win: Frame
 local titleLabel: TextLabel? = nil
 local target: string = "command" -- the module being painted ("command" = the centre deck)
 local rows: { [string]: Frame } = {}
-local patternRow: ScrollingFrame
+local patternRow: Frame
 local T = Kit.Theme
 
 local function paintButton(slot: string, hex: string, row: Frame)
@@ -46,14 +46,14 @@ local function drawPatterns(d: any, own: any)
 	local base = Util.color(Paints.baseHex(mainHex))
 	local wearing = (own and own.pattern) or d.station.pattern
 	local function tile(order: number, key: string?, name: string)
-		local b = Kit.button("", { Size = UDim2.new(0, 110, 0, 72), BackgroundColor3 = base, LayoutOrder = order, Parent = patternRow }, function()
+		local b = Kit.button("", { Size = UDim2.new(0, 96, 0, 76), BackgroundColor3 = base, LayoutOrder = order, Parent = patternRow }, function()
 			local ok, msg = Remotes.func("SetStationPaint"):InvokeServer("pattern", key or "none", target)
 			Toast.show(msg, if ok then "good" else "bad")
 		end)
 		if key then
 			PaintFx.patternPreview(b, key, base)
 		end
-		Kit.label(name, { Size = UDim2.new(1, -2, 0, 16), Position = UDim2.new(0, 1, 1, -16), TextSize = 10, Font = T.bold, BackgroundTransparency = 0.3, BackgroundColor3 = Color3.new(0, 0, 0), TextColor3 = if wearing == key then T.gold else T.text, Parent = b })
+		Kit.label(name, { Size = UDim2.new(1, -4, 0, 20), Position = UDim2.new(0, 2, 1, -21), TextSize = 12, Font = T.bold, BackgroundTransparency = 0.3, BackgroundColor3 = Color3.new(0, 0, 0), TextColor3 = if wearing == key then T.gold else T.text, Parent = b })
 	end
 	tile(0, nil, "None")
 	for i, p in Patterns.LIST do
@@ -162,50 +162,47 @@ function PaintUI.init()
 	pcall(watchDistance)
 	local gui = Kit.screen("Paint", 10)
 	local content
-	win, content = Kit.window(gui, "Paint Your Station", UDim2.new(0, 440, 0, 460))
+	-- same window as "Paint Your Ship" in the Ship Builder (Ryan, Dec 16: paint should match
+	-- everywhere): docked right, see-through, named swatches in wrapping rows
+	win, content = Kit.window(gui, "Paint Your Station", UDim2.new(0, 340, 0, 560))
+	win.AnchorPoint = Vector2.new(1, 0)
+	win.Position = UDim2.new(1, -8, 0, 8)
+	win.BackgroundTransparency = 0.35
 	for _, c in win:GetChildren() do
 		if c:IsA("TextLabel") then
 			titleLabel = c
 			break
 		end
 	end
-	Kit.list(Enum.FillDirection.Vertical, 6).Parent = content
-	Kit.label("Paints you found (gold border) come first. Use a paint can in your bag to add it.", { Size = UDim2.new(1, 0, 0, 34), TextSize = 12, TextWrapped = true, TextColor3 = T.gold, LayoutOrder = 0, Parent = content })
+	local scroll = Kit.new("ScrollingFrame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 8, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = content }, {
+		Kit.list(Enum.FillDirection.Vertical, 8),
+	}) :: any
+	local order = 0
+	local function section(title: string)
+		order += 1
+		Kit.label(title, { Size = UDim2.new(1, -12, 0, 26), Font = T.bold, TextSize = 18, LayoutOrder = order, Parent = scroll })
+	end
+	local function wrapGrid(gap: number): Frame
+		order += 1
+		local layout = Kit.list(Enum.FillDirection.Horizontal, gap)
+		pcall(function()
+			(layout :: any).Wraps = true
+		end)
+		return Kit.new("Frame", { Size = UDim2.new(1, -12, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = order, Parent = scroll }, { layout }) :: Frame
+	end
+	order += 1
+	Kit.label("Paints you found (gold border) come first. Use a paint can in your bag to add it.", { Size = UDim2.new(1, -12, 0, 34), TextSize = 12, TextWrapped = true, TextColor3 = T.gold, LayoutOrder = order, Parent = scroll })
 	local titles = { main = "Main color", accent = "Accent color", light = "Lights" }
-	for i, slot in { "main", "accent", "light" } do
-		Kit.label(titles[slot], { Font = T.bold, TextColor3 = T.dim, LayoutOrder = i * 2 - 1, Parent = content })
-		local row = Kit.new("ScrollingFrame", {
-			Size = UDim2.new(1, 0, 0, 76),
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-			ScrollBarThickness = 4,
-			AutomaticCanvasSize = Enum.AutomaticSize.X,
-			CanvasSize = UDim2.new(0, 0, 0, 0),
-			ScrollingDirection = Enum.ScrollingDirection.X,
-			LayoutOrder = i * 2,
-			Parent = content,
-		}, {
-			Kit.list(Enum.FillDirection.Horizontal, 8),
-		}) :: any
+	for _, slot in { "main", "accent", "light" } do
+		section(titles[slot])
+		local row = wrapGrid(8)
 		rows[slot] = row
 		for _, hex in StationConfig.PAINTS[slot] do
 			paintButton(slot, hex, row)
 		end
 	end
-	Kit.label("Pattern (shades over the Main color)", { Font = T.bold, TextColor3 = T.dim, LayoutOrder = 7, Parent = content })
-	patternRow = Kit.new("ScrollingFrame", {
-		Size = UDim2.new(1, 0, 0, 86),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		ScrollBarThickness = 4,
-		AutomaticCanvasSize = Enum.AutomaticSize.X,
-		CanvasSize = UDim2.new(0, 0, 0, 0),
-		ScrollingDirection = Enum.ScrollingDirection.X,
-		LayoutOrder = 8,
-		Parent = content,
-	}, {
-		Kit.list(Enum.FillDirection.Horizontal, 8),
-	}) :: any
+	section("Pattern (shades over your Main color)")
+	patternRow = wrapGrid(8) :: any
 	State.changed:Connect(refresh)
 end
 

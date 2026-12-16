@@ -180,13 +180,26 @@ function StationUI.init()
 			break
 		end
 	end
-	Kit.label("Command Center tier is the top tier for every module.", { Size = UDim2.new(1, -150, 0, 40), TextSize = 13, TextWrapped = true, TextColor3 = T.dim, Parent = content })
+	Kit.label("Command Center tier is the top tier for every module.", { Size = UDim2.new(1, -60, 0, 40), TextSize = 13, TextWrapped = true, TextColor3 = T.dim, Parent = content })
 	-- paints only the module you're at (the UPGRADES console paints the centre deck)
-	Kit.button("Paint This", { Size = UDim2.new(0, 140, 0, 40), Position = UDim2.new(1, -140, 0, 0), Parent = content }, function()
+	-- the same paint bucket button as in the Ship Builder (Ryan, Dec 16)
+	local _, setBucket = Kit.paintBucket({ Size = UDim2.new(0, 46, 0, 46), Position = UDim2.new(1, -50, 0, -2), Parent = content }, function()
 		win.Visible = false
 		if StationUI.onPaint then
 			(StationUI.onPaint :: any)(focus)
 		end
+	end)
+	pcall(function()
+		local Util = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Util"))
+		local Paints = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Paints"))
+		local function tint()
+			local d = State.data()
+			if d and d.station and d.station.main then
+				setBucket(Util.color(Paints.baseHex(d.station.main)))
+			end
+		end
+		tint()
+		State.changed:Connect(tint)
 	end)
 	list = Kit.new("ScrollingFrame", {
 		Position = UDim2.new(0, 0, 0, 48),

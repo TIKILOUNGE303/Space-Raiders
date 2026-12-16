@@ -191,9 +191,9 @@ local function moduleShell(parent: Model, out: CFrame, kind: string, m: any, w0:
 	end
 	part(shell, out * CFrame.new(0, dh + (h - dh) / 2, d / 2), Vector3.new(dw, h - dh, 1), wallColor, wallMat)
 	-- glowing door frame
-	part(shell, out * CFrame.new(0, dh + 0.2, d / 2 + 0.3), Vector3.new(dw + 0.6, 0.4, 0.4), light, Enum.Material.Neon, { CanCollide = false })
+	part(shell, out * CFrame.new(0, dh + 0.2, d / 2 + 0.42), Vector3.new(dw + 0.6, 0.4, 0.4), light, Enum.Material.Neon, { CanCollide = false })
 	for _, sx in { -1, 1 } do
-		part(shell, out * CFrame.new(sx * (dw / 2 + 0.2), dh / 2, d / 2 + 0.3), Vector3.new(0.4, dh, 0.4), light, Enum.Material.Neon, { CanCollide = false })
+		part(shell, out * CFrame.new(sx * (dw / 2 + 0.15), dh / 2, d / 2 + 0.42), Vector3.new(0.4, dh, 0.4), light, Enum.Material.Neon, { CanCollide = false })
 	end
 	local top = out * CFrame.new(0, h, 0)
 
@@ -286,7 +286,7 @@ local function moduleShell(parent: Model, out: CFrame, kind: string, m: any, w0:
 		end
 	else
 		-- Star Patrol: flat accent roof, vents, light strip; annex, upper deck and mast by tier
-		part(shell, top, Vector3.new(w + 1, 0.8, d + 1), accent, Enum.Material.SmoothPlastic)
+		part(shell, top, Vector3.new(w + 1.3, 0.8, d + 1.3), accent, Enum.Material.SmoothPlastic) -- wider than the walls: flush edges flickered (z-fighting)
 		part(shell, out * CFrame.new(0, h - 1.5, d / 2 + 0.55), Vector3.new(w, 0.4, 0.2), sig, Enum.Material.Neon, { CanCollide = false })
 		for i = 1, tier + 1 do
 			part(shell, top * CFrame.new(-w / 2 + i * w / (tier + 2), 0.9, -d / 4), Vector3.new(2.4, 1.2, 2.4), TRIM, Enum.Material.Metal)
@@ -394,7 +394,7 @@ local function buildWorkshop(model: Model, cf: CFrame, module: any, main: Color3
 	local fs = StationConfig.sizeScale(module.tier or 1)
 	local rot, out = sideFrame(cf, module.snap, 22 * fs + 2)
 	part(model, out * CFrame.new(0, -1, 0), Vector3.new(22 * fs + 4, 2, 22 * fs + 4), main, Enum.Material.Metal)
-	part(model, out * CFrame.new(0, -0.05, 0), Vector3.new(20 * fs, 0.2, 20 * fs), TRIM, Enum.Material.DiamondPlate)
+	part(model, out * CFrame.new(0, -0.05, 0), Vector3.new(20 * fs - 1.4, 0.2, 20 * fs - 1.4), TRIM, Enum.Material.DiamondPlate)
 	-- building (style + size from the module's line and tier), wide open toward the core
 	moduleShell(model, out, "workshop", module, 20, 19, 12, 14, main, accent, light)
 	-- workbench + forge + tool rack
@@ -745,7 +745,7 @@ local function build(player: Player, data: any, slot: number): StationInfo
 				part(model, hcf * CFrame.new(sx * edgeX, 7, z), Vector3.new(2, 14, 2.4), TRIM, Enum.Material.Metal)
 				part(model, hcf * CFrame.new(sx * edgeX, 7, z - 1.25), Vector3.new(0.3, 11, 0.1), light, Enum.Material.Neon, { CanCollide = false })
 				part(model, hcf * CFrame.new(sx * edgeX, 0.5, z), Vector3.new(3.2, 1, 3.4), accent, Enum.Material.SmoothPlastic)
-				local lamp = part(model, hcf * CFrame.new(sx * (edgeX - 0.6), 14.3, z), Vector3.new(2.4, 0.8, 2.4), light, Enum.Material.Neon, { CanCollide = false })
+				local lamp = part(model, hcf * CFrame.new(sx * (edgeX - 0.6), 14.3, z), Vector3.new(2.4, 0.8, 2.7), light, Enum.Material.Neon, { CanCollide = false })
 				local spot = Instance.new("SpotLight")
 				spot.Face = Enum.NormalId.Bottom
 				spot.Range = 26
@@ -920,7 +920,7 @@ local function build(player: Player, data: any, slot: number): StationInfo
 		local len = PAD_DIST - DECK_RADIUS + 4
 		local walk: { BasePart } = {
 			part(model, rot * CFrame.new(0, -0.6, -(DECK_RADIUS + len / 2 - 2)), Vector3.new(WALK_W, 1.2, len), main, Enum.Material.Metal),
-			part(model, rot * CFrame.new(0, 0.02, -(DECK_RADIUS + len / 2 - 2)), Vector3.new(WALK_W - 3, 0.1, len), main:Lerp(Color3.new(1, 1, 1), 0.25), Enum.Material.DiamondPlate, { CanCollide = false }),
+			part(model, rot * CFrame.new(0, 0.02, -(DECK_RADIUS + len / 2 - 2)), Vector3.new(WALK_W - 3, 0.1, len - 0.2), main:Lerp(Color3.new(1, 1, 1), 0.25), Enum.Material.DiamondPlate, { CanCollide = false }),
 		}
 		for _, sx in { -1, 1 } do
 			table.insert(walk, part(model, rot * CFrame.new(sx * (WALK_W / 2 - 0.9), 0.1, -(DECK_RADIUS + len / 2 - 2)), Vector3.new(0.3, 0.15, len), light, Enum.Material.Neon, { CanCollide = false }))

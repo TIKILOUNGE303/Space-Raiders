@@ -91,6 +91,7 @@ local deleteBtn: TextButton
 local statusLabel: TextLabel
 local mainRow: Frame
 local patternBtn: TextButton
+local setBucketColor: ((Color3) -> ())? = nil
 local patternWin: Frame
 local patternGrid: Frame
 local accentRow: Frame
@@ -466,7 +467,11 @@ end
 local function refreshPatternButton()
 	if patternBtn then
 		local p = design and design.colors and design.colors.pattern
-		patternBtn.Text = "Paint & Pattern\n(" .. (if p and Patterns.byKey[p] then Patterns.byKey[p].name else "no pattern") .. ")"
+		local _ = p
+		local main = design and design.colors and design.colors.main
+		if setBucketColor and main then
+			(setBucketColor :: any)(Util.color(Paints.baseHex(main)))
+		end
 	end
 end
 
@@ -1542,7 +1547,8 @@ local function buildUI()
 	accentRow = paintRow("accent", "Accent color", StationConfig.PAINTS.accent)
 	section("Pattern (shades over your Main color)")
 	patternGrid = wrapGrid(8)
-	patternBtn = Kit.button("Paint & Pattern", { Position = UDim2.new(0, 250, 0, 44), Size = UDim2.new(0, 230, 0, 72), TextSize = 17, BackgroundColor3 = Color3.fromRGB(30, 50, 70), Parent = bottom }, function()
+	-- paint bucket button, same as at the station (Ryan, Dec 16)
+	patternBtn, setBucketColor = Kit.paintBucket({ Position = UDim2.new(0, 250, 0, 44), Size = UDim2.new(0, 72, 0, 72), Parent = bottom }, function()
 		patternWin.Visible = true
 		refreshPaintRows()
 		drawPatternPicker()
