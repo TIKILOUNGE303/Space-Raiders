@@ -172,4 +172,4 @@ Remotes.event("OpenUI").OnClientEvent:Connect(function(name: string, arg: any)
 	end
 end)
 
-Toast.show("Welcome to Space Raiders! Press B near your hangar to build. Jump + hold Space to use your booster pack.", "info")
+Toast.show(if game:GetService("UserInputService").TouchEnabled then "Welcome to Space Raiders! Hold the jump arrow to fly with your booster pack." else "Welcome to Space Raiders! Jump and hold Space to fly with your booster pack.", "info")

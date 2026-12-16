@@ -135,8 +135,8 @@ function Sprint.init()
 		btn = Kit.button("SPRINT", {
 			Size = if small then UDim2.new(0, 82, 0, 48) else UDim2.new(0, 96, 0, 56), -- 25% smaller on phones (Ryan)
 			AnchorPoint = Vector2.new(1, 1),
-			-- stacked right above BOOST, same width and lined up with it (Ryan's iPhone check, Dec 16)
-			Position = if small then UDim2.new(1, -190, 1, -100) else UDim2.new(1, -190, 1, -116),
+			-- bottom row, left of the jump arrow, where BOOST was (the jump arrow boosts now)
+			Position = if small then UDim2.new(1, -190, 1, -40) else UDim2.new(1, -190, 1, -50),
 			TextSize = if small then 20 else 18,
 			BackgroundColor3 = Color3.fromRGB(30, 70, 40),
 			Parent = gui,

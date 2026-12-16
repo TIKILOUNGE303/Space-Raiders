@@ -1,5 +1,5 @@
 --!strict
--- Booster pack every player has. Jump, then HOLD Space to fly. Fuel refills when you land.
+-- Booster pack every player has. Jump, then HOLD Space (or the jump arrow on touch) to fly. Fuel refills when you land.
 -- Lets you get from your station or an asteroid back to your parked ship.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -97,35 +97,36 @@ function Jetpack.init()
 	})
 	bar = Kit.bar("Booster", barFrame)
 	if UserInputService.TouchEnabled then
-		-- touch screens: jump with the normal jump button, then hold BOOST
-		local cam = workspace.CurrentCamera
-		local small = cam ~= nil and cam.ViewportSize.Y < 500
-		local boostBtn = Kit.button("BOOST", {
-			Size = if small then UDim2.new(0, 82, 0, 82) else UDim2.new(0, 96, 0, 96), -- 15% smaller on phones (Ryan)
-			AnchorPoint = Vector2.new(1, 1),
-			Position = UDim2.new(1, -190, 1, -12), -- bottom row, left of the jump button (Ryan, Dec 16)
-			TextSize = 20,
-			BackgroundColor3 = Color3.fromRGB(20, 60, 90),
-			Parent = gui,
-		})
-		boostBtn.InputBegan:Connect(function(input)
-			if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
-				touchHeld = true
-				-- give a little hop if you're standing, so one button is enough
-				local character = player.Character
-				local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-				if humanoid and humanoid.FloorMaterial ~= Enum.Material.Air and not humanoid.Sit then
-					humanoid.Jump = true
-				end
+		-- touch screens (Ryan, Dec 16): the jump arrow is also the booster, like Space on a
+		-- keyboard: tap to jump, keep holding (or press again in the air) to boost. The
+		-- separate BOOST button is gone. Roblox remakes its jump button now and then, so we
+		-- keep hooking whichever one is there.
+		local hooked: Instance? = nil
+		local function hook()
+			local pg = player:FindFirstChild("PlayerGui")
+			local tg = pg and pg:FindFirstChild("TouchGui")
+			local frame = tg and tg:FindFirstChild("TouchControlFrame")
+			local jb = frame and frame:FindFirstChild("JumpButton")
+			if jb and jb ~= hooked and jb:IsA("GuiObject") then
+				hooked = jb
+				touchHeld = false
+				jb.InputBegan:Connect(function(input: InputObject)
+					if input.UserInputType == Enum.UserInputType.Touch then
+						touchHeld = true
+					end
+				end)
+				jb.InputEnded:Connect(function(input: InputObject)
+					if input.UserInputType == Enum.UserInputType.Touch then
+						touchHeld = false
+					end
+				end)
 			end
-		end)
-		boostBtn.InputEnded:Connect(function()
-			touchHeld = false
-		end)
-		RunService.Heartbeat:Connect(function()
-			local character = player.Character
-			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-			boostBtn.Visible = humanoid ~= nil and not humanoid.Sit and not Kit.anyWindowOpen()
+		end
+		task.spawn(function()
+			while true do
+				pcall(hook)
+				task.wait(1)
+			end
 		end)
 	end
 	RunService.Heartbeat:Connect(step)
