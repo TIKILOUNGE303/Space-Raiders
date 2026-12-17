@@ -28,6 +28,7 @@ local FUNCTIONS = {
 	"DroneAction", -- (action) -> ok, message (unload, upgradeCargo, upgradeFarm, autoSell)
 	"PlantSeed", -- (plot, seedId) -> ok, message (seed picker at an empty farm plot)
 	"StudioKit", -- () -> ok, message (Studio only: test coins, crystals, materials)
+	"TraderAction", -- ("info") -> info | ("buy", index) | ("sell", bagIndex|"all") -> ok, message (Interstellar Trader)
 }
 
 local Remotes = {}

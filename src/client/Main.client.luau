@@ -36,6 +36,7 @@ local PartyUI = require(Controllers:WaitForChild("PartyUI"))
 local GearClient = require(Controllers:WaitForChild("GearClient"))
 local GearUI = require(Controllers:WaitForChild("GearUI"))
 local MarketUI = require(Controllers:WaitForChild("MarketUI"))
+local TraderUI = require(Controllers:WaitForChild("TraderUI"))
 local PromptFilter = require(Controllers:WaitForChild("PromptFilter"))
 local PaintFxClient = require(Controllers:WaitForChild("PaintFxClient"))
 local HealthBars = require(Controllers:WaitForChild("HealthBars"))
@@ -70,6 +71,7 @@ StationUI.init()
 StationUI.onPaint = PaintUI.open
 WorkshopUI.init()
 MarketUI.init()
+TraderUI.init()
 pcall(GearClient.init)
 GearUI.init()
 PartyUI.init()
@@ -163,6 +165,8 @@ Remotes.event("OpenUI").OnClientEvent:Connect(function(name: string, arg: any)
 		end
 	elseif name == "market" then
 		MarketUI.open()
+	elseif name == "trader" then
+		TraderUI.open()
 	elseif name == "launch" then
 		LaunchUI.open()
 	elseif name == "drones" then

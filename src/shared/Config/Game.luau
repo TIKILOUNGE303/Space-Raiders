@@ -94,6 +94,24 @@ Game.Events = {
 	crashCityChance = 0.2, -- share that land beside a city (any planet); the rest hit the belt
 }
 
+-- Interstellar Trader (Ryan, Dec 16): a copper-and-gold trade ship lands on a random planet
+-- about every 2 hours (1h45 to 2h15), stays a while, and sells a few rare things for
+-- crystals only. Each offer has a small stock for the whole server; when it's gone, it's gone.
+Game.Trader = {
+	first = { 900, 1800 }, -- first visit this long after the server starts
+	every = { 6300, 8100 }, -- then every 1h45 to 2h15
+	stay = 1200, -- seconds it stays parked
+	offers = 5, -- rolled per visit; players see 2 to 5 of them by how many planets they've unlocked
+	reach = 40, -- studs from the trader's counter to buy
+	kinds = { blueprint = 50, paint = 30, pattern = 20 }, -- mix of offers (weights)
+	blueprintTier = { 0, 25, 30, 25, 15, 5 }, -- T1..T6 weights
+	blueprintPrice = 1.5, -- x the Interstellar Market price
+	paintPrice = { 20, 45 },
+	patternPrice = { 40, 90 },
+	stock = { blueprint = { 1, 3 }, paint = { 2, 4 }, pattern = { 1, 2 } },
+	lootBonus = 1.25, -- it buys bag loot for coins at x1.25 value (station pays x1.15)
+}
+
 -- Six planets (Ryan, Dec 13; sizes x1.5 for bigger tops): Mars in the centre (home), five more around it, each locked
 -- until you reach its level. heading = compass degrees (0 = north = world -Z, 90 = east =
 -- +X); dist = studs from Mars's axis; y = height of the centre. A locked planet pushes

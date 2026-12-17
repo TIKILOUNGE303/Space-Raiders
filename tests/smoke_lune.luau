@@ -244,6 +244,25 @@ do
 	for _, m in markersF:GetChildren() do if m:GetAttribute("MarkerKind") == "event" then ev += 1 end end
 	print("crash site markers:", ev, "legendary contents roll ok")
 	assert(ev == 1, "crash site should be on the compass")
+	-- Interstellar Trader: lands, rolls offers, never sells Founder, buys and sells
+	do
+		local Trader = req(Services.TraderService)
+		local players = {}
+		Trader.init({ POI = POI, Data = { get = function(p) return players[p] end, push = function() end, addXP = function() end } }, true)
+		for _ = 1, 30 do
+			for _, o in Trader.rollOffers() do
+				assert(not (o.kind == "pattern" and o.id == "Founder"), "trader must never sell Founder")
+				assert(o.price > 0 and o.left > 0, "offer needs a price and stock")
+			end
+		end
+		assert(Trader.visibleCount(1) == 2 and Trader.visibleCount(99) == 5, "2 offers at level 1, 5 with every planet")
+		assert(Trader.arrive(), "trader should land")
+		local v = Trader._visit()
+		assert(v and v.model:FindFirstChild("TraderCounter"), "trader counter")
+		print("trader landed on", v.planet, "offers", #v.offers)
+		Trader.leave()
+		assert(Trader._visit() == nil, "trader should leave")
+	end
 	-- every server gets its own map: different seeds move the moons and Mars places
 	local G = { World = POI._world }
 	POI.shuffleLayout(11)

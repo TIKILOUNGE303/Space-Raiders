@@ -2219,6 +2219,43 @@ local function announce(text: string, kind: string?)
 	end
 end
 
+-- An open landing spot on a planet's top (Mars or any Game.Planets body), away from its
+-- towns, cities and Mars sites; lays a ground pad there and returns the pad's top.
+-- Used by the Interstellar Trader.
+POIService.MARS_BODY = MARS_BODY
+POIService.marker = marker
+function POIService.landingSpot(site: Instance, body: any, rng: Random): Vector3
+	local isMars = body == MARS_BODY
+	local minR, maxR = 90, math.min(body.size * 0.28, 520)
+	if isMars then
+		minR, maxR = 120, 420
+	end
+	local x, z = body.pos.X, body.pos.Z
+	for _ = 1, 40 do
+		local a, mr = rng:NextNumber(0, math.pi * 2), rng:NextNumber(minR, maxR)
+		x, z = body.pos.X + math.cos(a) * mr, body.pos.Z + math.sin(a) * mr
+		local clear = true
+		for _, c in POIService.cities do
+			if Vector2.new(x - c.pos.X, z - c.pos.Z).Magnitude < (c.radius or 60) + 80 then
+				clear = false
+				break
+			end
+		end
+		if clear and isMars then
+			for _, s in Game.World.marsSites do
+				if Vector2.new(x - s[1], z - s[2]).Magnitude < s[3] / 2 + 80 then
+					clear = false
+				end
+			end
+		end
+		if clear then
+			break
+		end
+	end
+	local color = if isMars then Color3.fromRGB(150, 78, 48) else (body.color or Color3.fromRGB(120, 110, 100)):Lerp(Color3.fromRGB(60, 50, 45), 0.4)
+	return groundPad(site, body, x, z, 90, color)
+end
+
 function POIService.startCrash(at: Vector3?): Model?
 	if crashActive then
 		return nil

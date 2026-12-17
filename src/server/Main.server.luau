@@ -41,6 +41,7 @@ local S = {
 	Defense = require(Services:WaitForChild("DefenseService")),
 	Crates = require(Services:WaitForChild("CrateService")),
 	Market = require(Services:WaitForChild("MarketService")),
+	Trader = require(Services:WaitForChild("TraderService")),
 	Drones = require(Services:WaitForChild("DroneService")),
 	Party = require(Services:WaitForChild("PartyService")),
 	StudioKit = require(Services:WaitForChild("StudioKitService")),
@@ -99,6 +100,9 @@ start("Gear", function()
 end)
 start("Market", function()
 	S.Market.init(S)
+end)
+start("Trader", function()
+	S.Trader.init(S)
 end)
 start("Farm", function()
 	S.Farm.init(S)
