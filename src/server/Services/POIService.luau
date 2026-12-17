@@ -2218,7 +2218,21 @@ function POIService.startCrash(at: Vector3?): Model?
 	local roll = rng:NextNumber()
 	local onMars = at == nil and roll < Game.Events.crashMarsChance
 	-- some crashes land right beside a city (Ryan, Dec 13)
-	local nearCity = if at == nil and not onMars and #POIService.cities > 0 and roll < Game.Events.crashMarsChance + Game.Events.crashCityChance
+	-- out on one of the other planets (Ryan, Dec 16: crash events on every planet)
+	local E = Game.Events
+	local onPlanet: any = nil
+	if at == nil and not onMars and roll < E.crashMarsChance + (E.crashPlanetChance or 0) then
+		local keys = {}
+		for _, p in Game.Planets do
+			if POIService.BODIES[p.key] then
+				table.insert(keys, p.key)
+			end
+		end
+		if #keys > 0 then
+			onPlanet = POIService.BODIES[keys[rng:NextInteger(1, #keys)]]
+		end
+	end
+	local nearCity = if at == nil and not onMars and not onPlanet and #POIService.cities > 0 and roll < E.crashMarsChance + (E.crashPlanetChance or 0) + E.crashCityChance
 		then POIService.cities[rng:NextInteger(1, #POIService.cities)]
 		else nil
 	local center = at or Vector3.new(math.cos(angle) * r, W.orbitHeight + rng:NextNumber(-60, 100), math.sin(angle) * r)
@@ -2243,6 +2257,26 @@ function POIService.startCrash(at: Vector3?): Model?
 			end
 		end
 		top = groundPad(site, MARS_BODY, x, z, 80, Color3.fromRGB(150, 78, 48))
+	elseif onPlanet then
+		-- a random open spot on the planet's top, away from its towns and cities
+		local b = onPlanet
+		local maxR = math.min(b.size * 0.28, 520)
+		local x, z = b.pos.X, b.pos.Z
+		for _ = 1, 30 do
+			local a, mr = rng:NextNumber(0, math.pi * 2), rng:NextNumber(90, maxR)
+			x, z = b.pos.X + math.cos(a) * mr, b.pos.Z + math.sin(a) * mr
+			local clear = true
+			for _, c in POIService.cities do
+				if Vector2.new(x - c.pos.X, z - c.pos.Z).Magnitude < (c.radius or 60) + 70 then
+					clear = false
+					break
+				end
+			end
+			if clear then
+				break
+			end
+		end
+		top = groundPad(site, b, x, z, 80, b.color:Lerp(Color3.fromRGB(60, 50, 45), 0.4))
 	elseif nearCity then
 		local c = nearCity :: any
 		local far = (c.radius or 0) + 125
@@ -2268,6 +2302,7 @@ function POIService.startCrash(at: Vector3?): Model?
 	local siteMarker = marker(top, "CRASH SITE", Color3.fromRGB(255, 80, 60), "event")
 	announce(if onMars
 		then "A ship is crashing on Mars! Fly down to the crash site (red on your compass) for its legendary cache!"
+		elseif onPlanet then "A ship is crashing on " .. tostring(onPlanet.name) .. "! Fly to the crash site (red on your compass) for its legendary cache!"
 		elseif nearCity then "A ship is crashing next to " .. (nearCity :: any).name .. "! Race to the crash site (red on your compass) for its legendary cache!"
 		else "A ship is crashing in the asteroid belt! Race to the crash site (red on your compass) for its legendary cache!", "good")
 

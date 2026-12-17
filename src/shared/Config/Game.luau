@@ -89,8 +89,9 @@ Game.Events = {
 	crashEveryMax = 720,
 	crashLifetime = 300, -- the site disappears after this if nobody empties the cache
 	cacheHold = 3, -- seconds to hold Grab on the legendary cache (so others can fight for it)
-	crashMarsChance = 0.4, -- share of crash events that land on the home planet (Mars)
-	crashCityChance = 0.3, -- share that land beside a city (any planet); the rest hit the belt
+	crashMarsChance = 0.25, -- share of crash events that land on the home planet (Mars)
+	crashPlanetChance = 0.35, -- share that land on one of the other planets (Ryan, Dec 16: all planets)
+	crashCityChance = 0.2, -- share that land beside a city (any planet); the rest hit the belt
 }
 
 -- Six planets (Ryan, Dec 13; sizes x1.5 for bigger tops): Mars in the centre (home), five more around it, each locked
