@@ -456,7 +456,19 @@ local function wreck(parent: Instance, cf: CFrame, scale: number, burning: boole
 		})
 	end
 	-- the imported wreck is the solid thing (Ryan walked through the freighter's body)
-	rockArt(m, { art or "POI_Wreck_Fighter", "POI_Wreck_Fighter" }, cf * CFrame.new(1 * scale, 6 * scale, -1.5 * scale), Vector3.new(44, 12, 48) * scale, hullParts)
+	local wart = rockArt(m, { art or "POI_Wreck_Fighter", "POI_Wreck_Fighter" }, cf * CFrame.new(1 * scale, 6 * scale, -1.5 * scale), Vector3.new(44, 12, 48) * scale, hullParts)
+	if wart then
+		-- the imported wrecks come in plain gray: give each one a worn paint job (a ship
+		-- color, a faded stripe, scorched trim), different every time (Ryan, Dec 16)
+		local hulls = { Color3.fromRGB(150, 155, 162), Color3.fromRGB(60, 78, 110), Color3.fromRGB(96, 104, 70), Color3.fromRGB(130, 52, 44), Color3.fromRGB(200, 196, 184), Color3.fromRGB(70, 74, 82) }
+		local stripes = { Color3.fromRGB(220, 130, 40), Color3.fromRGB(230, 190, 60), Color3.fromRGB(200, 60, 50), Color3.fromRGB(70, 150, 200) }
+		local scorch = Color3.fromRGB(38, 34, 32)
+		WorldArt.paint(wart, {
+			main = hulls[rng:NextInteger(1, #hulls)]:Lerp(scorch, rng:NextNumber(0.1, 0.3)),
+			accent = stripes[rng:NextInteger(1, #stripes)]:Lerp(scorch, 0.25),
+			trim = scorch,
+		})
+	end
 	if burning then
 		local hull = m:FindFirstChild("Hull") :: BasePart
 		local fire = Instance.new("Fire")
@@ -2318,7 +2330,9 @@ function POIService.startCrash(at: Vector3?): Model?
 	task.wait(4)
 	ball:Destroy()
 
-	local spots = wreck(site, CFrame.new(top) * CFrame.Angles(0, rng:NextNumber(0, 6), 0), 0.9, true)
+	-- any of the three crashed-ship models, at random (Ryan, Dec 16)
+	local crashArt = ({ "POI_Wreck_Fighter", "POI_Wreck_Freighter", "POI_Wreck_Frozen" })[rng:NextInteger(1, 3)]
+	local spots = wreck(site, CFrame.new(top) * CFrame.Angles(0, rng:NextNumber(0, 6), 0), 0.9, true, crashArt)
 	local finished = false
 	local legendary: Model? = nil
 	local function finish(winner: Player?)
