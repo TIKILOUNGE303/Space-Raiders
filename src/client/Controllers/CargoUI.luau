@@ -219,7 +219,16 @@ local function safeList(d: any, owner: string): { any }
 	return (hold and hold.safe) or {}
 end
 
-local function freeSafeSlot(d: any, owner: string): number?
+local function freeSafeSlot(d: any, owner: string, item: any?): number?
+	-- a matching stack with room first (crystals stack in safe slots), then an empty slot
+	if item then
+		local def = Items.byId[item.id]
+		for i, v in safeList(d, owner) do
+			if v and def and def.stack > 1 and v.id == item.id and v.data == item.data and v.n < def.stack then
+				return i
+			end
+		end
+	end
 	for i, v in safeList(d, owner) do
 		if not v then
 			return i
@@ -682,9 +691,9 @@ local function drawInfo(d: any, visible: { [string]: boolean })
 	else
 		if def.w == 1 and def.h == 1 then
 			-- personal safe slot first (always with you), then the ship's
-			local owner = if freeSafeSlot(d, "bag") then "bag" elseif visible.ship and freeSafeSlot(d, "ship") then "ship" else nil
+			local owner = if freeSafeSlot(d, "bag", e) then "bag" elseif visible.ship and freeSafeSlot(d, "ship", e) then "ship" else nil
 			btn("Lock in Safe Slot", 10, function()
-				local slot = if owner then freeSafeSlot(d, owner) else nil
+				local slot = if owner then freeSafeSlot(d, owner, e) else nil
 				if not owner or not slot then
 					Toast.show("No free safe slot.", "bad")
 					return

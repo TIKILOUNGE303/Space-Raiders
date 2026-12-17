@@ -199,6 +199,12 @@ actions.bagToSafe = function(player, data, index, slot)
 		return false, "Only 1x1 items fit in a safe slot"
 	end
 	if hold.safe[slot] ~= false then
+		if hold.safe[slot] ~= nil and CargoGrid.stackSafe(hold.safe, slot, e) > 0 then
+			if e.n <= 0 then
+				table.remove(data.backpack.items, index)
+			end
+			return true, "Stacked in the safe slot."
+		end
 		return false, if hold.safe[slot] == nil then "No such safe slot" else "Safe slot is full"
 	end
 	table.remove(data.backpack.items, index)
@@ -233,6 +239,12 @@ actions.lock = function(player, data, fromName, index, owner, slot)
 		return false, "No such safe slot"
 	end
 	if safeHold.safe[slot] ~= false then
+		if CargoGrid.stackSafe(safeHold.safe, slot, e) > 0 then
+			if e.n <= 0 then
+				table.remove(from.items, index)
+			end
+			return true, "Stacked in your safe slot. It can't be stolen."
+		end
 		return false, "Safe slot is full"
 	end
 	table.remove(from.items, index)
@@ -313,6 +325,12 @@ actions.safeMove = function(player, data, owner, slot, toOwner, toSlot)
 		return true, ""
 	end
 	if to.safe[toSlot] ~= false then
+		if CargoGrid.stackSafe(to.safe, toSlot, e) > 0 then
+			if e.n <= 0 then
+				hold.safe[slot] = false
+			end
+			return true, "Stacked."
+		end
 		return false, "Safe slot is full"
 	end
 	to.safe[toSlot] = e

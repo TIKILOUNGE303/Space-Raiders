@@ -40,6 +40,7 @@ type Drone = {
 	alertUntil: number?,
 	patrol: Patrol?, -- city street patrol this drone follows (its home moves along it)
 	offset: Vector3?, -- this drone's spot in the patrol group
+	stuck: number?, -- seconds blocked in a row (it rises out after a while)
 }
 -- A guard group walking a city's street map (Ryan, Dec 14: city guards slowly patrol)
 type Patrol = {
@@ -326,9 +327,28 @@ local function isClear(pos: Vector3): boolean
 end
 DroneService._isClear = isClear
 
+-- Real open air (Ryan, Dec 16: drones spawned in the ground or inside buildings and sat
+-- still): nothing solid around it, nothing over it (not inside a building or under the
+-- ground dome; terrain doesn't show up in isClear), and at least `minH` studs of air below.
+local function openAir(pos: Vector3, minH: number): boolean
+	if not isClear(pos) then
+		return false
+	end
+	if solidHit(pos + Vector3.new(0, 60, 0), pos) then
+		return false -- roof, floor above, or ground over us
+	end
+	if solidHit(pos, pos - Vector3.new(0, minH, 0)) then
+		return false -- too close to the ground
+	end
+	return true
+end
+DroneService._openAir = openAir
+
 -- An open-air spot near `want` for a drone to hover (tries around and above it).
-local function clearSpot(center: Vector3, want: Vector3): Vector3
-	if isClear(want) then
+-- minH: how much air it wants under it (low city guards a bit less).
+local function clearSpot(center: Vector3, want: Vector3, minH: number?): Vector3
+	local h0 = minH or 8
+	if openAir(want, h0) then
 		return want
 	end
 	for _, r in { 14, 20, 26, 34 } do
@@ -336,7 +356,7 @@ local function clearSpot(center: Vector3, want: Vector3): Vector3
 			local a = k / 8 * math.pi * 2
 			for _, h in { 10, 16, 24 } do
 				local p = center + Vector3.new(math.cos(a) * r, h, math.sin(a) * r)
-				if isClear(p) and not solidHit(center + Vector3.new(0, 6, 0), p) then
+				if openAir(p, h0) and not solidHit(center + Vector3.new(0, 6, 0), p) then
 					return p
 				end
 			end
@@ -344,12 +364,13 @@ local function clearSpot(center: Vector3, want: Vector3): Vector3
 	end
 	for up = 10, 80, 10 do
 		local p = want + Vector3.new(0, up, 0)
-		if isClear(p) then
+		if openAir(p, h0) then
 			return p
 		end
 	end
 	return want + Vector3.new(0, 40, 0)
 end
+DroneService._clearSpot = clearSpot
 
 DroneService._players = nil :: { any }?
 local function players(): { any }
@@ -544,7 +565,7 @@ local function die(d: Drone)
 	if d.respawn then
 		local home, tier, kind = d.home, d.tier, d.kind
 		task.delay(if kind == "cannon" then D.cannonRespawn * (1 + math.random() / 3) else D.respawn * (1 + math.random() * 0.2), function()
-			spawnDrone(home, tier, true, kind)
+			spawnDrone(if kind == "cannon" then home else clearSpot(home, home, 6), tier, true, kind)
 		end)
 	end
 end
@@ -699,8 +720,8 @@ function DroneService.guard(center: Vector3, tier: number, count: number, lifeti
 	local pt = if route and #route.nodes > 0 then newPatrol(route, center) else nil
 	for i = 1, count do
 		local a = (i / count) * math.pi * 2
-		local want = center + Vector3.new(math.cos(a) * 14, if low then 4 + (i % 2) else 9 + (i % 2) * 3, math.sin(a) * 14)
-		local home = if low and isClear(want) then want elseif low then clearSpot(center + Vector3.new(0, -6, 0), want) else clearSpot(center, want)
+		local want = center + Vector3.new(math.cos(a) * 14, if low then 7 + (i % 2) else 11 + (i % 2) * 3, math.sin(a) * 14)
+		local home = if low then clearSpot(center + Vector3.new(0, -4, 0), want, 6) else clearSpot(center, want, 8)
 		guardCount += 1
 		local every = D.meleeEvery or 0
 		local kind = if every > 0 and guardCount % every == 0 then "melee" else "gun"
@@ -708,7 +729,7 @@ function DroneService.guard(center: Vector3, tier: number, count: number, lifeti
 		table.insert(out, d.model)
 		if pt then
 			d.patrol = pt
-			d.offset = Vector3.new(math.cos(a) * 8, 4 + (i % 2), math.sin(a) * 8)
+			d.offset = Vector3.new(math.cos(a) * 8, 7 + (i % 2), math.sin(a) * 8)
 			table.insert(pt.members, d)
 		end
 		if group then
@@ -796,6 +817,20 @@ function DroneService.step(dt: number)
 		end
 		if step.Magnitude > 0.01 and solidHit(d.pos, nextPos + step.Unit * 3, ignore) then
 			nextPos = d.pos
+			-- stuck against something for a while: rise out of it so it keeps moving
+			d.stuck = (d.stuck or 0) + dt
+			if d.kind ~= "cannon" and (d.stuck :: number) > 1.5 then
+				local up = d.pos + Vector3.new(0, 1.5, 0)
+				if not solidHit(d.pos, up + Vector3.new(0, 2, 0), ignore) then
+					nextPos = up
+					d.home += Vector3.new(0, 1.5, 0)
+					if d.offset then -- patrol drones get their spot from the group
+						d.offset = (d.offset :: Vector3) + Vector3.new(0, 1.5, 0)
+					end
+				end
+			end
+		else
+			d.stuck = 0
 		end
 		d.pos = nextPos
 		local look = if tpos then tpos :: Vector3 else d.pos + Vector3.new(-math.sin(d.phase * 0.4), 0, math.cos(d.phase * 0.4))

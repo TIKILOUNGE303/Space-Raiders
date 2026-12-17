@@ -231,6 +231,23 @@ function CargoGrid.transfer(from: Hold, index: number, to: Hold, toRows: number,
 end
 
 -- Move a hold item into a safe slot. Only 1x1 items fit in safe slots.
+-- Stack `e` onto the item already in a safe slot when they match (crystals, cogs...).
+-- Returns how many units moved (0 = full or not the same item). e.n goes down by that.
+function CargoGrid.stackSafe(safe: { any }, slot: number, e: any): number
+	local occ = safe[slot]
+	local def = Items.byId[e.id]
+	if type(occ) ~= "table" or not def or def.stack <= 1 or occ.id ~= e.id or occ.data ~= e.data then
+		return 0
+	end
+	local add = math.min(def.stack - occ.n, e.n)
+	if add <= 0 then
+		return 0
+	end
+	occ.n += add
+	e.n -= add
+	return add
+end
+
 function CargoGrid.toSafe(hold: Hold, index: number, slot: number): (boolean, string?)
 	local e = hold.items[index]
 	if not e then
@@ -244,6 +261,13 @@ function CargoGrid.toSafe(hold: Hold, index: number, slot: number): (boolean, st
 		return false, "No such safe slot"
 	end
 	if hold.safe[slot] ~= false then
+		-- same item already there: stack onto it (Ryan, Dec 16: crystals stack in safe slots)
+		if CargoGrid.stackSafe(hold.safe, slot, e) > 0 then
+			if e.n <= 0 then
+				table.remove(hold.items, index)
+			end
+			return true, nil
+		end
 		return false, "Safe slot is full"
 	end
 	table.remove(hold.items, index)
