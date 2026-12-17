@@ -41,6 +41,7 @@ type Drone = {
 	patrol: Patrol?, -- city street patrol this drone follows (its home moves along it)
 	offset: Vector3?, -- this drone's spot in the patrol group
 	stuck: number?, -- seconds blocked in a row (it rises out after a while)
+	fails: number?, -- step errors in a row
 }
 -- A guard group walking a city's street map (Ryan, Dec 14: city guards slowly patrol)
 type Patrol = {
@@ -759,100 +760,131 @@ function DroneService.guard(center: Vector3, tier: number, count: number, lifeti
 end
 
 -- One simulation step for every drone (Heartbeat calls this).
+-- One drone's step. Each drone runs on its own, so one bad drone can't freeze the rest
+-- (an error used to stop every drone after it, every frame: Ryan saw drones doing nothing).
+local stepErrors = 0
+local function stepDrone(d: Drone, dt: number)
+	if d.dead or not d.model.Parent then
+		return
+	end
+	if ((d.model:GetAttribute("Health") :: number?) or 0) <= 0 then
+		die(d)
+		return
+	end
+	d.phase += dt
+	if clock >= d.nextLook then
+		d.nextLook = clock + 0.5
+		d.target = findTarget(d)
+	end
+	local tpos = if d.target then targetPos(d.target :: any) else nil
+	if not tpos then
+		d.target = nil
+	end
+	local want: Vector3
+	local speed = 1.5
+	if tpos and d.kind == "melee" then
+		-- fly straight at the target (back off for a moment after each bump)
+		speed = D.meleeSpeed[d.tier]
+		local to = (tpos :: Vector3) - d.pos
+		local toward = if clock < d.backOff and to.Magnitude > 0.1 then d.pos - to.Unit * 6 + Vector3.new(0, 3, 0) else (tpos :: Vector3)
+		local fromHome = toward - d.home
+		if fromHome.Magnitude > D.meleeLeash then
+			toward = d.home + fromHome.Unit * D.meleeLeash
+		end
+		want = toward
+	elseif tpos then
+		-- close in a little, but stay near home
+		local toward = d.pos + ((tpos :: Vector3) - d.pos).Unit * math.max(0, ((tpos :: Vector3) - d.pos).Magnitude - 22) * 0.5
+		local fromHome = toward - d.home
+		if fromHome.Magnitude > D.leash then
+			toward = d.home + fromHome.Unit * D.leash
+		end
+		want = toward + Vector3.new(0, math.sin(d.phase * 3) * 1.5, 0)
+	else
+		want = d.home + Vector3.new(math.cos(d.phase * 0.4) * 8, math.sin(d.phase * 1.3) * 1.5, math.sin(d.phase * 0.4) * 8)
+	end
+	local nextPos = d.pos:Lerp(want, math.min(1, dt * speed))
+	if d.kind == "cannon" then
+		nextPos = d.home -- cannons stay put and only turn
+	end
+	-- don't fly into rocks or walls (look a little ahead of the move); the target itself
+	-- doesn't block, so melee drones can reach it
+	local step = nextPos - d.pos
+	local ignore: { Instance } = { d.model :: Instance }
+	if d.target then
+		table.insert(ignore, targetRoot(d.target :: any))
+	end
+	if step.Magnitude > 0.01 and solidHit(d.pos, nextPos + step.Unit * 3, ignore) then
+		nextPos = d.pos
+		-- stuck against something for a while: rise out of it so it keeps moving
+		d.stuck = (d.stuck or 0) + dt
+		if d.kind ~= "cannon" and (d.stuck :: number) > 1.5 then
+			local up = d.pos + Vector3.new(0, 1.5, 0)
+			if not solidHit(d.pos, up + Vector3.new(0, 2, 0), ignore) then
+				nextPos = up
+				d.home += Vector3.new(0, 1.5, 0)
+				if d.offset then -- patrol drones get their spot from the group
+					d.offset = (d.offset :: Vector3) + Vector3.new(0, 1.5, 0)
+				end
+			end
+		end
+	else
+		d.stuck = 0
+	end
+	d.pos = nextPos
+	local look = if tpos then tpos :: Vector3 else d.pos + Vector3.new(-math.sin(d.phase * 0.4), 0, math.cos(d.phase * 0.4))
+	if d.kind == "cannon" then
+		look = Vector3.new(look.X, d.pos.Y, look.Z) -- turn only, the base stays level
+	end
+	if (look - d.pos).Magnitude > 0.1 then
+		place(d, CFrame.lookAt(d.pos, look))
+	end
+	if tpos and d.target and clock >= d.nextShot then
+		if d.kind == "melee" then
+			local ok, hit = pcall(bump, d, d.target :: any, tpos :: Vector3)
+			if ok and hit then
+				d.nextShot = clock + D.meleeInterval
+				d.backOff = clock + 0.6
+			else
+				d.nextShot = clock + 0.15
+			end
+		else
+			local ok, fired = pcall(shoot, d, d.target :: any, tpos :: Vector3)
+			d.nextShot = clock + (if ok and fired then D.interval[d.tier] else 0.4)
+		end
+	end
+end
+
 function DroneService.step(dt: number)
 	clock += dt
 	for _, pt in table.clone(patrols) do
-		stepPatrol(pt, dt)
+		local okP, errP = pcall(stepPatrol, pt, dt)
+		if not okP and stepErrors < 20 then
+			stepErrors += 1
+			warn("[Drones] patrol: " .. tostring(errP))
+		end
 	end
 	for _, d in table.clone(drones) do
-		if d.dead or not d.model.Parent then
-			continue
-		end
-		if ((d.model:GetAttribute("Health") :: number?) or 0) <= 0 then
-			die(d)
-			continue
-		end
-		d.phase += dt
-		if clock >= d.nextLook then
-			d.nextLook = clock + 0.5
-			d.target = findTarget(d)
-		end
-		local tpos = if d.target then targetPos(d.target :: any) else nil
-		if not tpos then
-			d.target = nil
-		end
-		local want: Vector3
-		local speed = 1.5
-		if tpos and d.kind == "melee" then
-			-- fly straight at the target (back off for a moment after each bump)
-			speed = D.meleeSpeed[d.tier]
-			local to = (tpos :: Vector3) - d.pos
-			local toward = if clock < d.backOff and to.Magnitude > 0.1 then d.pos - to.Unit * 6 + Vector3.new(0, 3, 0) else (tpos :: Vector3)
-			local fromHome = toward - d.home
-			if fromHome.Magnitude > D.meleeLeash then
-				toward = d.home + fromHome.Unit * D.meleeLeash
+		local ok, err = pcall(stepDrone, d, dt)
+		if not ok then
+			if stepErrors < 20 then
+				stepErrors += 1
+				warn("[Drones] " .. tostring(d.model and d.model.Name) .. ": " .. tostring(err))
 			end
-			want = toward
-		elseif tpos then
-			-- close in a little, but stay near home
-			local toward = d.pos + ((tpos :: Vector3) - d.pos).Unit * math.max(0, ((tpos :: Vector3) - d.pos).Magnitude - 22) * 0.5
-			local fromHome = toward - d.home
-			if fromHome.Magnitude > D.leash then
-				toward = d.home + fromHome.Unit * D.leash
-			end
-			want = toward + Vector3.new(0, math.sin(d.phase * 3) * 1.5, 0)
-		else
-			want = d.home + Vector3.new(math.cos(d.phase * 0.4) * 8, math.sin(d.phase * 1.3) * 1.5, math.sin(d.phase * 0.4) * 8)
-		end
-		local nextPos = d.pos:Lerp(want, math.min(1, dt * speed))
-		if d.kind == "cannon" then
-			nextPos = d.home -- cannons stay put and only turn
-		end
-		-- don't fly into rocks or walls (look a little ahead of the move); the target itself
-		-- doesn't block, so melee drones can reach it
-		local step = nextPos - d.pos
-		local ignore: { Instance } = { d.model :: Instance }
-		if d.target then
-			table.insert(ignore, targetRoot(d.target :: any))
-		end
-		if step.Magnitude > 0.01 and solidHit(d.pos, nextPos + step.Unit * 3, ignore) then
-			nextPos = d.pos
-			-- stuck against something for a while: rise out of it so it keeps moving
-			d.stuck = (d.stuck or 0) + dt
-			if d.kind ~= "cannon" and (d.stuck :: number) > 1.5 then
-				local up = d.pos + Vector3.new(0, 1.5, 0)
-				if not solidHit(d.pos, up + Vector3.new(0, 2, 0), ignore) then
-					nextPos = up
-					d.home += Vector3.new(0, 1.5, 0)
-					if d.offset then -- patrol drones get their spot from the group
-						d.offset = (d.offset :: Vector3) + Vector3.new(0, 1.5, 0)
-					end
+			-- a drone that keeps failing (its model got broken) is removed
+			d.fails = (d.fails or 0) + 1
+			if (d.fails :: number) > 30 then
+				d.dead = true
+				pcall(function()
+					d.model:Destroy()
+				end)
+				local j = table.find(drones, d)
+				if j then
+					table.remove(drones, j)
 				end
 			end
 		else
-			d.stuck = 0
-		end
-		d.pos = nextPos
-		local look = if tpos then tpos :: Vector3 else d.pos + Vector3.new(-math.sin(d.phase * 0.4), 0, math.cos(d.phase * 0.4))
-		if d.kind == "cannon" then
-			look = Vector3.new(look.X, d.pos.Y, look.Z) -- turn only, the base stays level
-		end
-		if (look - d.pos).Magnitude > 0.1 then
-			place(d, CFrame.lookAt(d.pos, look))
-		end
-		if tpos and d.target and clock >= d.nextShot then
-			if d.kind == "melee" then
-				local ok, hit = pcall(bump, d, d.target :: any, tpos :: Vector3)
-				if ok and hit then
-					d.nextShot = clock + D.meleeInterval
-					d.backOff = clock + 0.6
-				else
-					d.nextShot = clock + 0.15
-				end
-			else
-				local ok, fired = pcall(shoot, d, d.target :: any, tpos :: Vector3)
-				d.nextShot = clock + (if ok and fired then D.interval[d.tier] else 0.4)
-			end
+			d.fails = 0
 		end
 	end
 end
